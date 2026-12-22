@@ -48,13 +48,13 @@ Checks passed: `pnpm assets`, `pnpm build` (strict tsc), `pnpm test` (16 tests),
 Goal: the opening screenshot already feels like the concept art's storybook island.
 
 Tasks:
-- [ ] Put the supplied concept art at `art/reference/concept.png`; compare each screenshot against it.
+- [x] Put the supplied concept art at `art/reference/concept.png`; compare each screenshot against it.
 - [ ] Build terrain mesh code in `src/world/Terrain.tsx`: central hill, gentle slopes, beach rim, flat pads for cottage/pond/farm. Use palette colors, no textures.
 - [ ] Surrounding water disc (flat animated later) in `src/scene/Water.tsx`.
 - [ ] Place cottage at `(0, -7)` on the hill from `art/house.sculta`; verify visible from spawn.
 - [ ] Scatter instanced trees (`art/tree.sculta`) as a boundary ring, flowers as a small test patch, mushroom, strawberry, props.
 - [ ] Add simple sky dome/background + drifting cloud puffs (code geometry or `art/cloud.sculta`).
-- [ ] Reduce Mochi triangle count toward 5k (lower sphere segs) and verify proportions in preview + in-game.
+- [x] Reduce Mochi triangle count toward 5k (lower sphere segs) and verify proportions in preview + in-game. (Owner-supplied full Mochi script integrated: 4,556 tris, 24 parts.)
 - [ ] Screenshot spawn view, compare silhouette/proportion/color to concept art.
 
 Done when: screenshot reads pastel and storybook; eyes and glints visible; Mochi faces camera; draw calls and triangles within M1 budget; `pnpm build` and `pnpm test` pass.

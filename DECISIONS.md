@@ -10,10 +10,10 @@ Owner requested pnpm. Lockfile is `pnpm-lock.yaml`; `packageManager` is pinned t
 `sculta-3d` is pinned to `0.4.7` (no caret) as required. `pnpm assets` runs `tools/build-assets.mjs`, which builds `art/*.sculta` into `public/models/*.glb` + `art/previews/*.png`. Build fails if any WARN:/ERR: line appears.
 
 ## Starter art scripts copied verbatim
-`art/*.sculta` for milestone 0 are the spec's tested starters. Mochi is ~8k triangles and must be reduced toward the 5k budget before finalizing character art. `art/house.sculta` roof reads flat in the studio preview; revisit shape in milestone 1/3.
+`art/*.sculta` for milestone 0 are the spec's tested starters. `art/mochi.sculta` is now the owner-downloaded full character script (body, belly, cheeks, muzzle, ears, eyes + glints, nose, mouth, teeth, blush, hands, feet, tail), rescaled 0.5x to the project's ~1.05-unit character height so it matches the world and accessory assets, tessellated to 4,556 triangles (within 2,500-5,000), and ended with `pivot("center")` for per-part animation. `art/house.sculta` roof reads flat in the studio preview; revisit shape in milestone 1/3.
 
-## Missing concept art
-`art/reference/concept.png` was not supplied with the request. `art/reference/` exists as an empty placeholder; art direction follows spec section 4 until the image is provided.
+## Reference art
+Owner supplied `art/reference/concept.png` (world concept) and `art/reference/mochi-character.png` (Mochi character sheet). The character sheet is the visual target for Mochi's colors, proportions and parts.
 
 ## Skeleton rendering
 `GameCanvas` currently uses the spec's lighting rig (flat, percentage shadows, fog, hemisphere + one directional) with temporary `OrbitControls` and a grass disc so Mochi can be inspected. OrbitControls is a placeholder viewer; milestone 2 replaces it with the third-person camera.
