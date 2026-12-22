@@ -1,12 +1,14 @@
 # Mochi. Z-up, faces -Y (faces the camera in GLB).
 # Based on the downloaded mochi.sculta, scaled to the project's 1-unit character
-# height (body ~0.98, ears ~1.05) and tessellated to fit the 2,500-5,000 tri budget.
-S = 24   # large-part segments (low build: 12)
-R = 12   # large-part rings    (low build: 6)
-T = 12   # small-part segments (low build: 8)
-U = 6    # small-part rings    (low build: 4)
-G = 8    # glint segments
-H = 4    # glint rings
+# height (body ~0.98, ears ~1.05).
+# Tessellation is above the original 2,500-5,000 budget (owner approved): the
+# low-res build showed visibly straight/polygonal borders at normal zoom.
+S = 48   # large-part segments
+R = 24   # large-part rings
+T = 24   # small-part segments
+U = 12   # small-part rings
+G = 16   # glint segments
+H = 8    # glint rings
 smooth(50)
 
 def ball(rx, ry, rz, x, y, z, n, m) = sphere(1, segs=n, rings=m) | scale(0.5*rx, 0.5*ry, 0.5*rz) | move(0.5*x, 0.5*y, 0.5*z)

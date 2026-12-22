@@ -54,7 +54,7 @@ Tasks:
 - [ ] Place cottage at `(0, -7)` on the hill from `art/house.sculta`; verify visible from spawn.
 - [ ] Scatter instanced trees (`art/tree.sculta`) as a boundary ring, flowers as a small test patch, mushroom, strawberry, props.
 - [ ] Add simple sky dome/background + drifting cloud puffs (code geometry or `art/cloud.sculta`).
-- [x] Reduce Mochi triangle count toward 5k (lower sphere segs) and verify proportions in preview + in-game. (Owner-supplied full Mochi script integrated: 4,556 tris, 24 parts.)
+- [x] Reduce Mochi triangle count toward 5k (lower sphere segs) and verify proportions in preview + in-game. (Owner-supplied full Mochi script integrated; low-poly build showed polygonal borders, so the owner approved high-tessellation 19,020-tri build instead.)
 - [ ] Screenshot spawn view, compare silhouette/proportion/color to concept art.
 
 Done when: screenshot reads pastel and storybook; eyes and glints visible; Mochi faces camera; draw calls and triangles within M1 budget; `pnpm build` and `pnpm test` pass.
