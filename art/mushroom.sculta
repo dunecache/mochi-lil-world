@@ -1,0 +1,6 @@
+stalk = revolve([(0,0),(0.26,0),(0.20,0.25),(0.17,0.70),(0,0.72)], segs=24) | mat("stalk_cream", color=(1.0, 0.93, 0.82), roughness=0.9) | smooth(50)
+cap = revolve([(0,0.62),(0.66,0.62),(0.70,0.70),(0.58,0.93),(0.32,1.10),(0,1.16)], segs=32) | mat("cap_coral", color=(1.0, 0.56, 0.54), roughness=0.7) | smooth(50)
+_dot = sphere(0.09, segs=12) | scale(1, 1, 0.45) | mat("dot_white", color=(1.0, 0.97, 0.92), roughness=0.8)
+dot_a = _dot | move(0.0, -0.33, 1.07)
+dot_b = _dot | move(0.36, 0.12, 1.04)
+dot_c = _dot | move(-0.30, 0.24, 1.05)

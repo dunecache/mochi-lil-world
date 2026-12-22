@@ -1,0 +1,6 @@
+berry = revolve([(0,0),(0.09,0.05),(0.19,0.18),(0.22,0.30),(0.17,0.39),(0,0.42)], segs=24) | mat("berry_red", color=(1.0, 0.38, 0.47), roughness=0.5) | smooth(60)
+leaves = cone(0.17, 0.02, 0.07, segs=6, z0=0.40) | mat("leaf", color=(0.48, 0.80, 0.48), roughness=0.8)
+stem = cyl(0.025, 0.12, segs=8, z0=0.45) | mat("leaf", color=(0.48, 0.80, 0.48), roughness=0.8)
+_seed = sphere(0.016, segs=8)
+seeds_low = union([_seed | move(0.185*cos(2*pi*i/7), 0.185*sin(2*pi*i/7), 0.18) for i in range(7)]) | mat("seed", color=(1.0, 0.86, 0.45), roughness=0.6)
+seeds_high = union([_seed | move(0.218*cos(2*pi*i/8 + 0.4), 0.218*sin(2*pi*i/8 + 0.4), 0.29) for i in range(8)]) | mat("seed", color=(1.0, 0.86, 0.45), roughness=0.6)

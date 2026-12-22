@@ -1,0 +1,3 @@
+rim_l = torus(0.115, 0.016, segs=28, rings=8) | rot(90, 0, 0) | move(-0.17, -0.55, 0.72) | mat("frame", color=(0.55, 0.40, 0.72), roughness=0.4)
+rim_r = torus(0.115, 0.016, segs=28, rings=8) | rot(90, 0, 0) | move(0.17, -0.55, 0.72) | mat("frame", color=(0.55, 0.40, 0.72), roughness=0.4)
+bridge = box(0.12, 0.022, 0.022, at=(0, -0.55, 0.74)) | mat("frame", color=(0.55, 0.40, 0.72), roughness=0.4)

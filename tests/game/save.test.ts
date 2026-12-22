@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import {
+  defaultSave,
+  migrateSave,
+  SAVE_VERSION,
+  type SaveData,
+} from "../../src/game/save";
+
+describe("save schema", () => {
+  it("defaults are empty and valid", () => {
+    const save = defaultSave();
+    expect(save.version).toBe(SAVE_VERSION);
+    expect(save.stars).toEqual([]);
+    expect(save.inventory).toBe(0);
+    expect(save.settings.quality).toBe("high");
+  });
+
+  it("migrates garbage input to defaults", () => {
+    expect(migrateSave(null, 0)).toEqual(defaultSave());
+    expect(migrateSave("nope", 0)).toEqual(defaultSave());
+  });
+
+  it("keeps valid fields and drops invalid ones", () => {
+    const persisted = {
+      version: 0,
+      stars: ["meadow", "meadow", 3],
+      inventory: 2,
+      lifetimeBerries: -5,
+      unlocked: ["glasses", "cape"],
+      equipped: ["glasses"],
+      settings: { sound: false, music: "yes", quality: "ultra" },
+      endingSeen: true,
+    };
+    const migrated = migrateSave(persisted, 0);
+    const expected: SaveData = {
+      ...defaultSave(),
+      stars: ["meadow"],
+      inventory: 2,
+      unlocked: ["glasses"],
+      equipped: ["glasses"],
+      settings: { sound: false, music: true, quality: "high" },
+      endingSeen: true,
+    };
+    expect(migrated).toEqual(expected);
+  });
+
+  it("always returns the current schema version", () => {
+    expect(migrateSave({ version: 0 }, 0).version).toBe(SAVE_VERSION);
+  });
+});

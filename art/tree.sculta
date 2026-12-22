@@ -1,0 +1,4 @@
+trunk = cone(0.20, 0.13, 1.0, segs=12, z0=0) | mat("bark", color=(0.72, 0.53, 0.40), roughness=0.95)
+crown_a = icosphere(0.70, subdiv=1) | move(0, 0, 1.45) | mat("leaf_mint", color=(0.62, 0.86, 0.64), roughness=0.9) | flat()
+crown_b = icosphere(0.48, subdiv=1) | move(0.45, 0.05, 1.15) | mat("leaf_mint", color=(0.62, 0.86, 0.64), roughness=0.9) | flat()
+crown_c = icosphere(0.45, subdiv=1) | move(-0.45, -0.05, 1.20) | mat("leaf_mint", color=(0.62, 0.86, 0.64), roughness=0.9) | flat()

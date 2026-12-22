@@ -1,0 +1,6 @@
+walls = box(2.2, 1.8, 1.4, z0=0) | bevel(vertical, 0.25, segs=4) | mat("wall_cream", color=(1.0, 0.93, 0.83), roughness=0.9)
+roof = extrude2d([(-1.35,0),(1.35,0),(0,0.95)], 0, 2.1) | rot(90, 0, 0) | move(0, 1.05, 1.38) | mat("roof_rose", color=(0.96, 0.55, 0.64), roughness=0.8)
+door = box(0.56, 0.10, 0.85, at=(0, -0.92, 0.43)) | bevel(all, 0.03) | mat("door_wood", color=(0.74, 0.54, 0.42), roughness=0.9)
+knob = sphere(0.045, segs=10) | move(0.16, -0.99, 0.43) | mat("gold", color=(1.0, 0.82, 0.36), roughness=0.4)
+window_l = cyl(0.20, 0.08, segs=24, axis=y) | move(-0.68, -0.91, 0.82) | mat("window_glow", color=(1.0, 0.89, 0.55), emissive=(1.0, 0.75, 0.30), roughness=0.3)
+window_r = cyl(0.20, 0.08, segs=24, axis=y) | move(0.68, -0.91, 0.82) | mat("window_glow", color=(1.0, 0.89, 0.55), emissive=(1.0, 0.75, 0.30), roughness=0.3)
