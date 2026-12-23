@@ -13,6 +13,7 @@ import { Explorer } from './Explorer'
 import { Boat, Butterflies, Clouds, Lights, Pollen, Puffs, Stars, Sunbeams } from './Life'
 import { Outfits } from './Outfits'
 import { PALETTE, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
+import { zoneById } from './layout'
 import { regionsToLoad } from './regions'
 import { live, useIslandStore } from './useIslandStore'
 import { getWorld, type World } from './world'
@@ -49,17 +50,40 @@ type View = ReturnType<typeof createView>
 
 function Island({ world, view, tuftDistance }: { world: World; view: View; tuftDistance: number }) {
   const m = view
-  // Grass and clover are thinner than a pixel from across the island, so only the near patches are drawn.
-  const tufts = useMemo(() => {
-    const list = world.flocks.filter(({ kind }) => /^(grass|clover|dune)/.test(kind)).map(({ mesh }) => mesh)
-    for (const mesh of list) mesh.computeBoundingSphere()
-    return list
+  const furnitureRefs = useRef(new Map<string, THREE.Mesh>())
+  const signRefs = useRef(new Map<number, THREE.Mesh>())
+  // Region streaming (walk mode only): far sector chunks, far furniture lots
+  // and far signs are skipped. In postcard/overview mode everything is shown,
+  // since the camera is meant to see the whole island. Grass/clover are
+  // thinner than a pixel from across the island, so they use the short
+  // quality-driven distance; everything else uses the region load radius.
+  const cullData = useMemo(() => {
+    for (const { mesh } of world.flocks) mesh.computeBoundingSphere()
+    const signs = world.signs.parts.map((g) => {
+      g.computeBoundingSphere()
+      return g.boundingSphere!
+    })
+    return { signs }
   }, [world])
   useFrame(({ camera }) => {
-    for (const mesh of tufts) {
+    const look = useIslandStore.getState().mode === 'look'
+    for (const { kind, mesh } of world.flocks) {
       const s = mesh.boundingSphere!
-      mesh.visible = camera.position.distanceTo(s.center) - s.radius < tuftDistance
+      const limit = /^(grass|clover|dune)/.test(kind) ? tuftDistance : 115
+      mesh.visible = look || camera.position.distanceTo(s.center) - s.radius < limit
     }
+    for (const { zone } of world.furniture.solids) {
+      const mesh = furnitureRefs.current.get(zone)
+      if (!mesh) continue
+      const at = zoneById[zone].view.look
+      const d = Math.hypot(camera.position.x - at[0], camera.position.z - at[2])
+      mesh.visible = look || d < 125
+    }
+    world.signs.parts.forEach((_g, i) => {
+      const mesh = signRefs.current.get(i)
+      if (!mesh) return
+      mesh.visible = look || camera.position.distanceTo(cullData.signs[i].center) - cullData.signs[i].radius < 90
+    })
   })
   return (
     <group>
@@ -72,12 +96,30 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       <mesh geometry={world.top} material={m.top} receiveShadow castShadow />
       <mesh geometry={world.edge} material={m.edge} receiveShadow />
       <mesh geometry={world.water.geometry} material={m.pond} />
-      {world.furniture.solids.map((g) => (
-        <mesh key={g.uuid} geometry={g} material={m.solid} castShadow receiveShadow />
+      {world.furniture.solids.map(({ zone, geometry }) => (
+        <mesh
+          key={zone}
+          geometry={geometry}
+          material={m.solid}
+          castShadow
+          receiveShadow
+          ref={(mesh) => {
+            if (mesh) furnitureRefs.current.set(zone, mesh)
+            else furnitureRefs.current.delete(zone)
+          }}
+        />
       ))}
       <mesh geometry={world.furniture.glow} material={m.glow} />
       {world.signs.parts.map((g, i) => (
-        <mesh key={i} geometry={g} material={m.signs} />
+        <mesh
+          key={i}
+          geometry={g}
+          material={m.signs}
+          ref={(mesh) => {
+            if (mesh) signRefs.current.set(i, mesh)
+            else signRefs.current.delete(i)
+          }}
+        />
       ))}
       {world.flocks.map(({ mesh }) => (
         <primitive key={mesh.uuid} object={mesh} />
