@@ -47,6 +47,7 @@ import { PUDDLES, SKIP_TARGETS, SKIP_WATER_Y, STAR_HOVER, STAR_SPOT_BY_ID, spotF
 import { starLive } from './starLive'
 import { spawnRipple, tactileLive } from './tactileLive'
 import { allFound, input, live, useIslandStore } from './useIslandStore'
+import { useQualityStore } from '../quality/store'
 
 const { damp } = THREE.MathUtils
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -804,7 +805,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     if (mist) {
       air.uMist.value = Math.max(95, e.distance)
       mist.near = air.uMist.value
-      mist.far = mist.near + 270
+      mist.far = useQualityStore.getState().profile.fogFar
     }
     air.uMochi.value.set(m.x, m.y, m.z, walking ? 1 : damp(air.uMochi.value.w, 0, 6, dt))
     live.x = m.x

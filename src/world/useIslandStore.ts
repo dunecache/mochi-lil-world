@@ -24,6 +24,10 @@ interface IslandState {
   /** The keepsake-card currently shown after a star is earned. */
   starCard: StarId | null
   starBookOpen: boolean
+  /** True while the tab is hidden (auto-pause) or the player pressed Pause. Stops the render loop. */
+  paused: boolean
+  /** The pause came from the tab being hidden, so showing the tab may resume it. */
+  autoPaused: boolean
 
   visit: (place: ZoneId | null) => void
   walk: () => void
@@ -37,6 +41,8 @@ interface IslandState {
   dismissStarCard: () => void
   openStarBook: () => void
   closeStarBook: () => void
+  setPaused: (paused: boolean, auto?: boolean) => void
+  togglePaused: () => void
 }
 
 export const useIslandStore = create<IslandState>((set, get) => ({
@@ -52,6 +58,8 @@ export const useIslandStore = create<IslandState>((set, get) => ({
   announcement: null,
   starCard: null,
   starBookOpen: false,
+  paused: false,
+  autoPaused: false,
 
   visit: (place) => set((s) => ({ mode: 'look', place, tick: s.tick + 1 })),
   walk: () => set((s) => ({ mode: 'walk', tick: s.tick + 1 })),
@@ -72,6 +80,19 @@ export const useIslandStore = create<IslandState>((set, get) => ({
   dismissStarCard: () => set({ starCard: null }),
   openStarBook: () => set({ starBookOpen: true, starCard: null }),
   closeStarBook: () => set({ starBookOpen: false }),
+  setPaused: (paused, auto = false) => {
+    if (paused) {
+      // Never leave a finger/key held down across a pause.
+      input.keys.clear()
+      input.stick.x = 0
+      input.stick.y = 0
+      input.hop = false
+      input.feed = false
+      input.act = false
+    }
+    set({ paused, autoPaused: paused && auto })
+  },
+  togglePaused: () => get().setPaused(!get().paused),
 }))
 
 export const allFound = (found: ZoneId[]) => found.length === ZONES.length

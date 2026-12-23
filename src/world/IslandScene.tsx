@@ -1,6 +1,7 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { PerformanceMonitor, PerspectiveCamera } from '@react-three/drei'
+import { PerspectiveCamera } from '@react-three/drei'
+import { useQualityStore } from '../quality/store'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import { NO_CONTACT_LAYER, setFill, setFlat, srgb } from '../lib/clay'
@@ -11,7 +12,8 @@ import { Explorer } from './Explorer'
 import { Boat, Butterflies, Clouds, Lights, Pollen, Puffs, Stars, Sunbeams } from './Life'
 import { Outfits } from './Outfits'
 import { PALETTE, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
-import { useIslandStore } from './useIslandStore'
+import { regionsToLoad } from './regions'
+import { live, useIslandStore } from './useIslandStore'
 import { getWorld, type World } from './world'
 import { StarWorld, Tactile } from './StarWorld'
 import { starCount } from '../game/stars'
@@ -44,7 +46,7 @@ function createView(world: World) {
 
 type View = ReturnType<typeof createView>
 
-function Island({ world, view }: { world: World; view: View }) {
+function Island({ world, view, tuftDistance }: { world: World; view: View; tuftDistance: number }) {
   const m = view
   // Grass and clover are thinner than a pixel from across the island, so only the near patches are drawn.
   const tufts = useMemo(() => {
@@ -55,7 +57,7 @@ function Island({ world, view }: { world: World; view: View }) {
   useFrame(({ camera }) => {
     for (const mesh of tufts) {
       const s = mesh.boundingSphere!
-      mesh.visible = camera.position.distanceTo(s.center) - s.radius < 70
+      mesh.visible = camera.position.distanceTo(s.center) - s.radius < tuftDistance
     }
   })
   return (
@@ -138,9 +140,8 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
 const isPhone = () => window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
 
 /** Low, warm sun. The island never moves, so its shadow map is drawn once and kept. */
-function Sun({ phone, sun, hemi }: { phone: boolean; sun: RefObject<THREE.DirectionalLight | null>; hemi: RefObject<THREE.HemisphereLight | null> }) {
-  const small = useThree((s) => s.size.width < 900)
-  const mapSize: [number, number] = phone ? [1024, 1024] : small ? [2048, 2048] : [4096, 4096]
+function Sun({ phone, sun, hemi, shadowsOn, shadowMapSize }: { phone: boolean; sun: RefObject<THREE.DirectionalLight | null>; hemi: RefObject<THREE.HemisphereLight | null>; shadowsOn: boolean; shadowMapSize: number }) {
+  const mapSize: [number, number] = [shadowMapSize, shadowMapSize]
   useEffect(() => {
     const s = sun.current?.shadow
     if (!s) return
@@ -155,7 +156,7 @@ function Sun({ phone, sun, hemi }: { phone: boolean; sun: RefObject<THREE.Direct
         position={[-46, 62, 50]}
         color="#FFF0D0"
         intensity={1.85}
-        castShadow
+        castShadow={shadowsOn}
         shadow-mapSize={mapSize}
         shadow-radius={phone ? 2 : 5}
         shadow-blurSamples={phone ? 8 : 14}
@@ -186,13 +187,40 @@ function Handle({ onLost }: { onLost?: () => void }) {
   }, [get])
   useEffect(() => {
     const el = gl.domElement
+    let reloading = false
     const lost = (ev: Event) => {
       ev.preventDefault()
       onLost?.()
     }
+    // A restored context cannot be trusted to have its GPU resources back in
+    // R3F; reload cleanly instead of presenting a broken scene as recovered.
+    const restored = () => {
+      if (reloading) return
+      reloading = true
+      window.setTimeout(() => window.location.reload(), 300)
+    }
     el.addEventListener('webglcontextlost', lost)
-    return () => el.removeEventListener('webglcontextlost', lost)
+    el.addEventListener('webglcontextrestored', restored)
+    return () => {
+      el.removeEventListener('webglcontextlost', lost)
+      el.removeEventListener('webglcontextrestored', restored)
+    }
   }, [gl, onLost])
+  return null
+}
+
+/** Feeds frame times + renderer counters to the quality governor (no React state per frame). */
+function QualityProbe() {
+  const sampleFrame = useQualityStore((s) => s.sampleFrame)
+  const last = useRef(0)
+  useFrame(({ gl, clock }) => {
+    const now = performance.now()
+    const dtMs = last.current > 0 ? now - last.current : 16.7
+    last.current = now
+    const info = gl.info.render
+    sampleFrame(dtMs, now, info.calls, info.triangles, regionsToLoad(live.x, live.z).length)
+    void clock
+  })
   return null
 }
 
@@ -202,8 +230,8 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const hemi = useRef<THREE.HemisphereLight>(null)
   const phone = useMemo(isPhone, [])
-  // Sharp by default; steps down on machines that cannot keep up.
-  const [sharp, setSharp] = useState(phone ? 1.15 : 1.75)
+  const profile = useQualityStore((s) => s.profile)
+  const paused = useIslandStore((s) => s.paused)
   useEffect(() => {
     // Leave the character sheet's inspection modes behind.
     setFlat(0)
@@ -215,7 +243,8 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
   return (
     <Canvas
       flat
-      dpr={[phone ? 0.75 : 1, sharp]}
+      frameloop={paused ? 'never' : 'always'}
+      dpr={[...profile.dpr]}
       shadows={phone ? { type: THREE.PCFSoftShadowMap } : { type: THREE.VSMShadowMap }}
       gl={{
         antialias: false,
@@ -232,16 +261,17 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <PerspectiveCamera makeDefault fov={36} near={0.3} far={900} />
       <Layers />
       <Handle onLost={onLost} />
-      <Sun phone={phone} sun={sun} hemi={hemi} />
+      <Sun phone={phone} sun={sun} hemi={hemi} shadowsOn={profile.shadows} shadowMapSize={profile.shadowMapSize} />
       <Climate view={view} sun={sun} hemi={hemi} />
-      <Island world={world} view={view} />
+      <QualityProbe />
+      <Island world={world} view={view} tuftDistance={profile.tuftDistance} />
       <Lights world={world} phone={phone} />
       <Clouds material={view.cloud} />
       <Puffs splash={world.water.splash} />
       <Boat />
       <Stars />
       <Butterflies />
-      <Pollen />
+      {profile.pollen && <Pollen />}
       <Sunbeams />
       <Berries />
       <Outfits />
@@ -251,13 +281,7 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <Suspense fallback={null}>
         <Explorer solids={world.solids} />
       </Suspense>
-      <PerformanceMonitor
-        flipflops={3}
-        onChange={({ factor }) => setSharp(phone ? Math.min(1.15, 0.7 + 0.45 * factor) : 1 + 0.75 * factor)}
-        onFallback={() => setSharp(phone ? 0.75 : 1)}
-        factor={1}
-      />
-      {!phone && (
+      {!phone && profile.bloom && (
         <EffectComposer multisampling={4}>
           <Bloom mipmapBlur luminanceThreshold={1.03} luminanceSmoothing={0.1} intensity={0.5} radius={0.6} />
         </EffectComposer>

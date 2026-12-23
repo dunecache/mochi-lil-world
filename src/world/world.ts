@@ -8,6 +8,12 @@ import { BEDS, paintIsland } from './paint'
 import { FIELD_FENCE, PROPS, SIGNS, YARD_FENCE, furnitureSolids, plantIsland } from './scatter'
 import { STAR_SIGNS } from './starSpots'
 import { STAR_BY_ID } from '../game/stars'
+import { detectInitialLevel, deviceSignals } from '../quality/manager'
+
+const initialDensity = () => {
+  const level = detectInitialLevel(deviceSignals())
+  return level === 'low' ? 0.42 : level === 'medium' ? 0.7 : 1
+}
 
 export const COTTAGE_Y = terrain(...COTTAGE)
 export const LIGHTHOUSE_Y = terrain(...LIGHTHOUSE)
@@ -162,9 +168,12 @@ const matrixOf = (() => {
 })()
 
 function grow() {
-  const phone = window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
-  const plan = plantIsland(phone ? 0.42 : 1)
-  const painted = paintIsland(phone ? 1024 : 2048, plan.shade)
+  // Planting density follows the detected quality level (see src/quality);
+  // the governor may lower rendering cost later, but the planted world is
+  // grown once, so start from what the device signals support.
+  const density = initialDensity()
+  const plan = plantIsland(density)
+  const painted = paintIsland(density < 1 ? 1024 : 2048, plan.shade)
 
   const flocks: { kind: string; mesh: THREE.InstancedMesh }[] = []
   for (const [kind, spots] of Object.entries(plan.spots)) {

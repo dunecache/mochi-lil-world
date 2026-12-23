@@ -2,6 +2,7 @@ import { Component, useCallback, useEffect, useState, type ReactNode } from 'rea
 import { FaceIcon } from '../components/icons'
 import IslandScene from './IslandScene'
 import { IslandUI } from './IslandUI'
+import { useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
 
 /** Signs are painted with Fredoka, so the font has to arrive before the island is grown. */
@@ -68,6 +69,17 @@ export default function IslandPage() {
     return () => {
       live = false
     }
+  }, [])
+  // Backgrounding the tab pauses the render loop (saves battery, stops input
+  // leaking across the gap); returning resumes only if we paused it ourselves.
+  useEffect(() => {
+    const onVis = () => {
+      const s = useIslandStore.getState()
+      if (document.hidden) s.setPaused(true, true)
+      else if (s.autoPaused) s.setPaused(false)
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
   if (failed) return <SceneFallback />
   return (
