@@ -18,13 +18,34 @@ export type CreatureKind =
   | 'creek-minnow'
   | 'deepwater-fish'
   | 'sea-turtle'
+  | 'reef-fish'
+  | 'seahorse'
+  | 'manta-ray'
+  | 'glow-jelly'
+  | 'lantern-fish'
 export type CreatureState = 'idle' | 'wander' | 'eat' | 'sleep' | 'react'
 
 export const isFishCreature = (kind: CreatureKind) =>
-  kind === 'koi' || kind === 'lagoon-fish' || kind === 'creek-minnow' || kind === 'deepwater-fish'
+  kind === 'koi' ||
+  kind === 'lagoon-fish' ||
+  kind === 'creek-minnow' ||
+  kind === 'deepwater-fish' ||
+  kind === 'reef-fish' ||
+  kind === 'lantern-fish'
 
 export const isAquaticCreature = (kind: CreatureKind) =>
-  isFishCreature(kind) || kind === 'sea-turtle'
+  isFishCreature(kind) ||
+  kind === 'sea-turtle' ||
+  kind === 'seahorse' ||
+  kind === 'manta-ray' ||
+  kind === 'glow-jelly'
+
+export const isCalmCreature = (kind: CreatureKind) =>
+  kind === 'bird' ||
+  kind === 'sea-turtle' ||
+  kind === 'manta-ray' ||
+  kind === 'glow-jelly' ||
+  kind === 'seahorse'
 
 export interface CreatureDef {
   id: string
@@ -94,15 +115,14 @@ export function stepCreature(sim: CreatureSim, def: CreatureDef, dt: number, rng
   const dzP = sim.z - ctx.playerZ
   const playerDist = Math.hypot(dxP, dzP)
 
-  // Close approach startles ground creatures and gently scatters fish schools.
-  // Birds and the serene sea turtle never panic.
+  // Close approach startles ground creatures and gently scatters schooling fish.
+  // Birds, sea turtles, manta rays, seahorses, and jellyfish stay serene.
   const scatterRadius = isFishCreature(def.kind) ? 2.3 : 1.4
   if (
     sim.state !== 'react' &&
     sim.state !== 'sleep' &&
     playerDist < scatterRadius &&
-    def.kind !== 'bird' &&
-    def.kind !== 'sea-turtle'
+    !isCalmCreature(def.kind)
   ) {
     reactCreature(sim)
     if (isFishCreature(def.kind)) sim.timer = 0.65
@@ -168,7 +188,14 @@ export function stepCreature(sim: CreatureSim, def: CreatureDef, dt: number, rng
         }
         return
       }
-      const turnRate = def.kind === 'sea-turtle' ? 2.4 : isFishCreature(def.kind) ? 5.2 : 6
+      const turnRate =
+        def.kind === 'sea-turtle' || def.kind === 'manta-ray'
+          ? 2.2
+          : def.kind === 'glow-jelly' || def.kind === 'seahorse'
+            ? 2.8
+            : isFishCreature(def.kind)
+              ? 5.2
+              : 6
       sim.heading = turnToward(sim.heading, Math.atan2(dx, dz), dt * turnRate)
       sim.x += Math.sin(sim.heading) * def.speed * dt
       sim.z += Math.cos(sim.heading) * def.speed * dt
@@ -264,4 +291,42 @@ export const CREATURE_DEFS: CreatureDef[] = [
   { id: 'deepwater-fish-4', kind: 'deepwater-fish', home: [86.8, 53.6], range: 2.5, speed: 1.14, depth: 0.7 },
   { id: 'deepwater-fish-5', kind: 'deepwater-fish', home: [75.8, 58.2], range: 2.4, speed: 1.1, depth: 0.65 },
   { id: 'deepwater-fish-6', kind: 'deepwater-fish', home: [82.0, 64.5], range: 2.4, speed: 1.06, depth: 0.68 },
+  // --- Ocean biome aquatic ecosystems (Phase 5e) -----------------------------------
+  // Sunlit Coral Reef: bright schooling reef fish
+  { id: 'reef-fish-1', kind: 'reef-fish', home: [26, 84], range: 9, speed: 1.45, depth: 4.0 },
+  { id: 'reef-fish-2', kind: 'reef-fish', home: [22, 81], range: 8, speed: 1.4, depth: 3.5 },
+  { id: 'reef-fish-3', kind: 'reef-fish', home: [31, 86], range: 8.5, speed: 1.5, depth: 4.6 },
+  { id: 'reef-fish-4', kind: 'reef-fish', home: [16, 78], range: 7.5, speed: 1.38, depth: 3.8 },
+  { id: 'reef-fish-5', kind: 'reef-fish', home: [29, 77], range: 8, speed: 1.42, depth: 3.4 },
+  { id: 'reef-fish-6', kind: 'reef-fish', home: [24, 91], range: 8, speed: 1.48, depth: 5.2 },
+  { id: 'reef-fish-7', kind: 'reef-fish', home: [18, 86], range: 7.5, speed: 1.36, depth: 4.4 },
+  { id: 'reef-fish-8', kind: 'reef-fish', home: [34, 82], range: 7.5, speed: 1.44, depth: 4.2 },
+  // Whispering Kelp Forest: upright emerald-gold kelp seahorses
+  { id: 'seahorse-1', kind: 'seahorse', home: [-24, 114], range: 7, speed: 0.52, depth: 7.5 },
+  { id: 'seahorse-2', kind: 'seahorse', home: [-32, 104], range: 6.5, speed: 0.48, depth: 6.8 },
+  { id: 'seahorse-3', kind: 'seahorse', home: [-18, 108], range: 6.5, speed: 0.5, depth: 7.2 },
+  { id: 'seahorse-4', kind: 'seahorse', home: [-28, 122], range: 7, speed: 0.54, depth: 8.5 },
+  { id: 'seahorse-5', kind: 'seahorse', home: [-15, 118], range: 6, speed: 0.46, depth: 8.0 },
+  { id: 'seahorse-6', kind: 'seahorse', home: [-35, 114], range: 6.5, speed: 0.5, depth: 7.6 },
+  // Kelp Forest & Blue Canyon: serene broad-winged manta rays
+  { id: 'manta-kelp', kind: 'manta-ray', home: [-22, 112], range: 13, speed: 1.05, depth: 6.2 },
+  { id: 'manta-canyon-1', kind: 'manta-ray', home: [48, 134], range: 14, speed: 1.15, depth: 9.2 },
+  { id: 'manta-canyon-2', kind: 'manta-ray', home: [45, 148], range: 13, speed: 1.08, depth: 11.8 },
+  // Luminous Caverns: pulsing bioluminescent jellyfish
+  { id: 'glow-jelly-1', kind: 'glow-jelly', home: [-18, 166], range: 8, speed: 0.42, depth: 15.5 },
+  { id: 'glow-jelly-2', kind: 'glow-jelly', home: [-14, 162], range: 7.5, speed: 0.38, depth: 14.8 },
+  { id: 'glow-jelly-3', kind: 'glow-jelly', home: [-22, 170], range: 8, speed: 0.44, depth: 16.5 },
+  { id: 'glow-jelly-4', kind: 'glow-jelly', home: [-10, 160], range: 7, speed: 0.4, depth: 14.2 },
+  { id: 'glow-jelly-5', kind: 'glow-jelly', home: [-24, 161], range: 7.5, speed: 0.39, depth: 15.8 },
+  { id: 'glow-jelly-6', kind: 'glow-jelly', home: [-16, 174], range: 7.5, speed: 0.41, depth: 17.0 },
+  { id: 'glow-jelly-7', kind: 'glow-jelly', home: [14, 196], range: 7, speed: 0.38, depth: 20.5 },
+  // Blue Canyon Rift & Forgotten Depths: warm-lit deep lantern fish
+  { id: 'lantern-fish-1', kind: 'lantern-fish', home: [49, 146], range: 8.5, speed: 1.05, depth: 18.5 },
+  { id: 'lantern-fish-2', kind: 'lantern-fish', home: [46, 140], range: 8, speed: 1.0, depth: 16.8 },
+  { id: 'lantern-fish-3', kind: 'lantern-fish', home: [26, 204], range: 11, speed: 0.98, depth: 24.5 },
+  { id: 'lantern-fish-4', kind: 'lantern-fish', home: [20, 198], range: 10, speed: 1.02, depth: 23.2 },
+  { id: 'lantern-fish-5', kind: 'lantern-fish', home: [32, 200], range: 10, speed: 0.96, depth: 24.0 },
+  { id: 'lantern-fish-6', kind: 'lantern-fish', home: [24, 212], range: 9.5, speed: 1.04, depth: 25.5 },
+  { id: 'lantern-fish-7', kind: 'lantern-fish', home: [12, 198], range: 8.5, speed: 0.95, depth: 22.8 },
+  { id: 'lantern-fish-8', kind: 'lantern-fish', home: [34, 210], range: 9, speed: 1.0, depth: 25.0 },
 ]

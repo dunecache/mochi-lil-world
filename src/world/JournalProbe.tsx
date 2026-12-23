@@ -35,6 +35,7 @@ export function JournalProbe() {
     if (envLive.state.weather === 'breeze') discover('weather-breeze')
     if (useIslandStore.getState().mode !== 'walk') return
     for (const def of CREATURE_DEFS) {
+      if (def.depth !== undefined && def.depth > 4 && live.y > -1.0) continue
       if (Math.hypot(live.x - def.home[0], live.z - def.home[1]) < def.range + 4) discover(journalIdForCreature(def.kind))
     }
     for (const poi of POI_DEFS) {

@@ -23,6 +23,11 @@ export const CREATURE_ENTRIES: JournalEntry[] = [
   { id: 'creature-creek-minnow', title: 'Crystal minnow', blurb: 'Quick silver-aqua darting fish that glint like sunlight along Crystal Creek’s cool bed.' },
   { id: 'creature-deepwater-fish', title: 'Deepwater fish', blurb: 'Quiet sapphire-and-lavender swimmers gliding through Hidden Blue’s moat and mossy underwater arch.' },
   { id: 'creature-sea-turtle', title: 'Lagoon sea turtle', blurb: 'An unhurried emerald-shelled swimmer patrolling the deep lagoon. It never panics — it simply glides alongside Mochi.' },
+  { id: 'creature-reef-fish', title: 'Sunlit reef fish', blurb: 'Coral-orange and sunlit-gold schools weaving through the table corals and pearl shells of Sunlit Reef.' },
+  { id: 'creature-seahorse', title: 'Kelp seahorse', blurb: 'A shy emerald-and-gold seahorse bobbing upright between the towering swaying stalks of Whispering Kelp Forest.' },
+  { id: 'creature-manta-ray', title: 'Blue canyon manta', blurb: 'A broad-winged sapphire manta ray banking smoothly over the kelp canopy and Blue Canyon’s stone bridge.' },
+  { id: 'creature-glow-jelly', title: 'Cavern glow-jelly', blurb: 'A pulsing lavender-aqua jellyfish drifting like a tiny floating lantern beneath the vaulted Luminous Caverns.' },
+  { id: 'creature-lantern-fish', title: 'Abyssal lantern fish', blurb: 'A velvet-indigo deep swimmer carrying a tiny warm golden brow-light through the canyon rift and Forgotten Depths.' },
 ]
 
 export interface PoiDef extends JournalEntry {

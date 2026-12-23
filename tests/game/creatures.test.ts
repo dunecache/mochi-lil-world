@@ -54,7 +54,20 @@ describe('creature behaviour', () => {
   it('populates distinct aquatic species inside valid water volumes that stay bounded and scatter gently', () => {
     const aquatic = CREATURE_DEFS.filter((d) => isAquaticCreature(d.kind))
     const kinds = new Set(aquatic.map((d) => d.kind))
-    expect(kinds).toEqual(new Set(['koi', 'lagoon-fish', 'creek-minnow', 'deepwater-fish', 'sea-turtle']))
+    expect(kinds).toEqual(
+      new Set([
+        'koi',
+        'lagoon-fish',
+        'creek-minnow',
+        'deepwater-fish',
+        'sea-turtle',
+        'reef-fish',
+        'seahorse',
+        'manta-ray',
+        'glow-jelly',
+        'lantern-fish',
+      ]),
+    )
 
     const rng = seeded(99)
     for (const d of aquatic) {
