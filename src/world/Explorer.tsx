@@ -18,6 +18,8 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const MOCHI = 0.46
 const WALK = 4.2
 const RUN = 7.4
+/** Touch screens get a gentler pace; the thumb stick sits at its edge, which counts as running. */
+const TOUCH_PACE = 0.62
 const BALL = 0.92
 
 /** Slope-aware normal for whatever Mochi stands on. */
@@ -41,6 +43,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   const eye = useRef({ look: new THREE.Vector3(...AERIAL.look), yaw: AERIAL.yaw - 0.5, pitch: AERIAL.pitch, distance: AERIAL.distance * 1.12, zoom: 1, dYaw: 0, dPitch: 0, since: 99, touched: -99, dragging: false })
   const cut = useRef(false)
   const offset = useRef('')
+  const touch = useMemo(() => window.matchMedia('(pointer: coarse)').matches, [])
   const tick = useIslandStore((s) => s.tick)
 
   // --- orbit and zoom ----------------------------------------------------------
@@ -165,7 +168,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       ix /= l
       iy /= l
     }
-    const speed = walking ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN : WALK) : 0
+    const speed = walking ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN : WALK) * (touch ? TOUCH_PACE : 1) : 0
     const [sy, cy] = [Math.sin(e.yaw), Math.cos(e.yaw)]
     const wantX = (ix * cy - iy * sy) * speed
     const wantZ = (-ix * sy - iy * cy) * speed
