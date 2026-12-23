@@ -17,6 +17,7 @@ import { NIGHT, stepEnvironment, sunPose } from '../game/environment'
 import { PALETTE, air, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
 import { envLive, reducedMotion as calmMotion } from './envLive'
 import { Rain } from './Rain'
+import { JournalProbe } from './JournalProbe'
 import { zoneById } from './layout'
 import { regionsToLoad } from './regions'
 import { live, useIslandStore } from './useIslandStore'
@@ -353,6 +354,7 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <Sun phone={phone} sun={sun} hemi={hemi} shadowsOn={profile.shadows} shadowMapSize={profile.shadowMapSize} />
       <Climate view={view} sun={sun} hemi={hemi} />
       <QualityProbe />
+      <JournalProbe />
       <Island world={world} view={view} tuftDistance={profile.tuftDistance} />
       <Lights world={world} phone={phone} />
       <Clouds material={view.cloud} />

@@ -1,0 +1,30 @@
+import { useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { CREATURE_DEFS } from '../game/creatures'
+import { POI_DEFS, journalIdForCreature } from '../game/journal'
+import { useJournalStore } from '../store/useJournalStore'
+import { live, useIslandStore } from './useIslandStore'
+
+/**
+ * Watches Mochi's position (twice a second, never per-frame React state) and
+ * records journal discoveries: arriving near a creature's home range counts
+ * as meeting it; stepping into a point of interest records that too.
+ */
+export function JournalProbe() {
+  const acc = useRef(0)
+  useFrame((_, dt) => {
+    acc.current += dt
+    if (acc.current < 0.5) return
+    acc.current = 0
+    if (useIslandStore.getState().mode !== 'walk') return
+    const discover = useJournalStore.getState().discover
+    for (const def of CREATURE_DEFS) {
+      if (Math.hypot(live.x - def.home[0], live.z - def.home[1]) < def.range + 4) discover(journalIdForCreature(def.kind))
+    }
+    for (const poi of POI_DEFS) {
+      if (poi.minY !== undefined && live.y < poi.minY) continue
+      if (Math.hypot(live.x - poi.at[0], live.z - poi.at[1]) < poi.radius) discover(poi.id)
+    }
+  })
+  return null
+}

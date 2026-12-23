@@ -11,7 +11,7 @@ import {
   type SaveSettings,
 } from "./game/save";
 
-const safeStorage: StateStorage = {
+export const safeStorage: StateStorage = {
   getItem: (name) => {
     try {
       return localStorage.getItem(name);

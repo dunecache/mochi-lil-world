@@ -3,6 +3,8 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CREATURE_DEFS, createCreatureSim, reactCreature, stepCreature, type CreatureDef, type CreatureSim } from '../game/creatures'
 import { mochiAudio } from '../audio/mochi'
+import { journalIdForCreature } from '../game/journal'
+import { useJournalStore } from '../store/useJournalStore'
 import { srgb } from '../lib/clay'
 import { fx } from './fx'
 import { Kit, ball, box } from './kit'
@@ -82,6 +84,7 @@ export function Creatures() {
     const sim = entry.sims[index]
     const def = entry.defs[index]
     reactCreature(sim)
+    useJournalStore.getState().discover(journalIdForCreature(def.kind))
     fx.emit({ kind: 'heart', x: sim.x, y: groundY(def, sim.x, sim.z, sim.phase) + 0.8, z: sim.z, count: 3, power: 0.7 })
     mochiAudio.play('chirp')
   }
