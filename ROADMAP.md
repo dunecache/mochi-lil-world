@@ -22,7 +22,7 @@ Source of truth: build specification v2 (the project brief). This roadmap turns 
 - Build in milestone order; commit after each.
 - Keep `pnpm dev` working at the end of every session.
 - v1 scope only; section 15 is backlog.
-- All 3D models come from `art/*.sculta` via `pnpm assets`. Never hand-edit `.glb`.
+- All 3D models come from `art/*.sculta` via `pnpm assets`. Never hand-edit `.glb`. (Exception: Mochi uses the owner-supplied `art/owner/mochi.glb` through `tools/import-owner-mochi.mjs`, see `DECISIONS.md`.)
 - Look at what you make: take a screenshot after every visual change.
 - Verify library APIs against installed types/docs, not memory.
 - If something fails twice, simplify and record it in `DECISIONS.md`.
@@ -54,7 +54,7 @@ Tasks:
 - [ ] Place cottage at `(0, -7)` on the hill from `art/house.sculta`; verify visible from spawn.
 - [ ] Scatter instanced trees (`art/tree.sculta`) as a boundary ring, flowers as a small test patch, mushroom, strawberry, props.
 - [ ] Add simple sky dome/background + drifting cloud puffs (code geometry or `art/cloud.sculta`).
-- [x] Reduce Mochi triangle count toward 5k (lower sphere segs) and verify proportions in preview + in-game. (Owner-supplied full Mochi script integrated; low-poly build showed polygonal borders, so the owner approved high-tessellation 19,020-tri build instead.)
+- [x] Mochi model finalised from the owner-supplied `art/owner/mochi.glb` via `tools/import-owner-mochi.mjs` (Cozy Storybook Diorama look: soft sculpted body, oversized cream cheeks + blush, glossy dark eyes with upper-right glint, pink ears/nose/paws/feet, cream tail; spec palette; 24 named parts, 202k tris — owner approved exceeding the old 2.5k–5k budget). Previous Sculta builds kept at `art/reference/mochi-procedural.sculta`.
 - [ ] Screenshot spawn view, compare silhouette/proportion/color to concept art.
 
 Done when: screenshot reads pastel and storybook; eyes and glints visible; Mochi faces camera; draw calls and triangles within M1 budget; `pnpm build` and `pnpm test` pass.

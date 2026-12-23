@@ -21,3 +21,6 @@ for (const file of readdirSync("art").filter((f) => f.endsWith(".sculta"))) {
   }
   console.log(`${name}: ${(statSync(glb).size / 1024).toFixed(0)} KB`);
 }
+
+// Mochi uses the owner-supplied GLB (art/owner/mochi.glb) instead of Sculta.
+execFileSync(process.execPath, ["tools/import-owner-mochi.mjs"], { stdio: "inherit" });
