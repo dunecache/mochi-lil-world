@@ -20,6 +20,7 @@ import { useGameStore } from '../store'
 import BeyondController from './beyond/BeyondController'
 import UnderwaterWorld from './beyond/UnderwaterWorld'
 import { useBeyondStore } from './beyond/store'
+import { glCaps } from './glcaps'
 
 /** The land world is hidden entirely while Mochi is diving, so the Hidden Blue stands alone. */
 function LandGroup({ children }: { children: ReactNode }) {
@@ -151,45 +152,38 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
 const isPhone = () => window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
 
 /**
- * Software renderers (SwiftShader / llvmpipe — headless browsers, previews, VMs,
- * machines with hardware acceleration off), very weak devices, and WebGL
- * 1-only environments choke on (or cannot run) the full-quality pipeline:
- * the 4096px VSM shadow map + multisampled Bloom can exhaust them and the
- * very first context is lost at startup ("Mochi's island couldn't start").
- * Detect them and use the light pipeline instead.
+ * The light pipeline (no Bloom composer, PCFSoft shadows, capped DPR) is for
+ * environments that choke on — or cannot run — the full-quality one:
+ * software renderers (SwiftShader / llvmpipe — headless browsers, previews,
+ * VMs, hardware acceleration off), very weak devices (<=2 GB RAM or <=2
+ * cores), and WebGL 1-only setups. GL facts come from the shared one-time
+ * probe in glcaps.ts so context-starved previews aren't over-probed.
  */
-const needsLightPipeline = () => {
+const isWeakDevice = () => {
   try {
     const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
-    if ((mem !== undefined && mem <= 2) || navigator.hardwareConcurrency <= 2) return true
-  } catch {
-    /* fall through to the renderer check */
-  }
-  try {
-    const canvas = document.createElement('canvas')
-    const gl2 = canvas.getContext('webgl2')
-    const gl = gl2 || canvas.getContext('webgl')
-    if (!gl) return false
-    // WebGL 1-only environment: three r162 can render it, but the multisampled
-    // Bloom composer and VSM shadows are WebGL 2 features — use the light
-    // pipeline (PCFSoft, no composer, capped DPR).
-    if (!gl2) {
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
-      return true
-    }
-    const ext = gl.getExtension('WEBGL_debug_renderer_info')
-    const renderer = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return /swiftshader|llvmpipe|softpipe|software|basic render|vmware|virgl/i.test(renderer)
+    return (mem !== undefined && mem <= 2) || navigator.hardwareConcurrency <= 2
   } catch {
     return false
   }
 }
 
 /** Low, warm sun. The island never moves, so its shadow map is drawn once and kept. */
-function Sun({ phone, sun, hemi }: { phone: boolean; sun: RefObject<THREE.DirectionalLight | null>; hemi: RefObject<THREE.HemisphereLight | null> }) {
+function Sun({
+  phone,
+  light,
+  sun,
+  hemi,
+}: {
+  phone: boolean
+  light: boolean
+  sun: RefObject<THREE.DirectionalLight | null>
+  hemi: RefObject<THREE.HemisphereLight | null>
+}) {
   const small = useThree((s) => s.size.width < 900)
-  const mapSize: [number, number] = phone ? [1024, 1024] : small ? [2048, 2048] : [4096, 4096]
+  // The shadow map is drawn once and kept, so light-pipeline desktops (WebGL 1 /
+  // software) can afford 2048 — 1024 PCFSoft goes visibly blocky.
+  const mapSize: [number, number] = phone ? [1024, 1024] : light || small ? [2048, 2048] : [4096, 4096]
   useEffect(() => {
     const s = sun.current?.shadow
     if (!s) return
@@ -206,8 +200,8 @@ function Sun({ phone, sun, hemi }: { phone: boolean; sun: RefObject<THREE.Direct
         intensity={1.85}
         castShadow
         shadow-mapSize={mapSize}
-        shadow-radius={phone ? 2 : 5}
-        shadow-blurSamples={phone ? 8 : 14}
+        shadow-radius={phone || light ? 2 : 5}
+        shadow-blurSamples={phone || light ? 8 : 14}
         shadow-bias={-0.0004}
         shadow-normalBias={0.06}
         shadow-intensity={0.52}
@@ -262,8 +256,10 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const hemi = useRef<THREE.HemisphereLight>(null)
   const phone = useMemo(isPhone, [])
-  // Software renderers / weak devices get the same light pipeline as phones.
-  const light = phone || useMemo(needsLightPipeline, [])
+  const caps = useMemo(() => glCaps(), [])
+  const weak = useMemo(() => isWeakDevice(), [])
+  // Phones, software renderers, weak devices and WebGL 1-only setups share the light pipeline.
+  const light = phone || caps.webgl1Only || caps.software || weak
   // Sharp by default; steps down on machines that cannot keep up.
   const [sharp, setSharp] = useState(light ? 1.15 : 1.75)
   useEffect(() => {
@@ -280,7 +276,9 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       dpr={[light ? 0.75 : 1, sharp]}
       shadows={light ? { type: THREE.PCFSoftShadowMap } : { type: THREE.VSMShadowMap }}
       gl={{
-        antialias: false,
+        // No MSAA composer in the light pipeline — drawing-buffer AA there
+        // (WebGL 1 / software renderers) avoids severe aliasing shimmer.
+        antialias: caps.webgl1Only || caps.software,
         // 'high-performance' can fail to bind a context on some Adreno GPUs (Chrome Android).
         powerPreference: 'default',
         failIfMajorPerformanceCaveat: false,
@@ -294,7 +292,7 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <PerspectiveCamera makeDefault fov={36} near={0.3} far={900} />
       <Layers />
       <Handle onLost={onLost} />
-      <Sun phone={light} sun={sun} hemi={hemi} />
+      <Sun phone={phone} light={light} sun={sun} hemi={hemi} />
       <Climate view={view} sun={sun} hemi={hemi} />
       <LandGroup>
         <Island world={world} view={view} />

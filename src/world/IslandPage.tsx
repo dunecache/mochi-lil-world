@@ -3,6 +3,7 @@ import { FaceIcon } from '../components/icons'
 import IslandScene from './IslandScene'
 import { IslandUI } from './IslandUI'
 import { getWorld } from './world'
+import { isSoftwareRenderer, primeGLCaps, readRenderer } from './glcaps'
 
 /** Signs are painted with Fredoka, so the font has to arrive before the island is grown. */
 const fonts = () => Promise.race([document.fonts.load('600 48px Fredoka'), new Promise((r) => setTimeout(r, 2500))])
@@ -48,16 +49,6 @@ const WEBGL_ATTRS: WebGLContextAttributes = {
   failIfMajorPerformanceCaveat: false,
 }
 
-function readRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): string | null {
-  try {
-    const ext = gl.getExtension('WEBGL_debug_renderer_info')
-    const value = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
-    return typeof value === 'string' && value ? value : null
-  } catch {
-    return null
-  }
-}
-
 /**
  * three r162 (pinned in package.json — the last release with WebGL 1 support)
  * asks for WebGL 2 first and falls back to WebGL 1, so we probe the same way:
@@ -84,12 +75,14 @@ async function probeWebgl(): Promise<WebglProbe> {
       if (gl2) {
         const renderer = readRenderer(gl2)
         gl2.getExtension('WEBGL_lose_context')?.loseContext()
+        primeGLCaps({ supported: true, webgl2: true, webgl1Only: false, software: isSoftwareRenderer(renderer), renderer })
         return { supported: true, webgl1Only: false, renderer, message: '' }
       }
       const gl1 = canvas.getContext('webgl', WEBGL_ATTRS)
       if (gl1) {
         const renderer = readRenderer(gl1)
         gl1.getExtension('WEBGL_lose_context')?.loseContext()
+        primeGLCaps({ supported: true, webgl2: false, webgl1Only: true, software: isSoftwareRenderer(renderer), renderer })
         return { supported: true, webgl1Only: true, renderer, message: '' }
       }
     } catch {

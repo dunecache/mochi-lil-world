@@ -10,21 +10,10 @@ import { NO_CONTACT_LAYER } from '../lib/clay'
 import { HamsterModel } from './HamsterModel'
 import { ReferenceOverlay } from './ReferenceOverlay'
 import { Stage } from './Stage'
+import { glCaps } from '../world/glcaps'
 
 THREE.ColorManagement.enabled = true
 
-/** WebGL 1-only environments can't run the multisampled Bloom composer or VSM maps. */
-const hasWebGL2 = () => {
-  try {
-    const canvas = document.createElement('canvas')
-    const gl = canvas.getContext('webgl2')
-    if (!gl) return false
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return true
-  } catch {
-    return false
-  }
-}
 
 const TARGET = new THREE.Vector3(0, TARGET_Y, 0)
 const HALF_TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
@@ -218,7 +207,8 @@ function StudioLights() {
 }
 
 export function HamsterScene() {
-  const webgl2 = useMemo(() => hasWebGL2(), [])
+  // WebGL 1-only environments can't run the multisampled Bloom composer or VSM maps.
+  const webgl2 = useMemo(() => glCaps().webgl2, [])
   return (
     <Canvas
       flat

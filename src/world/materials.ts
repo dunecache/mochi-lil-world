@@ -148,15 +148,33 @@ const FOG_GLSL = /* glsl */ `
 
 export function seaMaterial() {
   const N = 512
-  const edge = new Float32Array(N)
-  for (let i = 0; i < N; i++) edge[i] = shoreline((i / N) * Math.PI * 2 - Math.PI)
-  const coast = new THREE.DataTexture(edge, N, 1, THREE.RedFormat, THREE.FloatType)
+  const radii: number[] = []
+  for (let i = 0; i < N; i++) radii.push(shoreline((i / N) * Math.PI * 2 - Math.PI))
+  // Encode the shoreline radius into an RGBA8 texture (16-bit across R+G).
+  // A FloatType/RedFormat DataTexture + texelFetch (the previous version) is
+  // GLSL ES 3.00 / WebGL 2 only: in WebGL 1 the shader fails to compile and
+  // the texture samples as 0, breaking the foam and depth gradient.
+  const min = Math.min(...radii)
+  const span = Math.max(...radii) - min || 1
+  const edge = new Uint8Array(N * 4)
+  radii.forEach((r, i) => {
+    const v = Math.round(((r - min) / span) * 65535)
+    edge[i * 4] = v >> 8
+    edge[i * 4 + 1] = v & 255
+    edge[i * 4 + 3] = 255
+  })
+  const coast = new THREE.DataTexture(edge, N, 1, THREE.RGBAFormat, THREE.UnsignedByteType)
   coast.wrapS = THREE.RepeatWrapping
+  coast.minFilter = THREE.NearestFilter
+  coast.magFilter = THREE.NearestFilter
+  coast.generateMipmaps = false
   coast.needsUpdate = true
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: air.uTime,
       uCoast: { value: coast },
+      uCoastMin: { value: min },
+      uCoastScale: { value: span / 65535 },
       uDeep: { value: srgb('#84C9E2') },
       uMid: { value: srgb(PALETTE.water) },
       uShallow: { value: srgb(PALETTE.shallow) },
@@ -168,13 +186,17 @@ export function seaMaterial() {
       varying vec3 vP;
       void main() { vP = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( vP, 1.0 ); }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uCoast; uniform float uTime; uniform vec3 uDeep, uMid, uShallow, uFoam;
+      uniform sampler2D uCoast; uniform float uTime, uCoastMin, uCoastScale; uniform vec3 uDeep, uMid, uShallow, uFoam;
       varying vec3 vP;
       ${FOG_GLSL}
+      float coastTexel( float i ) {
+        vec4 t = texture2D( uCoast, vec2( ( i + 0.5 ) / ${N}.0, 0.5 ) );
+        return uCoastMin + ( t.r * 65280.0 + t.g * 255.0 ) * uCoastScale;
+      }
       float coastAt( float a ) {
         float s = a * ${N}.0 - 0.5; float i = floor( s );
-        float p = texelFetch( uCoast, ivec2( int( mod( i, ${N}.0 ) ), 0 ), 0 ).r;
-        float q = texelFetch( uCoast, ivec2( int( mod( i + 1.0, ${N}.0 ) ), 0 ), 0 ).r;
+        float p = coastTexel( mod( i, ${N}.0 ) );
+        float q = coastTexel( mod( i + 1.0, ${N}.0 ) );
         return mix( p, q, s - i );
       }
       void main() {
