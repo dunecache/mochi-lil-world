@@ -189,7 +189,7 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
   const weights = useRef<Record<(typeof MORPHS)[number], number>>({ Blink: 0, Happy: 0, Excited: 0, Sleepy: 0, Surprised: 0 })
   const idle = useRef({ nextBlink: 2.2, blinkAt: -1, nextTwitch: 1.6, twitchAt: -1, twitchSide: 1 })
   const act = useRef({
-    yaw: 0, pitch: 0, earTilt: 0, eat: 0, sniff: 0, sleep: 0, sit: 0, happy: 0, move: 0, blush: 0, tumbling: false,
+    yaw: 0, pitch: 0, earTilt: 0, eat: 0, sniff: 0, sleep: 0, sit: 0, happy: 0, move: 0, blush: 0, wake: 0, tumbling: false,
   })
   const time = useRef(0)
   const camLocal = useMemo(() => new THREE.Vector3(), [])
@@ -305,6 +305,7 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
 
     a.eat = damp(a.eat, state === 'eat' || state === 'busy_eating' ? 1 : 0, 8, dt)
     a.sniff = damp(a.sniff, state === 'idle' && activity === 'sniff' ? 1 : 0, 8, dt)
+    a.wake = damp(a.wake, state === 'idle' && activity === 'wake' ? 1 : 0, 4, dt)
     a.sleep = damp(a.sleep, state === 'sleep' ? 1 : 0, 3, dt)
     a.sit = damp(a.sit, state === 'idle' && activity === 'sit' ? 1 : 0, 5, dt)
     a.happy = damp(a.happy, state === 'excited' || activity === 'butterflies' ? 1 : 0, 8, dt)
@@ -363,8 +364,13 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     const sleepy = w.Sleepy
     const rate = lerp(2.1, 1.15, sleepy)
     const breath = calm ? 0 : Math.sin(t * rate) * lerp(0.02, 0.025, sleepy)
+    const wakeStretch = a.wake * 0.07
     if (group.current) {
-      group.current.scale.set(1 - breath * 0.4, 1 + breath, 1 - breath * 0.4)
+      group.current.scale.set(
+        1 - (breath + wakeStretch * 0.3) * 0.4,
+        1 + breath + wakeStretch,
+        1 - (breath + wakeStretch * 0.3) * 0.4,
+      )
       group.current.position.y = Math.max(spring.y.get(), 0)
       const sway = calm ? 0 : Math.sin(t * 9) * 0.035 * w.Excited + Math.sin(t * 0.9) * 0.02 * sleepy
       group.current.rotation.z = damp(group.current.rotation.z, sway, 10, dt)
@@ -405,12 +411,12 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     }
     if (p.muzzle) place(p.muzzle, Math.sin(t * 9) * 0.006 * a.sniff, -0.02 * chew + 0.01 * sniffWiggle, 0)
     if (p.mouth) {
-      place(p.mouth, 0, -0.02 * chew, 0)
-      p.mouth.scale.set(1 + 0.08 * a.eat, 1 + 0.25 * chew, 1)
+      place(p.mouth, 0, -0.02 * (chew + a.wake), 0)
+      p.mouth.scale.set(1 + 0.08 * a.eat + 0.12 * a.wake, 1 + 0.25 * chew + 0.35 * a.wake, 1)
     }
     if (p.mouthCavity) {
-      place(p.mouthCavity, 0, -0.02 * chew, 0)
-      p.mouthCavity.scale.set(1 + 0.12 * a.eat, 1 + 0.5 * chew, 1)
+      place(p.mouthCavity, 0, -0.02 * (chew + a.wake), 0)
+      p.mouthCavity.scale.set(1 + 0.12 * a.eat + 0.1 * a.wake, 1 + 0.5 * (chew + a.wake), 1)
     }
     if (p.teeth) {
       place(p.teeth, 0, -0.01 * a.eat, 0)

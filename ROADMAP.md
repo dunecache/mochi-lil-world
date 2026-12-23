@@ -10,7 +10,7 @@ Source of truth: build specification v2 (the project brief). This roadmap turns 
 | 1 | Main island, sky, lighting and Mochi on screen | Done |
 | 2 | Character movement and camera | Done |
 | 3 | Full island and landmarks | Done |
-| 4 | Mochi's personality and animations | In progress |
+| 4 | Mochi's personality and animations | Review |
 | 5 | Strawberries, feeding and wardrobe | Review |
 | 6 | Secrets, stars and star book | Review |
 | 7 | Beach hamster-ball course | Planned |
@@ -93,15 +93,15 @@ Remaining:
 ## Milestone 4 — Mochi's personality and animations
 
 Tasks:
-- [ ] Implement pure-TS `mochiMachine.ts` covering every row of spec 5.2 (idle, walk/run, jump/fall/land, eat, busy_eating, excited, distracted, look_camera, sleep, tumble).
-- [ ] Unit tests for transitions, timers, cancellation rules (jump cancels distracted/sleep/busy_eating), 15% busy_eating once per minute.
+- [x] Implement pure-TS `mochiMachine.ts` covering every row of spec 5.2 (idle, walk/run, jump/fall/land, eat, busy_eating, excited, distracted, look_camera, sleep, tumble).
+- [x] Unit tests for transitions, timers, cancellation rules (jump cancels distracted/sleep/busy_eating), 15% busy_eating once per minute.
 - [x] Blink every 2–5 s, breathing ±2%, ear twitch, squash/stretch (ported from the showcase workspace into `Mochi.tsx`; morph targets + `Idle` clip available).
-- [ ] New-visit spawn: asleep in one of 3 random spots/poses.
-- [ ] Hook state machine to Mochi's named parts (`Mochi`, `Ear_L/R`, `Ears_Inner_L/R`, `Eyes`, `Eyes_Highlight`, `Mouth*`, `Nose`, `Paws_Feet`, `Tail`, `Teeth`, `Tongue`, `Belly_LightFur`, `Body_MainFur`, `Cheek_Blush`, `Muzzle_LightFur`).
-- [ ] Reactive character acting (fun pass): head/eyes/ears track the camera when idle, startle when approached fast, sniff flowers, sit on benches/dock, follow butterflies; gaze and ear flicks drift toward the nearest undiscovered wonder as diegetic wayfinding.
-- [ ] Petting and picking up: tap/click Mochi gives blush, `Happy` morph, heart burst and chirp; hold to pick up. Track affection/pets in the save so Mochi follows, greets on return and brings small trinkets as it grows.
-- [ ] Early audio stubs for character feedback: footsteps, chirp, boing, land thump (expanded in M8).
-- [ ] Screenshot/record representative states.
+- [x] New-visit spawn: asleep in one of 3 random spots/poses.
+- [x] Hook state machine to Mochi's named parts (`Mochi`, `Ear_L/R`, `Ears_Inner_L/R`, `Eyes`, `Eyes_Highlight`, `Mouth*`, `Nose`, `Paws_Feet`, `Tail`, `Teeth`, `Tongue`, `Belly_LightFur`, `Body_MainFur`, `Cheek_Blush`, `Muzzle_LightFur`).
+- [x] Reactive character acting (fun pass): head/eyes/ears track the camera when idle, startle when approached fast, sniff flowers, sit on benches/dock, follow butterflies; gaze and ear flicks drift toward the nearest undiscovered wonder as diegetic wayfinding.
+- [x] Petting and picking up: tap/click Mochi gives blush, `Happy` morph, heart burst and chirp; hold to pick up. Track affection/pets in the save so Mochi follows, greets on return and brings small trinkets as it grows.
+- [x] Early audio stubs for character feedback: footsteps, chirp, boing, land thump (expanded in M8).
+- [x] Screenshot/record representative states.
 
 Done when: every state triggerable; unit tests pass; animations look charming in browser.
 

@@ -498,6 +498,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       if (walking && f.t < 0 && useGameStore.getState().feedBerry()) {
         f.t = 0
         f.crumbs = 0
+        pendingTrigger.current = 'eat'
         setMood('Happy', true)
       }
     }
@@ -838,7 +839,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
           <mesh geometry={berryGeo} material={berryMat} />
         </group>
       </group>
-      <ExpressionParticles anchor={body} scale={MOCHI} />
+      <ExpressionParticles anchor={body} scale={MOCHI * 1.5} />
       <group ref={companion} visible={false}>
         <mesh material={buddyMat} scale={[0.085, 0.07, 0.1]}>
           <sphereGeometry args={[1, 12, 8]} />

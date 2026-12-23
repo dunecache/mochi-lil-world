@@ -111,6 +111,24 @@ describe("game store berries and wardrobe", () => {
     expect(migrated.equipped).toEqual(["glasses"]);
   });
 
+  it("counts pets and persists affection", () => {
+    expect(state().pets).toBe(0);
+    state().addPet();
+    expect(state().pets).toBe(1);
+    state().addPet(4.9);
+    expect(state().pets).toBe(5);
+    state().addPet(-10);
+    expect(state().pets).toBe(0);
+    state().addPet(7);
+
+    const restored = migrateSave(
+      JSON.parse(JSON.stringify(snapshot())),
+      SAVE_VERSION,
+    );
+    expect(restored.pets).toBe(7);
+    expect(snapshot().pets).toBe(7);
+  });
+
   it("remembers that the first-run tips are done", () => {
     expect(state().started).toBe(false);
     state().markStarted();

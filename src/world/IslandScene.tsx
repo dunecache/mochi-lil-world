@@ -1,9 +1,9 @@
-import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor, PerspectiveCamera } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import * as THREE from 'three'
-import { setFill, setFlat, srgb } from '../lib/clay'
+import { NO_CONTACT_LAYER, setFill, setFlat, srgb } from '../lib/clay'
 import { useDemoStore } from '../store/useDemoStore'
 import { Berries } from './Berries'
 import { Effects } from './Effects'
@@ -169,6 +169,15 @@ function Sun({ phone, sun, hemi }: { phone: boolean; sun: RefObject<THREE.Direct
   )
 }
 
+/** Expression particles (hearts, z's, sparks) live on the no-contact layer. */
+function Layers() {
+  const camera = useThree((s) => s.camera)
+  useLayoutEffect(() => {
+    camera.layers.enable(NO_CONTACT_LAYER)
+  }, [camera])
+  return null
+}
+
 function Handle({ onLost }: { onLost?: () => void }) {
   const get = useThree((s) => s.get)
   const gl = useThree((s) => s.gl)
@@ -221,6 +230,7 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
     >
       <fog attach="fog" args={[srgb(PALETTE.haze), 95, 360]} />
       <PerspectiveCamera makeDefault fov={36} near={0.3} far={900} />
+      <Layers />
       <Handle onLost={onLost} />
       <Sun phone={phone} sun={sun} hemi={hemi} />
       <Climate view={view} sun={sun} hemi={hemi} />

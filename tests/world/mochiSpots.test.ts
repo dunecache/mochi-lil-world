@@ -8,7 +8,7 @@ import {
   nearSitSpot,
   pickSleepSpot,
 } from "../../src/world/mochiSpots";
-import { ZONES } from "../../src/world/layout";
+import { ZONES, footing } from "../../src/world/layout";
 
 describe("mochi spots", () => {
   it("offers three sleep spots and picks by random value", () => {
@@ -32,6 +32,15 @@ describe("mochi spots", () => {
     for (const id of [...SNIFF_ZONES, ...BUTTERFLY_ZONES]) expect(ids.has(id)).toBe(true);
     expect(SNIFF_ZONES).toContain("garden");
     expect(BUTTERFLY_ZONES).toContain("meadow");
+  });
+
+  it("keeps every sleep and sit spot on walkable ground", () => {
+    for (const spot of SLEEP_SPOTS) {
+      expect(footing(spot.x, spot.z).ok, `sleep ${spot.x},${spot.z}`).toBe(true);
+    }
+    for (const spot of SIT_SPOTS) {
+      expect(footing(spot.x, spot.z).ok, `sit ${spot.x},${spot.z}`).toBe(true);
+    }
   });
 
   it("gazes at the nearest undiscovered wonder and ignores found ones", () => {
