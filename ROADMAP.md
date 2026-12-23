@@ -8,8 +8,8 @@ Source of truth: build specification v2 (the project brief). This roadmap turns 
 |---|-----------|--------|
 | 0 | Scaffold, asset script, low-poly character and asset pipeline | Done |
 | 1 | Main island, sky, lighting and Mochi on screen | Done |
-| 2 | Character movement and camera | Next |
-| 3 | Full island and landmarks | Planned |
+| 2 | Character movement and camera | In progress (owner prototype ported) |
+| 3 | Full island and landmarks | In progress (owner world ported) |
 | 4 | Mochi's personality and animations | Planned |
 | 5 | Strawberries, feeding and wardrobe | Planned |
 | 6 | Secrets, stars and memory book | Planned |
@@ -63,27 +63,25 @@ Done when: screenshot reads pastel and storybook; eyes and glints visible; Mochi
 
 ## Milestone 2 — Character movement and camera
 
-Tasks:
-- [ ] `src/input/keyboard.ts` and `src/input/touch.ts` feed a single `InputState`.
-- [ ] Rapier kinematic character controller (capsule r=0.4, half-height 0.1) against hand-written colliders from layout.
-- [ ] Movement: walk 3 m/s, run 5.5 m/s, jump apex 1.1 m, gravity 18 m/s², coyote 120 ms, jump buffer 120 ms, turn damp ~12/s.
-- [ ] Third-person camera: distance 6, pitch ~25°, damped follow, auto-recenter after 3 s, obstruction pull-in.
-- [ ] Procedural idle/walk/jump/land poses using Mochi root/ears and morph targets (`Squash`/`Stretch`/expressions).
-- [ ] Debug overlays in dev; remove or gate behind dev flag.
+Owner workspace port landed the prototype's world/movement wholesale (see `DECISIONS.md`): `src/world/Explorer.tsx` handles keyboard/touch input, walk/run/hop, procedural waddle/squash-stretch, capsule slide collisions (`scatter.ts` `pushOut`), `footing()` terrain following, orbit/follow/postcard/whole-island cameras, zone arrival and hamster ball; `src/world/IslandUI.tsx` renders hints, map and touch controls. Remaining to match spec v2:
+- [x] Keyboard + touch input into one movement state.
+- [x] Third-person follow camera with orbit/zoom, auto-recenter, zone postcards, whole-island view.
+- [x] Procedural idle/walk/jump/land poses using Mochi root and morph targets.
+- [ ] Reconcile tuning with spec: walk 3 / run 5.5, jump apex 1.1 m, gravity 18, coyote 120 ms, jump buffer 120 ms, camera distance 6 / pitch ~25°.
+- [ ] Decide Rapier vs prototype capsule collisions for the character controller; keep nothing falling through terrain.
+- [ ] Gate dev camera helper (`__cam`) behind a dev flag; re-measure frame budget on device (bloom, VSM, density).
+- [ ] Extract input into `src/input/{keyboard,touch}.ts` feeding `InputState` if needed by M4/M7.
 
-Done when: keyboard walk/run/jump feel good; nothing falls through terrain; M2 screenshot shows the island from behind Mochi.
+Done when: keyboard/touch walk/run/jump feel good and match spec tuning; nothing falls through terrain; M2 screenshot shows the island from behind Mochi; budgets measured.
 
 ## Milestone 3 — Full island and landmarks
 
-Tasks:
-- [ ] Write remaining Sculta scripts (section 3.7): butterfly, fence, signpost, bridge, pond_deco, ball_rings, bouquet_flower, cloud, lighthouse, palm_tree, strawberry_plant, cottage_details, island_rock, wooden_sign, hamster_ball_details.
-- [ ] Implement `src/world/layout.ts` typed placements for all zones with seeded ±15% scale/rotation variation.
-- [ ] Zones: Welcome Garden, Flower Meadow, Mushroom Grove, Strawberry Farm, Cottage Hill, Pond (+ bridge/waterfall), Beach (+ lighthouse/palms), Floating Island (visible from spawn).
-- [ ] Instancing for flowers/grass/trees/repeated props; distance culling for decor.
-- [ ] Invisible boundary wall + tree ring.
-- [ ] Screenshot every zone and the floating island.
-
-Done when: every zone reachable and visually distinct; cottage identifiable from spawn; within draw call/triangle budget; no WARN/ERR from `pnpm assets`.
+Port delivered all eight zones procedurally (`src/world/{layout,scatter,builds,flora,kit,ground,paint,world}.ts`): Welcome Garden, Flower Meadow, Mushroom Grove, Strawberry Garden, Cottage Hill, Pond & Bridge with stream/waterfall, Beach & Lighthouse with dock/boat/palms, and the floating Starry Island reached by cloud stairs. Deterministic seed, instancing and compass chunking are in `scatter.ts`/`world.ts`.
+Remaining:
+- [ ] Verify every zone reachable and visually distinct; screenshot each zone and the floating island.
+- [ ] Check budget/frame time (draw calls <100, visible tris <200k, 30+ FPS mid-range); thin density or add quality presets if over.
+- [ ] Decide whether any spec 3.7 Sculta props stay or the procedural world is the permanent override (record in `DECISIONS.md`).
+- [ ] Confirm invisible boundary / no way off the island except cloud stairs and ball course.
 
 ## Milestone 4 — Mochi's personality and animations
 

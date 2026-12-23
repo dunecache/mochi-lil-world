@@ -1,78 +1,129 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Fredoka', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-cocoa: #4a2a25;
+  --color-cocoa-soft: #7c5a4d;
+  --color-cream: #faf3e8;
+  --color-card: #fffaf1;
+  --color-line: #ecdcc4;
+  --color-edge: #dfc7a6;
+  --color-fur: #f2b878;
+  --color-fur-edge: #cf8f4b;
+  --color-blush: #f598a5;
+  --color-tail: #fff0d9;
+}
+
 html,
 body,
 #root {
-  margin: 0;
-  width: 100%;
   height: 100%;
-  overflow: hidden;
-  font-family: 'Nunito', system-ui, 'Segoe UI', Roboto, sans-serif;
+  background: #faf3e8;
+  color: var(--color-cocoa);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
 }
 
-.game-root {
-  position: fixed;
-  inset: 0;
+@layer components {
+  .panel {
+    background: var(--color-card);
+    border: 1.5px solid var(--color-line);
+    border-radius: 22px;
+  }
+
+  /* Keycap: a flat face on a solid edge that sinks when pressed or active. */
+  .key {
+    --face: var(--color-card);
+    --rim: var(--color-line);
+    --edge: var(--color-edge);
+    cursor: pointer;
+    background: var(--face);
+    border: 1.5px solid var(--rim);
+    border-radius: 14px;
+    box-shadow: 0 4px 0 0 var(--edge);
+    transition:
+      transform 90ms ease-out,
+      box-shadow 90ms ease-out,
+      background-color 140ms ease-out;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  @media (hover: hover) {
+    .key:not([aria-pressed='true']):hover {
+      --face: #fff3df;
+    }
+  }
+  .key:active,
+  .key[aria-pressed='true'],
+  .key[aria-selected='true'] {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 0 var(--edge);
+  }
+  .key[aria-pressed='true'],
+  .key[aria-selected='true'] {
+    --face: #fbdcb2;
+    --rim: var(--color-fur-edge);
+    --edge: var(--color-fur-edge);
+  }
+
+  :is(button, input):focus-visible {
+    outline: 2.5px solid var(--color-cocoa);
+    outline-offset: 2px;
+  }
+
+  .slider {
+    appearance: none;
+    height: 8px;
+    border-radius: 99px;
+    background: var(--color-line);
+    cursor: pointer;
+  }
+  .slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 99px;
+    background: var(--color-fur);
+    border: 2px solid var(--color-fur-edge);
+  }
+  .slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 99px;
+    background: var(--color-fur);
+    border: 2px solid var(--color-fur-edge);
+  }
 }
 
-.title-card {
-  position: absolute;
-  top: max(16px, env(safe-area-inset-top));
-  left: max(16px, env(safe-area-inset-left));
-  padding: 12px 18px;
-  border-radius: 20px;
-  background: rgba(255, 248, 238, 0.92);
-  color: #5a3e36;
-  box-shadow: 0 8px 24px rgba(90, 62, 54, 0.12);
-  pointer-events: none;
+@media (prefers-reduced-motion: reduce) {
+  .key {
+    transition: none;
+  }
 }
 
-.title-card h1 {
-  margin: 0;
-  font-size: 20px;
-  line-height: 1.2;
+/* A place name dropping in when Mochi arrives. */
+.arrive {
+  animation: arrive 3.6s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
-
-.title-card p {
-  margin: 2px 0 0;
-  font-size: 13px;
-  opacity: 0.8;
+@keyframes arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  12%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
 }
-
-.mochi-preview {
-  position: absolute;
-  left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: calc(100% - 24px);
-  padding: 10px 12px;
-  border-radius: 22px;
-  background: rgba(255, 248, 238, 0.92);
-  box-shadow: 0 8px 24px rgba(90, 62, 54, 0.12);
-}
-
-.mochi-preview__row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-
-.mochi-preview__button {
-  border: 0;
-  border-radius: 999px;
-  padding: 7px 12px;
-  background: #f6e7d5;
-  color: #5a3e36;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-}
-
-.mochi-preview__button[aria-pressed="true"] {
-  background: #f18d8c;
-  color: #fff8ee;
+@media (prefers-reduced-motion: reduce) {
+  .arrive {
+    animation: none;
+  }
 }

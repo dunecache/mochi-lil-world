@@ -4,7 +4,7 @@
 Owner requested pnpm. Lockfile is `pnpm-lock.yaml`; `packageManager` is pinned to `pnpm@12.16.1`. npm lockfile removed.
 
 ## No post-processing package
-`@react-three/postprocessing` was removed: the spec forbids bloom/expensive post-processing, and its peer range conflicted with three 0.188. three stays at 0.188 as specified.
+`@react-three/postprocessing` was removed: the spec forbids bloom/expensive post-processing, and its peer range conflicted with three 0.188. three stays at 0.188 as specified. **Superseded** by the owner world port below (bloom reinstated with the owner's prototype; quality presets in M9 must be able to turn it off).
 
 ## Sculta pinned exact
 `sculta-3d` is pinned to `0.4.7` (no caret) as required. `pnpm assets` runs `tools/build-assets.mjs`, which builds `art/*.sculta` into `public/models/*.glb` + `art/previews/*.png`. Build fails if any WARN:/ERR: line appears.
@@ -23,9 +23,24 @@ Character facts: Blender 5.2 export (Khronos glTF Blender I/O v5.2.42), 17 named
 Owner supplied `art/reference/concept.png` (world concept) and `art/reference/mochi-character.png` (Mochi character sheet). The character sheet is the visual target for Mochi's colors, proportions and parts.
 
 ## M1 island: height-field terrain, one water plane, clay-shaded Sculta props
-The island is a polar-grid mesh built in `src/world/Terrain.tsx` from a pure height field in `src/world/terrain.ts` (shared with the M2 controller and tests): central hill, cottage knoll (+1.12), flat pads for spawn/cottage/farm/meadow/grove, a sunken pond basin (floor -0.55) and an irregular coastline. A single island-wide water plane at y=-0.18 (`src/scene/Water.tsx`) fills both the surrounding sea and the pond; the beach pad on the east side is lifted back above water after the shoreline falloff so it stays dry. Terrain uses per-vertex pastel colors (grass mottling + sand rim) and the same soft-clay material as Mochi, with no textures. Winding path ribbons are generated from Catmull-Rom curves and merged into one mesh.
+**Superseded** by the owner world port below. Kept for history.
 
-Sculta props (house, tree, flower, mushroom, strawberry, props/rock) are loaded once and their materials converted to the Mochi clay look (`src/scene/Sculta.tsx`: cached via WeakMap, preserving emissive windows). Repeated props render as per-mesh `InstancedMesh` batches; placements are deterministic (`mulberry32`) in `src/scene/Island.tsx`. The cottage sits at (0, -7), rotated to face the spawn camera, scaled 1.15. `src/scene/Sky.tsx` adds a gradient sky dome (raw sRGB shader, no tone mapping) and one instanced cloud-puff batch drifting near the horizon. Lighting stays the showcase's three-point studio rig, with the key shadow frustum widened to ±8 and a 2048 map so the cottage and island props cast shadows; fog is #DDF3F7 30–95 to let the far clouds read. Flowers and terrain do not cast into the shadow map, which keeps the whole frame (main + shadow passes) at ~84 draw calls / ~193k triangles, under the <100 calls and <200k visible-triangle budget. Spawn comparison capture is `art/previews/island.png`.
+## Owner world + movement port (M2/M3 base)
+Owner downloaded the full prototype workspace (`workspace-01a2a2fa…zip`, extracted references under `/data/data/com.termux/files/usr/tmp/opencode/ws2/`) and chose "Port world + movement, use same implementation". We copied `src/world/*`, `src/components/*`, `src/data/*`, `src/lib/*`, `src/store/useDemoStore.ts`, `App.tsx`, `SheetPage.tsx`, `main.tsx`, `index.css`, `public/reference/*.webp` verbatim, and added their dependencies (tailwindcss v4 + vite plugin, @fontsource/fredoka, @fontsource-variable/figtree, @react-spring/three, @react-three/postprocessing, postprocessing). The M1 `src/scene/*`, `src/world/{Terrain,terrain,palette}`, `src/ui/MochiPreview.tsx` and tests for the old layout were replaced/rewritten. `public/models/mochi*.glb` became `hamster_character.glb` and `hamster_accessories.glb` (same files, names matching the ported `HamsterModel.tsx`), and `tools/build-assets.mjs` copies them under those names.
+
+What the port gives us:
+- Island radius ~44–57 units with 8 zones matching the roadmap (Welcome Garden, Cottage Hill, Flower Meadow, Strawberry Garden, Mushroom Grove, Pond & Bridge, Beach & Lighthouse, floating Starry Island). `layout.ts` holds the height field `terrain()`, coastline `rim()`, `footing()` (pond/sea off limits, bridge deck, dock, cloud stairs, floating island) and `clearance()`.
+- `Explorer.tsx`: WASD/arrows walk, Shift run, Space hop, touch stick, drag/pinch/scroll orbit, waddle/squash-stretch, kickable hamster ball, zone arrival detection + cheer, walk-follow and postcard zone cameras, whole-island view, reduced-motion.
+- Procedural clay world (`builds.ts`, `flora.ts`, `kit.ts`, `scatter.ts`, `ground.ts`, `paint.ts`, `world.ts`) with deterministic planting (seed 2024), instanced species chunks, signs, paths, painted ground/map, custom clay/sea/water/sky shaders (`materials.ts`), ambient life (`Life.tsx`), and island UI/store (`IslandUI.tsx`, `useIslandStore.ts`).
+- `/#sheet` character-sheet page (from the same workspace) alongside the island at `/`.
+
+Overrides recorded:
+- The island world is entirely procedural code (no `art/*.sculta` props and no `.glb` models): approved owner implementation for the world, replacing the M1 Sculta prop pipeline. The Sculta scripts in `art/` remain for M5/M6 props until superseded.
+- Bloom/postprocessing and VSM shadows come with the owner's implementation; budget tuning (density, DPR, bloom/shadows toggles) is tracked for M9 quality presets. Frame budget must be re-measured on device before M2 closes.
+- Movement uses the prototype's custom capsule push-out + height-field footing, not Rapier, and its tuning differs from spec 2 (walk 4.2 / run 7.4 vs 3 / 5.5; jump 5.4/17 vs apex 1.1/g=18; camera 7.6/~12° vs 6/~25°; no coyote/jump buffer yet). Reconcile in M2.
+- `Fixture`/persistence (`src/store.ts`), personality state machine, strawberries/feeding/wardrobe, memory stars/book, audio, tutorial/ending are not in the prototype and remain for M4–M8; the prototype's star decorations and kickable ball are not the M6/M7 systems.
+
+Spawn/overview capture retaken at `art/previews/island.png` (storybook island, cottage, lighthouse, paths, Starry Island visible; UI map and zone rail present). `pnpm build` and `pnpm test` (29 tests) pass.
 
 ## Skeleton rendering
 `GameCanvas` uses the Mochi showcase's calibrated three-point studio rig (hemisphere + key/fill/rim directional lights, flat, percentage shadows, fog) with temporary `OrbitControls` over the M1 island so Mochi and the spawn view can be inspected. OrbitControls is a placeholder viewer; milestone 2 replaces it with the third-person camera.

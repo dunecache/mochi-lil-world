@@ -25,8 +25,8 @@ for (const file of readdirSync("art").filter((f) => f.endsWith(".sculta"))) {
 // Mochi and the fitted wardrobe accessories come from the owner-supplied
 // "Mochi showcase" Blender workspace (art/owner/mochi-showcase) instead of Sculta.
 const ownerModels = [
-  ["hamster_character.glb", "mochi.glb"],
-  ["hamster_accessories.glb", "mochi_accessories.glb"],
+  ["hamster_character.glb", "hamster_character.glb"],
+  ["hamster_accessories.glb", "hamster_accessories.glb"],
 ];
 for (const [from, to] of ownerModels) {
   const src = join("art", "owner", "mochi-showcase", "models", from);

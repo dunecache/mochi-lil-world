@@ -32,8 +32,9 @@ public/models/*.glb       generated models (commit them)
 src/content/gift.ts       all personal text (placeholders until filled in)
 src/game/                 pure TS: rng, progression, save schema, mochi state machine
 src/input/                InputState types
-src/world/                layout data + palette
-src/scene/                Canvas, lighting rig, Mochi loader
+src/world/                owner island world: layout/terrain, procedural models, movement/camera, UI
+src/components/           character sheet and Mochi model (`/#sheet`)
+src/data/, src/lib/       character palette, clay material, sheet references
 src/audio/                Web Audio synth (stub)
 src/ui/                   screens, HUD, cards
 src/store.ts              Zustand persisted save (`mochi-save`)
@@ -54,7 +55,7 @@ Every 3D model is generated from `art/*.sculta` by Sculta (`sculta-3d@0.4.7`, de
 pnpm assets
 ```
 
-Then open `art/previews/<name>.png` to check the shape and run the game to judge color under the real lighting. Never hand-edit a `.glb`. Material colors are flat; there are no textures.
+Then open `art/previews/<name>.png` to check the shape and run the game to judge color under the real lighting. Never hand-edit a `.glb`. Material colors are flat; there are no textures. Exceptions: Mochi and the fitted accessories come from the owner's Blender workspace (`art/owner/mochi-showcase/`), and the island world (terrain, buildings, flora, props) is built procedurally in `src/world/` from the owner's prototype.
 
 ## Deployment
 

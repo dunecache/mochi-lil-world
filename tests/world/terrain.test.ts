@@ -1,63 +1,103 @@
 import { describe, expect, it } from "vitest";
-import { ISLAND_RADIUS } from "../../src/world/layout";
-import { LANDMARKS } from "../../src/world/layout";
 import {
-  BEACH,
-  WATER_LEVEL,
-  islandRadiusAt,
-  terrainHeight,
-} from "../../src/world/terrain";
+  BRIDGE,
+  COTTAGE,
+  MAIN_PATH,
+  POND_LEVEL,
+  STARS,
+  ZONES,
+  bridgeDeck,
+  footing,
+  pondDist,
+  rim,
+  starsGround,
+  terrain,
+  terrainNormal,
+} from "../../src/world/layout";
+import { plantIsland } from "../../src/world/scatter";
 
-const PAD_KEYS = ["spawn", "cottage", "farm", "meadow", "grove"] as const;
+const garden = ZONES.find((zone) => zone.id === "garden")!;
 
 describe("island terrain", () => {
-  it("keeps the coastline near the gameplay radius", () => {
-    for (let i = 0; i < 64; i++) {
-      const edge = islandRadiusAt((i / 64) * Math.PI * 2);
-      expect(edge).toBeGreaterThan(ISLAND_RADIUS - 1.2);
-      expect(edge).toBeLessThan(ISLAND_RADIUS + 1.2);
-    }
-  });
-
-  it("is flat at each landmark pad", () => {
-    for (const key of PAD_KEYS) {
-      const { x, z } = LANDMARKS[key];
-      const centre = terrainHeight(x, z);
-      for (const [dx, dz] of [
-        [0.5, 0],
-        [0, 0.5],
-      ]) {
-        expect(Math.abs(terrainHeight(x + dx, z + dz) - centre)).toBeLessThan(0.06);
+  it("is finite and deterministic across the island", () => {
+    for (let x = -55; x <= 55; x += 5) {
+      for (let z = -55; z <= 55; z += 5) {
+        const h = terrain(x, z);
+        expect(Number.isFinite(h)).toBe(true);
+        expect(terrain(x, z)).toBe(h);
       }
     }
   });
 
-  it("raises the cottage hill above the welcome garden", () => {
-    expect(terrainHeight(LANDMARKS.cottage.x, LANDMARKS.cottage.z)).toBeGreaterThan(
-      terrainHeight(LANDMARKS.spawn.x, LANDMARKS.spawn.z) + 0.4,
-    );
+  it("raises Cottage Hill well above the Welcome Garden", () => {
+    const hill = terrain(COTTAGE[0], COTTAGE[1]);
+    const start = terrain(garden.spawn[0], garden.spawn[1]);
+    expect(hill).toBeGreaterThan(start + 4);
   });
 
-  it("sinks the pond centre below the water plane", () => {
-    expect(terrainHeight(LANDMARKS.pond.x, LANDMARKS.pond.z)).toBeLessThan(WATER_LEVEL - 0.15);
+  it("carves the pond below its water level", () => {
+    expect(terrain(28.4, -9)).toBeLessThan(POND_LEVEL - 0.5);
+    expect(pondDist(28.4, -9)).toBeLessThan(0);
   });
 
-  it("keeps the spawn, farm and beach pads above water", () => {
-    expect(terrainHeight(0, 0)).toBeGreaterThan(WATER_LEVEL + 0.2);
-    expect(terrainHeight(LANDMARKS.farm.x, LANDMARKS.farm.z)).toBeGreaterThan(WATER_LEVEL + 0.2);
-    expect(terrainHeight(BEACH.x, BEACH.z)).toBeGreaterThan(WATER_LEVEL + 0.1);
+  it("keeps the sandy beach above the sea in the middle", () => {
+    expect(terrain(31, 24)).toBeGreaterThan(0.2);
   });
 
-  it("drops under water beyond the shoreline", () => {
-    expect(terrainHeight(16, 0)).toBeLessThan(WATER_LEVEL);
-    expect(terrainHeight(0, 16)).toBeLessThan(WATER_LEVEL);
+  it("lets the beach slope under the sea past the shoreline", () => {
+    const theta = Math.atan2(27, 27);
+    const r = rim(theta) + 3;
+    expect(terrain(Math.cos(theta) * r, Math.sin(theta) * r)).toBeLessThan(0);
   });
 
-  it("returns finite heights across the island", () => {
-    for (let x = -14; x <= 14; x += 2) {
-      for (let z = -14; z <= 14; z += 2) {
-        expect(Number.isFinite(terrainHeight(x, z))).toBe(true);
-      }
+  it("returns unit-length surface normals", () => {
+    for (const [x, z] of [
+      [0, 0],
+      [0, -5],
+      [-28, 5],
+      [24, -9],
+    ]) {
+      const [nx, ny, nz] = terrainNormal(x, z);
+      expect(Math.hypot(nx, ny, nz)).toBeCloseTo(1, 5);
+      expect(ny).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("walkable footing", () => {
+  it("marks the pond and the open sea as off limits", () => {
+    expect(footing(28.4, -9).ok).toBe(false);
+    expect(footing(10, 0).ok).toBe(true);
+    const beyond = rim(0) + 5;
+    expect(footing(beyond, 0).ok).toBe(false);
+  });
+
+  it("walks over the bridge across the pond", () => {
+    const at = footing(BRIDGE.x, BRIDGE.z);
+    expect(at.ok).toBe(true);
+    expect(at.y).toBeGreaterThanOrEqual(bridgeDeck(BRIDGE.z));
+  });
+
+  it("stands on the Starry Island and along the main path", () => {
+    const stars = footing(STARS.x, STARS.z);
+    expect(stars.ok).toBe(true);
+    expect(stars.y).toBe(starsGround(STARS.x, STARS.z));
+
+    const [px, pz] = MAIN_PATH.points[40];
+    expect(footing(px, pz).ok).toBe(true);
+  });
+});
+
+describe("island planting", () => {
+  it("is deterministic for the fixed seed", () => {
+    const a = plantIsland(0.15);
+    const b = plantIsland(0.15);
+    const counts = (plan: ReturnType<typeof plantIsland>) =>
+      Object.fromEntries(Object.entries(plan.spots).map(([kind, spots]) => [kind, spots.length]));
+    expect(counts(a)).toEqual(counts(b));
+    expect(a.solids).toEqual(b.solids);
+    expect(a.lamps).toEqual(b.lamps);
+    expect(Object.keys(a.spots).length).toBeGreaterThan(20);
+    expect(a.solids.length).toBeGreaterThan(40);
   });
 });

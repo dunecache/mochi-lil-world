@@ -1,40 +1,23 @@
-import { useState } from "react";
-import type { AccessoryId } from "./game/progression";
-import { GameCanvas } from "./scene/GameCanvas";
-import type { MochiExpression } from "./scene/Mochi";
-import { MochiPreview } from "./ui/MochiPreview";
+import { Suspense, lazy, useSyncExternalStore } from 'react'
 
-function App() {
-  const [expression, setExpression] = useState<MochiExpression>("neutral");
-  const [reactionKey, setReactionKey] = useState(0);
-  const [accessory, setAccessory] = useState<AccessoryId | null>(null);
+const Sheet = lazy(() => import('./SheetPage'))
+const IslandPage = lazy(() => import('./world/IslandPage'))
 
-  const pickExpression = (next: MochiExpression) => {
-    setExpression(next);
-    setReactionKey((key) => key + 1);
-  };
+/** Two pages: the island, and the character sheet at #sheet. */
+const usePage = () =>
+  useSyncExternalStore(
+    (fn) => {
+      window.addEventListener('hashchange', fn)
+      return () => window.removeEventListener('hashchange', fn)
+    },
+    () => (window.location.hash === '#sheet' ? 'sheet' : 'island'),
+  )
 
+export default function App() {
+  const page = usePage()
   return (
-    <div className="game-root">
-      <GameCanvas
-        expression={expression}
-        reactionKey={reactionKey}
-        accessory={accessory}
-      />
-      <header className="title-card">
-        <h1>Mochi's World</h1>
-        <p>A tiny world full of big surprises</p>
-      </header>
-      {import.meta.env.DEV && (
-        <MochiPreview
-          expression={expression}
-          accessory={accessory}
-          onExpression={pickExpression}
-          onAccessory={setAccessory}
-        />
-      )}
-    </div>
-  );
+    <main className="fixed inset-0 overflow-hidden">
+      <Suspense fallback={null}>{page === 'sheet' ? <Sheet /> : <IslandPage />}</Suspense>
+    </main>
+  )
 }
-
-export default App;

@@ -1,0 +1,208 @@
+import * as THREE from 'three'
+import * as B from './builds'
+import * as F from './flora'
+import { freshWater, islandEdge, islandTop } from './ground'
+import { Kit, ball, box } from './kit'
+import { COTTAGE, LIGHTHOUSE, STARS, ZONES, terrain, type ZoneId } from './layout'
+import { BEDS, paintIsland } from './paint'
+import { FIELD_FENCE, PROPS, SIGNS, YARD_FENCE, furnitureSolids, plantIsland } from './scatter'
+
+export const COTTAGE_Y = terrain(...COTTAGE)
+export const LIGHTHOUSE_Y = terrain(...LIGHTHOUSE)
+export const LIGHTHOUSE_TURN = 0.85
+
+/** Species -> model. Everything here is instanced. */
+const SPECIES: Record<string, { make: () => THREE.BufferGeometry; foliage?: boolean; shadow?: boolean; chunks?: number }> = {
+  shadeTree: { make: F.shadeTree, shadow: true },
+  roundFresh: { make: () => F.roundTree('fresh'), shadow: true },
+  roundOlive: { make: () => F.roundTree('olive'), shadow: true },
+  roundMint: { make: () => F.roundTree('mint'), shadow: true },
+  tallMint: { make: () => F.tallTree('mint'), shadow: true },
+  blossom: { make: () => F.roundTree('blossom'), shadow: true },
+  palm: { make: F.palm, foliage: true, shadow: true },
+  bush: { make: () => F.bush('fresh'), shadow: true },
+  bushMint: { make: () => F.bush('mint'), shadow: true },
+  bushRose: { make: () => F.bush('olive', '#F7A3AE'), shadow: true },
+  bushBerry: { make: () => F.bush('fresh', '#FFF1D2'), shadow: true },
+  fern: { make: F.fern, foliage: true },
+  reed: { make: F.reed, foliage: true },
+  mushroomBig: { make: () => F.mushroom(3, 2.45, 'coral'), shadow: true },
+  mushroomPink: { make: () => F.mushroom(2.7, 1.8, 'pink', 1), shadow: true },
+  mushroomPeach: { make: () => F.mushroom(2.1, 1.75, 'peach', 2), shadow: true },
+  capCoral: { make: () => F.mushroom(3, 2.45, 'coral', 0, 0), shadow: true },
+  capPink: { make: () => F.mushroom(2.7, 1.8, 'pink', 1, 0), shadow: true },
+  capPeach: { make: () => F.mushroom(2.1, 1.75, 'peach', 2, 0), shadow: true },
+  berryPlant: { make: F.berryPlant, foliage: true, shadow: true },
+  strawberry: { make: F.strawberry, foliage: true, shadow: true },
+  rockA: { make: () => F.rock(1), shadow: true },
+  rockB: { make: () => F.rock(4.2), shadow: true },
+  rockC: { make: () => F.rock(7.7), shadow: true },
+  mossRock: { make: () => F.rock(2.6, true), shadow: true },
+  lily: { make: () => F.lilyPad(), foliage: true },
+  lilyBloom: { make: () => F.lilyPad(true), foliage: true },
+  shellPink: { make: () => F.shell() },
+  shellCream: { make: () => F.shell(['#EBD3BE', '#FFF6E8']) },
+  starfish: { make: F.starfish },
+  daisyWhite: { make: () => F.daisy(['#FFF3E4', '#FFFDF7'], '#FFD063', 0.9, 9), foliage: true, chunks: 5 },
+  daisyYellow: { make: () => F.daisy(['#FFCF63', '#FFE08A'], '#F0A25A', 0.8, 8), foliage: true, chunks: 5 },
+  daisyPink: { make: () => F.daisy(['#F48FA2', '#FBB9C2'], '#FFE39A', 1.0, 7, 1.15), foliage: true, chunks: 5 },
+  daisyLilac: { make: () => F.daisy(['#B79AE6', '#D9C6F6'], '#FFE39A', 0.95, 7, 1.1), foliage: true, chunks: 5 },
+  tulipCoral: { make: () => F.tulip(['#F0817A', '#FBB0A2']), foliage: true, chunks: 5 },
+  spireLilac: { make: () => F.spire(['#AF93E0', '#D8C5F5']), foliage: true, chunks: 5 },
+  clover: { make: F.clover, foliage: true },
+  grass: { make: () => F.grassTuft(), foliage: true, chunks: 7 },
+  grassMint: { make: () => F.grassTuft(['#7FC29A', '#B8E3B4']), foliage: true },
+  grassStar: { make: () => F.grassTuft(['#A5DDA9', '#DFF3C4']), foliage: true },
+  duneGrass: { make: () => F.grassTuft(['#A9BC6E', '#E3DFA0']), foliage: true },
+  cloudStep: { make: B.cloudStep },
+}
+
+/** One of everything that only stands in one place, merged into a few meshes. */
+function furnish() {
+  // One mesh per place, so whatever is behind the camera is skipped.
+  const lots = new Map<ZoneId, Kit>(ZONES.map((z) => [z.id, new Kit()]))
+  const lot = (x: number, z: number) => lots.get(ZONES.reduce((a, b) => (Math.hypot(x - a.at[0], z - a.at[1]) < Math.hypot(x - b.at[0], z - b.at[1]) ? a : b)).id)!
+  const glow = new Kit()
+  const place = (b: B.Built, at: readonly [number, number, number], ry = 0, home = lot(at[0], at[2])) => {
+    home.put(b.solid, { at, rot: [0, ry, 0] })
+    if (b.glow) glow.put(b.glow, { at, rot: [0, ry, 0] })
+  }
+  place(B.cottage(), [COTTAGE[0], COTTAGE_Y, COTTAGE[1]])
+  place(B.lighthouse(), [LIGHTHOUSE[0], LIGHTHOUSE_Y - 0.1, LIGHTHOUSE[1]], LIGHTHOUSE_TURN)
+  lots.get('pond')!.put(B.bridge())
+  place(B.dock(), [0, 0, 0], 0, lots.get('beach'))
+  place(B.starryIsland(), [0, 0, 0], 0, lots.get('stars'))
+
+  const models: Record<string, () => THREE.BufferGeometry> = {
+    bench: B.bench, birdhouse: B.birdhouse, mailbox: B.mailbox, crate: B.crate, wateringCan: B.wateringCan, wheelbarrow: B.wheelbarrow, parasol: B.parasol, picnic: B.picnic, stump: B.stump,
+    pot: () => B.pot(), potBlue: () => B.pot(['#8EC4DD', '#B9E0EE'], '#FFD977'),
+  }
+  for (const p of PROPS) lot(...p.at).put(models[p.kind](), { at: [p.at[0], terrain(...p.at) - 0.02 + (p.lift ?? 0), p.at[1]], rot: [0, p.ry, 0], scale: p.s ?? 1 })
+  for (const s of SIGNS) lot(...s.at).put(B.signpost(s.w, s.h, s.y), { at: [s.at[0], terrain(...s.at), s.at[1]], rot: [0, s.ry, 0] })
+  for (const line of YARD_FENCE) lots.get('cottage')!.put(B.fence(line, { picket: true, height: 0.78 }))
+  for (const line of FIELD_FENCE) lots.get('strawberry')!.put(B.fence(line, { tone: ['#D3A274', '#EBC497'], height: 0.95 }))
+
+  // strawberry beds: timber edge round a soft mound of soil
+  const solid = lots.get('strawberry')!
+  for (const b of BEDS) {
+    const y = terrain(...b.at)
+    for (const s of [-1, 1]) {
+      solid.add(box(b.w + 0.24, 0.42, 0.2, 0.09), ['#C6915F', '#DDAE7E'], { at: [b.at[0], y + 0.16, b.at[1] + (s * b.d) / 2] })
+      solid.add(box(0.2, 0.42, b.d, 0.09), ['#C6915F', '#DDAE7E'], { at: [b.at[0] + (s * b.w) / 2, y + 0.16, b.at[1]] })
+    }
+    solid.add(box(b.w - 0.1, 0.6, b.d - 0.1, 0.26), ['#9C6E4C', '#B9875F'], { at: [b.at[0], y + 0.13, b.at[1]] })
+    for (let i = 0; i < 9; i++) solid.add(ball(0.24, 1, 0.1, i), ['#A67551', '#C08E65'], { at: [b.at[0] + (i / 8 - 0.5) * (b.w - 1), y + 0.36, b.at[1] + (i % 2 ? 0.55 : -0.6)], scale: [1.5, 0.45, 1] })
+  }
+  // stepping stones from the path to the door
+  for (const [i, [x, z]] of ([[0.6, 4.35], [-0.1, 3.5], [-0.62, 2.6], [-0.5, 1.65], [0.05, 0.85], [0.28, 0], [0.05, -0.75]] as const).entries())
+    lots.get('cottage')!.add(ball(0.46, 2, 0.06, i * 2), ['#D6C6B2', '#F0E4D2'], { at: [x, terrain(x, z) + 0.01, z], scale: [1.1, 0.2, 0.86], rot: [0, i * 1.3, 0] })
+  return { solids: [...lots.values()].filter((k) => !k.empty).map((k) => k.build()), glow: glow.build() }
+}
+
+function signFaces() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 1024
+  const g = canvas.getContext('2d')!
+  const row = canvas.height / SIGNS.length
+  const parts: THREE.BufferGeometry[] = []
+  SIGNS.forEach((s, i) => {
+    const mid = (i + 0.5) * row
+    const width = Math.min(row * 0.92 * (s.w / s.h), 1000)
+    g.fillStyle = '#6B4431'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    let px = 84
+    g.font = `600 ${px}px Fredoka, sans-serif`
+    while (g.measureText(s.text).width > width * 0.84 && px > 20) g.font = `600 ${(px -= 4)}px Fredoka, sans-serif`
+    if (s.text === '***') {
+      g.fillStyle = '#E9A93F'
+      for (const o of [-1, 0, 1]) {
+        g.beginPath()
+        for (let k = 0; k < 10; k++) {
+          const a = -Math.PI / 2 + (k * Math.PI) / 5
+          const r = (k % 2 ? 0.17 : 0.33) * row * (o ? 0.8 : 1)
+          g.lineTo(512 + o * width * 0.27 + Math.cos(a) * r, mid + Math.sin(a) * r)
+        }
+        g.closePath()
+        g.lineJoin = 'round'
+        g.lineWidth = 8
+        g.strokeStyle = '#E9A93F'
+        g.stroke()
+        g.fill()
+      }
+    } else g.fillText(s.text, 512, mid + 4)
+    const face = new THREE.PlaneGeometry(s.w * 0.94, s.h * 0.92)
+    const uv = face.attributes.uv
+    for (let k = 0; k < 4; k++) uv.setXY(k, 0.5 + ((uv.getX(k) - 0.5) * width) / 1024, 1 - (i + 1 - uv.getY(k)) / SIGNS.length)
+    face.translate(0, s.y, 0.086).rotateY(s.ry).translate(s.at[0], terrain(...s.at), s.at[1])
+    parts.push(face)
+  })
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 8
+  return { parts, texture }
+}
+
+const matrixOf = (() => {
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const e = new THREE.Euler()
+  const p = new THREE.Vector3()
+  const k = new THREE.Vector3()
+  return (s: { x: number; y: number; z: number; ry: number; s: number; tilt?: number }) =>
+    m.compose(p.set(s.x, s.y, s.z), q.setFromEuler(e.set(s.tilt ?? 0, s.ry, 0, 'YXZ')), k.setScalar(s.s))
+})()
+
+function grow() {
+  const phone = window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
+  const plan = plantIsland(phone ? 0.6 : 1)
+  const painted = paintIsland(phone ? 1536 : 2048, plan.shade)
+
+  const flocks: { kind: string; mesh: THREE.InstancedMesh }[] = []
+  for (const [kind, spots] of Object.entries(plan.spots)) {
+    const species = SPECIES[kind]
+    if (!species) throw new Error(`No model for "${kind}"`)
+    const geometry = species.make()
+    // Split the widely spread kinds by compass sector so the camera can skip what it cannot see.
+    const chunks = species.chunks ?? 1
+    for (let c = 0; c < chunks; c++) {
+      const mine = chunks === 1 ? spots : spots.filter((s) => Math.floor(((Math.atan2(s.z, s.x) / (Math.PI * 2) + 0.5) * chunks) % chunks) === c)
+      if (!mine.length) continue
+      const mesh = new THREE.InstancedMesh(geometry, undefined, mine.length)
+      mine.forEach((s, i) => mesh.setMatrixAt(i, matrixOf(s)))
+      mesh.castShadow = !!species.shadow
+      mesh.receiveShadow = true
+      mesh.userData.foliage = !!species.foliage
+      mesh.name = kind
+      flocks.push({ kind, mesh })
+    }
+  }
+  const lamp = B.lantern()
+  const lampMeshes = [lamp.solid, lamp.glow!].map((g, k) => {
+    const mesh = new THREE.InstancedMesh(g, undefined, plan.lamps.length)
+    plan.lamps.forEach((s, i) => mesh.setMatrixAt(i, matrixOf(s)))
+    mesh.castShadow = k === 0
+    return mesh
+  })
+
+  return {
+    plan,
+    painted,
+    solids: [...plan.solids, ...furnitureSolids()],
+    top: islandTop(),
+    edge: islandEdge(),
+    water: freshWater(),
+    furniture: furnish(),
+    signs: signFaces(),
+    flocks,
+    lampSolid: lampMeshes[0],
+    lampGlow: lampMeshes[1],
+    starCentre: new THREE.Vector3(STARS.x, STARS.y, STARS.z),
+  }
+}
+
+let cached: ReturnType<typeof grow> | null = null
+/** Grown once, kept while the page is open. */
+export const getWorld = () => (cached ??= grow())
+export type World = ReturnType<typeof grow>
