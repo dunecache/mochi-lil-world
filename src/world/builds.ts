@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { Kit, ball, box, heartShape, peg, puffy, ring, starShape, tube, turned, type Place, type Tone, type V3 } from './kit'
-import { BIOME_WATER_Y, BIOMES, CREEK_LINE, BRIDGE, DOCK, CREEK_CROSSING, FOREST_GROVE, FOREST_PATH, MEADOW_PATH, STARS, biomeGround, bridgeDeck, gatewayY, starsGround, starsRim, terrain, type BiomeDisc, type Gateway, type XZ } from './layout'
+import { BIOME_WATER_Y, BIOMES, CREEK_LINE, BRIDGE, DOCK, CREEK_CROSSING, FOREST_GROVE, HOLLOW_PATH, FOREST_PATH, MEADOW_PATH, STARS, biomeGround, bridgeDeck, gatewayY, starsGround, starsRim, terrain, type BiomeDisc, type Gateway, type XZ } from './layout'
 import { srgb } from '../lib/clay'
 import { seeded } from './random'
 
@@ -841,4 +841,60 @@ export function lagoonJetty(): Built {
   for (let i = 0; i < 5; i++) k.add(box(2.0, 0.11, 0.5), i % 2 ? WOOD : PALE, { at: [0, 0.42, 0.3 + i * 0.55] })
   k.add(ball(0.16, 1), ['#FFD977', '#FFE7A8'], { at: [0.85, 0.62, 2.9] })
   return { solid: k.build() }
+}
+
+// ---------------------------------------------------------------------------
+// Ancient Hollow signature pieces (Phase 4): standing-stone circle, stone
+// lanterns, the hollow path, and the rope swing (animated in IslandScene).
+// The First Tree itself is flora geometry placed in world.ts.
+// ---------------------------------------------------------------------------
+
+/** Ring of weathered standing stones around the First Tree's roots. */
+export function stoneCircle(): Built {
+  const k = new Kit()
+  const rng = seeded(31)
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU + 0.3
+    const h = 1.25 + rng() * 0.8
+    k.add(ball(0.55, 1, 0.3, i * 3.3), i % 2 ? STONE : ['#B9C4C6', '#D8DEDE'], {
+      at: [Math.cos(a) * 3.4, h * 0.42, Math.sin(a) * 3.4],
+      rot: [(rng() - 0.5) * 0.22, a, (rng() - 0.5) * 0.22],
+      scale: [0.62, h, 0.45],
+    })
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = 0.9 + i * 0.5
+    k.add(ball(0.7, 1, 0.2, i * 5), STONE, { at: [Math.cos(a) * 1.9, 0.04, Math.sin(a) * 1.9], rot: [0, a * 2, 0], scale: [1.3, 0.3, 1] })
+  }
+  return { solid: k.build() }
+}
+
+/** Stone lantern with a warm glow window. Origin on the ground. */
+export function stoneLantern(): Built {
+  const k = new Kit()
+  const glow = new Kit()
+  k.add(box(0.72, 0.24, 0.72), STONE, { at: [0, 0.12, 0] })
+  k.add(peg(0.13, 0.75), STONE, { at: [0, 0.22, 0] })
+  k.add(box(0.58, 0.14, 0.58), STONE, { at: [0, 1.0, 0] })
+  k.add(box(0.5, 0.44, 0.5), ['#CBB9A3', '#EADCC8'], { at: [0, 1.28, 0] })
+  glow.add(box(0.34, 0.28, 0.34), '#FFCF7D', { at: [0, 1.28, 0] })
+  k.add(new THREE.ConeGeometry(0.66, 0.42, 4).translate(0, 1.71, 0), ['#A9805E', '#C69B73'], { rot: [0, Math.PI / 4, 0] })
+  k.add(ball(0.11, 1), STONE, { at: [0, 1.98, 0] })
+  return { solid: k.build(), glow: glow.build() }
+}
+
+export function hollowPath(): Built {
+  return pathStones(HOLLOW_PATH, 3)
+}
+
+/** Rope swing built hanging from its branch pivot (origin at the pivot). */
+export function treeSwing(): THREE.BufferGeometry {
+  const k = new Kit()
+  for (const s of [-1, 1]) {
+    k.add(peg(0.035, 3.1), ['#C8A878', '#DEC093'], { at: [s * 0.55, -3.1, 0] })
+    k.add(box(0.09, 0.3, 0.09), WOOD, { at: [s * 0.55, -3.05, 0] })
+  }
+  k.add(box(1.5, 0.1, 0.5), WOOD, { at: [0, -3.18, 0] })
+  k.add(box(1.5, 0.16, 0.08), PALE, { at: [0, -3.3, 0.24] })
+  return k.build()
 }

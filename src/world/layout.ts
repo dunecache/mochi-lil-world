@@ -352,6 +352,18 @@ export const CREEK_JETTY: { at: XZ; ry: number } = { at: [89.5, -28], ry: -0.3 }
 // foot — that waits for swimming, Phase 5).
 export const LAGOON_JETTY: { at: XZ; ry: number } = { at: [72.1, 51.6], ry: 1.0 }
 
+// Ancient Hollow landmarks (Phase 4 signature pass): the First Tree ringed
+// with standing stones, a rope swing under its SE branch, stone lanterns
+// along the path from the cloud-step landing.
+export const HOLLOW_TREE: XZ = [-72, -88]
+export const HOLLOW_PATH: XZ[] = spline([[-66, -84], [-68, -85.5], [-70, -86.8], [-71.2, -87.4]])
+export const HOLLOW_LANTERNS: { at: XZ; ry: number }[] = [
+  { at: [-67.5, -83.2], ry: 0.8 },
+  { at: [-70.8, -85.6], ry: 2.4 },
+]
+/** Ground point under the swing (branch reaches from the First Tree). */
+export const HOLLOW_SWING: XZ = [-69.8, -86.6]
+
 export interface Footing {
   y: number
   ok: boolean

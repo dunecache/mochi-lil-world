@@ -4,7 +4,7 @@ import * as B from './builds'
 import * as F from './flora'
 import { freshWater, islandEdge, islandTop } from './ground'
 import { Kit, ball, box } from './kit'
-import { BIOMES, COTTAGE, GATEWAYS, LIGHTHOUSE, MEADOW_HERO_TREE, MEADOW_RIBBON_SPOTS, CREEK_JETTY, CREEK_SINGING, FOREST_ELDEST, LAGOON_JETTY, FOREST_ELDEST_YAW, FOREST_LOG, MEADOW_WINDMILL, MEADOW_WINDMILL_YAW, STARS, ZONES, terrain, type ZoneId } from './layout'
+import { BIOMES, COTTAGE, GATEWAYS, LIGHTHOUSE, MEADOW_HERO_TREE, MEADOW_RIBBON_SPOTS, CREEK_JETTY, CREEK_SINGING, FOREST_ELDEST, LAGOON_JETTY, FOREST_ELDEST_YAW, FOREST_LOG, MEADOW_WINDMILL, MEADOW_WINDMILL_YAW, HOLLOW_LANTERNS, HOLLOW_SWING, HOLLOW_TREE, STARS, ZONES, terrain, type ZoneId } from './layout'
 import { BEDS, paintIsland } from './paint'
 import { FIELD_FENCE, PROPS, SIGNS, YARD_FENCE, furnitureSolids, plantIsland } from './scatter'
 import { STAR_SIGNS } from './starSpots'
@@ -124,6 +124,19 @@ function furnish() {
   hiddenLot.put(F.crystal(), { at: [hiddenDisc.center[0], isletY + 1.28, hiddenDisc.center[1]], rot: [0.12, 0.7, 0.08], scale: 0.55 })
   place(B.lagoonBoardwalk(), [0, 0, 0], 0, hiddenLot)
   place(B.lagoonJetty(), [LAGOON_JETTY.at[0], terrain(...LAGOON_JETTY.at) - 0.35, LAGOON_JETTY.at[1]], LAGOON_JETTY.ry, hiddenLot)
+
+  // Ancient Hollow signature pieces (Phase 4): the First Tree with its
+  // stone circle, lantern-lit path, and the rope swing (animated).
+  const hollowLot = lots.get('ancient-hollow')!
+  hollowLot.put(F.shadeTree(), {
+    at: [HOLLOW_TREE[0], terrain(...HOLLOW_TREE) - 0.05, HOLLOW_TREE[1]],
+    rot: [0.03, 2.2, 0.06],
+    scale: 2.6,
+  })
+  hollowLot.put(B.stoneCircle().solid, { at: [HOLLOW_TREE[0], terrain(...HOLLOW_TREE) - 0.02, HOLLOW_TREE[1]] })
+  place(B.hollowPath(), [0, 0, 0], 0, hollowLot)
+  for (const l of HOLLOW_LANTERNS)
+    place(B.stoneLantern(), [l.at[0], terrain(...l.at) - 0.03, l.at[1]], l.ry, hollowLot)
 
   // Whispering Meadow signature pieces (Phase 4): windmill, hero tree,
   // ribbon poles and the stone path into the whispering lot. The rotor is
@@ -283,6 +296,9 @@ function grow(density = initialDensity()) {
       .add(new THREE.Vector3(MEADOW_WINDMILL[0], terrain(...MEADOW_WINDMILL) - 0.05, MEADOW_WINDMILL[1])),
     windmillYaw: MEADOW_WINDMILL_YAW,
     glowGrove: B.glowGrove(),
+    hollowSwing: B.treeSwing(),
+    swingPivot: new THREE.Vector3(HOLLOW_SWING[0], terrain(...HOLLOW_SWING) + 4.4, HOLLOW_SWING[1]),
+    swingYaw: Math.atan2(HOLLOW_SWING[0] - HOLLOW_TREE[0], HOLLOW_SWING[1] - HOLLOW_TREE[1]),
   }
 }
 

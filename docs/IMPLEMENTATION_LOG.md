@@ -218,11 +218,30 @@ straight to the error screen.
   boardwalk/jetty exclusions, journal POI update. Tests: 122 passing;
   tsc/build clean.
 
+## Phase 4 — Ancient Hollow signature pass (2026-12-23)
+
+- The First Tree: a 2.6× shade tree ringed by nine weathered standing
+  stones with slab steps; a rope swing hangs from its SE branch and
+  sways with the live wind (reduced-motion stills it). Two glowing stone
+  lanterns light the path from the cloud-step landing; richer moss/fern
+  planting with landmark exclusions and solids; journal POI updated.
+  Tests: 123 passing; tsc/build/lint clean; dev server HTTP 200.
+
+## Phase 4 complete (2026-12-23)
+
+All five biomes now have signature passes: Whispering Meadow windmill,
+Mushroom Forest Eldest Cap + glow grove, Crystal Creek singing crystals,
+Hidden Blue cairn/boardwalk/jetty, Ancient Hollow First Tree + swing.
+Remaining Phase-4-adjacent work rolls into Phase 5 (swimming opens the
+Hidden Blue moat crossing; fish/underwater entries) and the long-pending
+browser verification (Playwright + real device), which this sandbox
+cannot run.
+
 ## Not yet done (honest status)
 
-- Phase 4 per-biome signature content (hero landmarks, bespoke props)
-  and Phase 5 swimming: not implemented. Biome foundations (discs,
-  causeways, planting, residents, tints, POIs) shipped in 4a above.
+- Phase 5 swimming/underwater: not implemented. Phase 4 is complete
+  (foundations in 4a, signature passes per biome); Hidden Blue's moat
+  crossing and fish journal entries wait on swimming.
 - Whole-island overview still exceeds the 100-call / 200k-triangle
   aspiration (pre-existing, owner-approved for triangles; see DECISIONS.md).
   Initial download meets the 5 MB budget (see Phase 8 note above).

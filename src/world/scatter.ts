@@ -1,7 +1,7 @@
 import { BEDS } from './paint'
 import {
   COTTAGE, LIGHTHOUSE, MAIN_PATH, POND_LEVEL, STAIR, STARS, ZONES, BIOMES, CREEK_LINE, GATEWAYS, beachMask, biomeGround, clearance, distToLine, gatewayY, inland, onSand, pathEdge, pondDist, pondEdge, rim, stairY, starsGround, starsRim, terrain, zoneById, type XZ,
-  CREEK_CROSSING, CREEK_JETTY, CREEK_SINGING, LAGOON_JETTY, FOREST_ELDEST, FOREST_GROVE, FOREST_LOG, FOREST_PATH, MEADOW_HERO_TREE,
+  CREEK_CROSSING, CREEK_JETTY, CREEK_SINGING, HOLLOW_LANTERNS, HOLLOW_PATH, HOLLOW_SWING, HOLLOW_TREE, LAGOON_JETTY, FOREST_ELDEST, FOREST_GROVE, FOREST_LOG, FOREST_PATH, MEADOW_HERO_TREE,
   MEADOW_PATH,
   MEADOW_WINDMILL,
 } from './layout'
@@ -316,6 +316,14 @@ export function plantIsland(density = 1) {
           if (Math.hypot(x - MEADOW_HERO_TREE[0], z - MEADOW_HERO_TREE[1]) < 2.4) continue
           if (TALL.has(kind) && distToLine(MEADOW_PATH, x, z).d < 1.3) continue
         }
+        if (disc.id === 'ancient-hollow') {
+          const dt = Math.hypot(x - HOLLOW_TREE[0], z - HOLLOW_TREE[1])
+          if (dt < 3.4) continue
+          if (TALL.has(kind) && dt < 6) continue
+          if (Math.hypot(x - HOLLOW_SWING[0], z - HOLLOW_SWING[1]) < 1.8) continue
+          if (HOLLOW_LANTERNS.some((l) => Math.hypot(x - l.at[0], z - l.at[1]) < 1.2)) continue
+          if (TALL.has(kind) && distToLine(HOLLOW_PATH, x, z).d < 1.2) continue
+        }
         if (disc.id === 'hidden-blue') {
           const dc = Math.hypot(x - disc.center[0], z - disc.center[1])
           if (TALL.has(kind) && dc < 2.2) continue
@@ -339,6 +347,14 @@ export function plantIsland(density = 1) {
           if (TALL.has(kind) && distToLine(FOREST_PATH, x, z).d < 1.2) continue
         }
         if (disc.id === 'hidden-blue' && biomeGround(disc, x, z) < 2.35) continue
+        if (disc.id === 'ancient-hollow') {
+          const dt = Math.hypot(x - HOLLOW_TREE[0], z - HOLLOW_TREE[1])
+          if (dt < 3.4) continue
+          if (TALL.has(kind) && dt < 6) continue
+          if (Math.hypot(x - HOLLOW_SWING[0], z - HOLLOW_SWING[1]) < 1.8) continue
+          if (HOLLOW_LANTERNS.some((l) => Math.hypot(x - l.at[0], z - l.at[1]) < 1.2)) continue
+          if (TALL.has(kind) && distToLine(HOLLOW_PATH, x, z).d < 1.2) continue
+        }
         if (disc.id === 'hidden-blue') {
           const dc = Math.hypot(x - disc.center[0], z - disc.center[1])
           if (TALL.has(kind) && dc < 2.2) continue
@@ -384,8 +400,8 @@ export function plantIsland(density = 1) {
     ['duneGrass', 34], ['grassMint', 12, 0.8], ['shellPink', 7], ['shellCream', 6], ['starfish', 5], ['rockC', 3],
   ])
   plantDisc('ancient-hollow', [
-    ['tallMint', 7, 1.65], ['shadeTree', 3, 1.5], ['roundOlive', 3, 1.3], ['mushroomPeach', 5],
-    ['fern', 20], ['mossRock', 7], ['grassStar', 24], ['rockB', 4],
+    ['tallMint', 7, 1.65], ['shadeTree', 2, 1.5], ['roundOlive', 3, 1.3], ['mushroomPeach', 7],
+    ['fern', 28], ['bushMint', 6], ['mossRock', 9], ['grassStar', 30], ['grassStar', 16, 1.5], ['rockB', 4],
   ])
   // Cloud steps up to the hollow, like the grove stair.
   const hollowSteps = GATEWAYS.find((g) => g.id === 'hollow-steps')!
@@ -401,6 +417,8 @@ export function plantIsland(density = 1) {
   block(FOREST_ELDEST[0], FOREST_ELDEST[1], 2.0)
   block(CREEK_SINGING[0], CREEK_SINGING[1], 1.7)
   block(LAGOON_JETTY.at[0], LAGOON_JETTY.at[1], 0.9)
+  block(HOLLOW_TREE[0], HOLLOW_TREE[1], 1.8)
+  for (const l of HOLLOW_LANTERNS) block(l.at[0], l.at[1], 0.5)
   block(CREEK_JETTY.at[0], CREEK_JETTY.at[1], 0.9)
   const logDir: XZ = [Math.cos(FOREST_LOG.ry), -Math.sin(FOREST_LOG.ry)]
   solids.push({
@@ -475,6 +493,7 @@ export const PROPS: { kind: string; at: XZ; ry: number; s?: number; r?: number; 
   { kind: 'bench', at: [73.5, 53.5], ry: 2.2, r: 0.8 },
   { kind: 'bench', at: [-70, -84], ry: -2.4, r: 0.8 },
   { kind: 'pot', at: [-75, -92], ry: 0.5, r: 0.25 },
+  { kind: 'potBlue', at: [-74.5, -90.5], ry: 0.9, r: 0.25 },
   { kind: 'picnic', at: [-84.5, 1.6], ry: 2.4, r: 1.1 },
   { kind: 'pot', at: [-91.2, 14.3], ry: 0.5, r: 0.25 },
 ]

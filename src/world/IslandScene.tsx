@@ -60,6 +60,27 @@ type View = ReturnType<typeof createView>
  * The Whispering Meadow windmill sails: one small mesh turning with the
  * live wind (Phase 6 sim). Calm/reduced-motion settings slow it to a drift.
  */
+/**
+ * The First Tree's rope swing: a gentle pendulum that breathes with the
+ * live wind. Reduced-motion settings still it to a near-standstill.
+ */
+function HollowSwing({ world, material }: { world: World; material: THREE.Material }) {
+  const ref = useRef<THREE.Mesh>(null)
+  const calm = useMemo(() => calmMotion(), [])
+  useFrame((state) => {
+    const mesh = ref.current
+    if (!mesh) return
+    const t = state.clock.elapsedTime
+    const amp = (0.02 + envLive.state.wind * 0.045) * (calm ? 0.2 : 1)
+    mesh.rotation.x = Math.sin(t * 0.85) * amp + Math.sin(t * 0.53 + 1.7) * amp * 0.5
+  })
+  return (
+    <group position={world.swingPivot} rotation-y={world.swingYaw}>
+      <mesh ref={ref} geometry={world.hollowSwing} material={material} castShadow />
+    </group>
+  )
+}
+
 function WindmillRotor({ world, material }: { world: World; material: THREE.Material }) {
   const ref = useRef<THREE.Mesh>(null)
   const spin = useRef(0)
@@ -132,6 +153,7 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       <WindmillRotor world={world} material={m.solid} />
       <mesh geometry={world.glowGrove.stems} material={m.plain} />
       <mesh geometry={world.glowGrove.caps} material={m.shroomGlow} />
+      <HollowSwing world={world} material={m.plain} />
       {world.furniture.solids.map(({ zone, geometry }) => (
         <mesh
           key={zone}

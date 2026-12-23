@@ -14,6 +14,10 @@ import {
   FOREST_LOG,
   FOREST_PATH,
   GATEWAYS,
+  HOLLOW_LANTERNS,
+  HOLLOW_PATH,
+  HOLLOW_SWING,
+  HOLLOW_TREE,
   LAGOON_JETTY,
   MEADOW_HERO_TREE,
   MEADOW_PATH,
@@ -105,6 +109,13 @@ describe("island layout", () => {
     const lipX = disc.center[0] + Math.cos(home) * 12.2;
     const lipZ = disc.center[1] + Math.sin(home) * 12.2;
     expect(footing(lipX, lipZ).ok, "lip boardwalk").toBe(true);
+  });
+
+  it("keeps the Ancient Hollow landmarks on dry disc footing", () => {
+    expect(footing(HOLLOW_TREE[0], HOLLOW_TREE[1]).ok, "first tree").toBe(true);
+    expect(footing(HOLLOW_SWING[0], HOLLOW_SWING[1]).ok, "swing").toBe(true);
+    for (const [x, z] of HOLLOW_PATH) expect(footing(x, z).ok, `hollow path (${x}, ${z})`).toBe(true);
+    for (const l of HOLLOW_LANTERNS) expect(footing(l.at[0], l.at[1]).ok, `lantern (${l.at})`).toBe(true);
   });
 
   it("has a walkable spawn for every zone", () => {
