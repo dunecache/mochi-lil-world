@@ -95,3 +95,28 @@ export function shouldUnload(regionId: RegionId, x: number, z: number, unloadRad
   if (!r) return true
   return dist(x, z, r) > unloadRadius + r.radius
 }
+
+// ---------------------------------------------------------------------------
+// Streaming lifecycle with hysteresis
+// ---------------------------------------------------------------------------
+
+export type StreamState = 'loaded' | 'far'
+
+export interface StreamRadii {
+  /** A far region loads inside this distance from the camera. */
+  load: number
+  /** A loaded region stays loaded until beyond this farther distance. */
+  unload: number
+}
+
+export const DEFAULT_STREAM_RADII: StreamRadii = { load: 90, unload: 125 }
+
+/**
+ * One hysteresis step: the band between `load` and `unload` keeps whichever
+ * state the region already had, so hovering at the boundary cannot thrash
+ * load/unload (and pop geometry) every frame.
+ */
+export function nextStreamState(prev: StreamState, distance: number, radii: StreamRadii = DEFAULT_STREAM_RADII): StreamState {
+  if (prev === 'loaded') return distance > radii.unload ? 'far' : 'loaded'
+  return distance < radii.load ? 'loaded' : 'far'
+}

@@ -19,7 +19,7 @@ import { envLive, reducedMotion as calmMotion } from './envLive'
 import { Rain } from './Rain'
 import { JournalProbe } from './JournalProbe'
 import { zoneById } from './layout'
-import { regionsToLoad } from './regions'
+import { nextStreamState, regionsToLoad, type StreamState } from './regions'
 import { live, useIslandStore } from './useIslandStore'
 import { getWorld, type World } from './world'
 import { StarWorld, Tactile } from './StarWorld'
@@ -56,6 +56,7 @@ type View = ReturnType<typeof createView>
 function Island({ world, view, tuftDistance }: { world: World; view: View; tuftDistance: number }) {
   const m = view
   const furnitureRefs = useRef(new Map<string, THREE.Mesh>())
+  const streamStates = useRef(new Map<string, StreamState>())
   const signRefs = useRef(new Map<number, THREE.Mesh>())
   // Region streaming (walk mode only): far sector chunks, far furniture lots
   // and far signs are skipped. In postcard/overview mode everything is shown,
@@ -82,7 +83,11 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       if (!mesh) continue
       const at = zoneById[zone].view.look
       const d = Math.hypot(camera.position.x - at[0], camera.position.z - at[2])
-      mesh.visible = look || d < 125
+      // Hysteresis: loads inside 90, unloads beyond 125, steady between —
+      // no popping when the camera hovers at the boundary.
+      const state = nextStreamState(streamStates.current.get(zone) ?? 'loaded', d)
+      streamStates.current.set(zone, state)
+      mesh.visible = look || state === 'loaded'
     }
     world.signs.parts.forEach((_g, i) => {
       const mesh = signRefs.current.get(i)

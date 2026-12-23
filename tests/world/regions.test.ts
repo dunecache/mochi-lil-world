@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { REGIONS, regionAt, regionsToLoad, shouldUnload } from '../../src/world/regions'
+import { REGIONS, nextStreamState, regionAt, regionsToLoad, shouldUnload } from '../../src/world/regions'
 import { ZONES } from '../../src/world/layout'
 
 describe('regions', () => {
@@ -19,6 +19,15 @@ describe('regions', () => {
     expect(loaded).toContain('garden')
     expect(loaded).toContain('cottage') // neighbour of garden
     for (const id of loaded) expect(REGIONS.find((r) => r.id === id)?.built).toBe(true)
+  })
+
+  it('stream state has hysteresis: no thrash inside the band', () => {
+    // Loaded stays loaded until well past the load radius...
+    expect(nextStreamState('loaded', 100)).toBe('loaded')
+    expect(nextStreamState('loaded', 130)).toBe('far')
+    // ...and far stays far until well inside it.
+    expect(nextStreamState('far', 100)).toBe('far')
+    expect(nextStreamState('far', 80)).toBe('loaded')
   })
 
   it('unloads only beyond the unload radius', () => {
