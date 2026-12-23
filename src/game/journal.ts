@@ -5,6 +5,8 @@
  * store's `found` list so the two can never disagree.
  */
 
+import { PEARL_SPOTS } from './pearls'
+
 export interface JournalEntry {
   id: string
   title: string
@@ -28,6 +30,8 @@ export interface PoiDef extends JournalEntry {
   radius: number
   /** Minimum Mochi height for discoveries that live up high (Starry Island). */
   minY?: number
+  /** Maximum Mochi height for underwater discoveries that require diving/swimming below. */
+  maxY?: number
 }
 
 export const POI_DEFS: PoiDef[] = [
@@ -42,15 +46,23 @@ export const POI_DEFS: PoiDef[] = [
   { id: 'poi-singing-crystals', title: 'Singing crystals', blurb: 'By Crystal Creek, where the shards hum when the wind finds them. Mind the stepping stones — the water is cold.', at: [94, -25], radius: 6 },
   { id: 'poi-quiet-islet', title: 'The quiet islet', blurb: 'A small dry island in Hidden Blue’s lagoon — still, blue, and out of the way, marked by a little stone cairn with a crystal on top.', at: [82, 58], radius: 13.5 },
   { id: 'poi-first-tree', title: 'The first tree', blurb: 'The oldest tree in Ancient Hollow, ringed with standing stones. Mochi knows better than to argue with it — but the swing under its branch is fair game.', at: [-72, -88], radius: 7 },
+  { id: 'poi-sunken-rowboat', title: 'Sunken rowboat', blurb: 'An old clay-wood rowboat resting quietly in the deep lagoon basin, watched over by kelp and reef fish.', at: [34.5, 48.5], radius: 5.5, maxY: -0.35 },
+  { id: 'poi-pearl-bed', title: 'Lagoon pearl bed', blurb: 'Scalloped giant shells and pastel coral fans tucked along the sheltered sandy shelf of the lagoon.', at: [27.8, 44.2], radius: 4.5, maxY: -0.25 },
+  { id: 'poi-frog-hole-nook', title: 'Frog-hole nook', blurb: 'A mossy stone hollow beneath the pond bank where freshwater pebbles and pond frogs keep quiet company.', at: [32.4, -11.4], radius: 4.0, maxY: 2.35 },
+  { id: 'poi-crystal-shallows', title: 'Crystal Creek shallows', blurb: 'Glowing aqua crystal clusters lining the cool submerged bed of Crystal Creek.', at: [94.0, -25.5], radius: 4.5, maxY: 2.35 },
+  { id: 'poi-hidden-passage', title: 'Hidden Blue passage', blurb: 'A mossy underwater stone archway framing the quiet swim through Hidden Blue’s moat toward the islet.', at: [76.8, 54.4], radius: 4.8, maxY: 2.35 },
 ]
 
 export const journalIdForCreature = (kind: string) => `creature-${kind}`
 
-/** Milestones recorded automatically from the main save (berries, stars). */
+/** Milestones & collectibles recorded automatically from the main save (berries, stars, pearls). */
 export const COLLECTIBLE_ENTRIES: JournalEntry[] = [
   { id: 'collect-first-berry', title: 'First strawberry', blurb: 'Picked from the garden beds and carried home in the bag. Mochi approved.' },
   { id: 'collect-ten-berries', title: 'Ten strawberries picked', blurb: 'A proper little harvest. The wardrobe thanks you.' },
   { id: 'collect-all-stars', title: 'Every keepsake star', blurb: 'All six small wonders gathered — and the cottage door stands open.' },
+  { id: 'collect-first-pearl', title: 'First underwater pearl', blurb: 'Found glowing softly beneath the water — a small treasure from the living waters.' },
+  { id: 'collect-all-pearls', title: 'Every underwater pearl', blurb: 'All five pearls gathered from the pond, creek, hidden moat, and deep lagoon.' },
+  ...PEARL_SPOTS.map((p) => ({ id: p.id, title: p.title, blurb: p.blurb })),
   { id: 'weather-first-rain', title: 'First spring rain', blurb: 'A soft shower over the island. Mochi shakes the raindrops off and carries on.' },
   { id: 'weather-breeze', title: 'A fresh breeze', blurb: 'The grass leans and the trees sway harder — a windy minute on the island.' },
 ]

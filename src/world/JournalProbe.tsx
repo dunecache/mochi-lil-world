@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CREATURE_DEFS } from '../game/creatures'
 import { POI_DEFS, journalIdForCreature } from '../game/journal'
+import { PEARL_IDS, collectedPearlCount } from '../game/pearls'
 import { useGameStore } from '../store'
 import { useJournalStore } from '../store/useJournalStore'
 import { envLive } from './envLive'
@@ -10,7 +11,7 @@ import { live, useIslandStore } from './useIslandStore'
 /**
  * Watches Mochi's position (twice a second, never per-frame React state) and
  * records journal discoveries: arriving near a creature's home range counts
- * as meeting it; stepping into a point of interest records that too.
+ * as meeting it; stepping or diving into a point of interest records that too.
  */
 export function JournalProbe() {
   const acc = useRef(0)
@@ -24,6 +25,12 @@ export function JournalProbe() {
     if (save.lifetimeBerries > 0) discover('collect-first-berry')
     if (save.lifetimeBerries >= 10) discover('collect-ten-berries')
     if (save.stars.length >= 6) discover('collect-all-stars')
+    const pearls = collectedPearlCount(save.collectedIds)
+    if (pearls > 0) discover('collect-first-pearl')
+    if (pearls >= PEARL_IDS.length) discover('collect-all-pearls')
+    for (const id of PEARL_IDS) {
+      if (save.collectedIds.includes(id)) discover(id)
+    }
     if (envLive.state.rain > 0.4) discover('weather-first-rain')
     if (envLive.state.weather === 'breeze') discover('weather-breeze')
     if (useIslandStore.getState().mode !== 'walk') return
@@ -32,6 +39,7 @@ export function JournalProbe() {
     }
     for (const poi of POI_DEFS) {
       if (poi.minY !== undefined && live.y < poi.minY) continue
+      if (poi.maxY !== undefined && live.y > poi.maxY) continue
       if (Math.hypot(live.x - poi.at[0], live.z - poi.at[1]) < poi.radius) discover(poi.id)
     }
   })
