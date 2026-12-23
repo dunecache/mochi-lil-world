@@ -55,6 +55,28 @@ function createView(world: World) {
 
 type View = ReturnType<typeof createView>
 
+/**
+ * The Whispering Meadow windmill sails: one small mesh turning with the
+ * live wind (Phase 6 sim). Calm/reduced-motion settings slow it to a drift.
+ */
+function WindmillRotor({ world, material }: { world: World; material: THREE.Material }) {
+  const ref = useRef<THREE.Mesh>(null)
+  const spin = useRef(0)
+  const calm = useMemo(() => calmMotion(), [])
+  useFrame((_, delta) => {
+    const mesh = ref.current
+    if (!mesh) return
+    const dt = Math.min(delta, 0.05)
+    spin.current -= dt * (0.35 + envLive.state.wind * 1.5) * (calm ? 0.12 : 1)
+    mesh.rotation.z = spin.current
+  })
+  return (
+    <group position={world.windmillHub} rotation-y={world.windmillYaw}>
+      <mesh ref={ref} geometry={world.windmillRotor} material={material} castShadow />
+    </group>
+  )
+}
+
 function Island({ world, view, tuftDistance }: { world: World; view: View; tuftDistance: number }) {
   const m = view
   const furnitureRefs = useRef(new Map<string, THREE.Mesh>())
@@ -106,6 +128,7 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       <mesh geometry={world.water.geometry} material={m.pond} />
       <mesh geometry={world.creekWater} material={m.pond} />
       <mesh geometry={world.hiddenWater} material={m.pond} />
+      <WindmillRotor world={world} material={m.solid} />
       {world.furniture.solids.map(({ zone, geometry }) => (
         <mesh
           key={zone}

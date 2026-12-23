@@ -309,6 +309,22 @@ export const GATEWAYS: Gateway[] = [
 
 export const gatewayY = (g: Gateway, t: number) => mix(g.y0, g.y1, smooth(0, 1, t))
 
+// Whispering Meadow landmarks (Phase 4 signature pass): the old windmill
+// on the gusty ridge, the listening hero tree, the stone path from the
+// causeway landing, and ribbon poles that flutter in the sea breeze.
+export const MEADOW_WINDMILL: XZ = [-93, 13]
+/** Facing of the windmill door/rotor (+Z of the builder, yawed). */
+export const MEADOW_WINDMILL_YAW = 1.15
+export const MEADOW_HERO_TREE: XZ = [-83.5, 3.5]
+export const MEADOW_PATH: XZ[] = spline([[-79.5, 9.8], [-81.5, 8.2], [-84, 8.8], [-86.5, 10.5], [-88.5, 11.8], [-90.5, 12.6]])
+export const MEADOW_RIBBON_SPOTS: { at: XZ; ry: number }[] = [
+  { at: [-81, 6.6], ry: 0.4 },
+  { at: [-84.5, 11], ry: 2.2 },
+  { at: [-87, 9], ry: 1.1 },
+  { at: [-89.5, 15.5], ry: 2.8 },
+  { at: [-95.5, 10], ry: 5.2 },
+]
+
 export interface Footing {
   y: number
   ok: boolean

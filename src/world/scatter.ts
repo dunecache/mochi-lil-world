@@ -1,6 +1,9 @@
 import { BEDS } from './paint'
 import {
   COTTAGE, LIGHTHOUSE, MAIN_PATH, POND_LEVEL, STAIR, STARS, ZONES, BIOMES, CREEK_LINE, GATEWAYS, beachMask, biomeGround, clearance, distToLine, gatewayY, inland, onSand, pathEdge, pondDist, pondEdge, rim, stairY, starsGround, starsRim, terrain, zoneById, type XZ,
+  MEADOW_HERO_TREE,
+  MEADOW_PATH,
+  MEADOW_WINDMILL,
 } from './layout'
 import { seeded } from './random'
 import { STAR_SIGNS } from './starSpots'
@@ -308,6 +311,11 @@ export function plantIsland(density = 1) {
         const z = disc.center[1] + Math.sin(a) * r
         if (Math.hypot(x - zone.spawn[0], z - zone.spawn[1]) < 3) continue
         if (GATEWAYS.some((g) => distToLine(g.points, x, z).d < 2.3)) continue
+        if (disc.id === 'whispering-meadow') {
+          if (Math.hypot(x - MEADOW_WINDMILL[0], z - MEADOW_WINDMILL[1]) < 3.4) continue
+          if (Math.hypot(x - MEADOW_HERO_TREE[0], z - MEADOW_HERO_TREE[1]) < 2.4) continue
+          if (TALL.has(kind) && distToLine(MEADOW_PATH, x, z).d < 1.3) continue
+        }
         if (disc.id === 'hidden-blue' && biomeGround(disc, x, z) < 2.35) continue
         if (disc.id === 'crystal-creek') {
           const cd = distToLine(CREEK_LINE, x, z).d
@@ -322,9 +330,9 @@ export function plantIsland(density = 1) {
     }
   }
   plantDisc('whispering-meadow', [
-    ['roundFresh', 5], ['roundMint', 4], ['shadeTree', 2], ['bush', 8], ['bushRose', 5],
-    ['daisyWhite', 26], ['daisyPink', 18], ['daisyYellow', 12], ['tulipCoral', 10],
-    ['grassMint', 60], ['clover', 14], ['rockA', 4],
+    ['roundFresh', 6], ['roundMint', 4], ['shadeTree', 2], ['bush', 10], ['bushRose', 6],
+    ['daisyWhite', 34], ['daisyPink', 24], ['daisyYellow', 16], ['tulipCoral', 14],
+    ['grassMint', 60], ['grassMint', 45, 1.55], ['clover', 20], ['rockA', 6],
   ])
   plantDisc('mushroom-forest', [
     ['tallMint', 7], ['roundOlive', 6], ['mushroomBig', 6, 1.35], ['mushroomPink', 5, 1.2], ['mushroomPeach', 5],
@@ -354,6 +362,10 @@ export function plantIsland(density = 1) {
     const [x, z] = hollowSteps.points[i]
     add('cloudStep', x, z, 1.3, { y: gatewayY(hollowSteps, t) - 0.05 })
   }
+
+  // Whispering Meadow landmarks Mochi walks round.
+  block(MEADOW_WINDMILL[0], MEADOW_WINDMILL[1], 2.1)
+  block(MEADOW_HERO_TREE[0], MEADOW_HERO_TREE[1], 1.0)
 
   // --- lanterns along the main path, alternating sides ------------------------------------------------------
   const lamps: Spot[] = []
@@ -408,7 +420,7 @@ export const PROPS: { kind: string; at: XZ; ry: number; s?: number; r?: number; 
   { kind: 'birdhouse', at: [16.8, 9.2], ry: -0.5, r: 0.2 },
   { kind: 'parasol', at: [34, 28.2], ry: 0.4, r: 0.15 },
   { kind: 'bench', at: [-85, 13], ry: -1.2, r: 0.8 },
-  { kind: 'stump', at: [-92, 14], ry: 0.7, r: 0.45 },
+  { kind: 'stump', at: [-89, 7.5], ry: 0.7, r: 0.45 },
   { kind: 'picnic', at: [-99, -38], ry: 0.4, r: 1.1 },
   { kind: 'stump', at: [-91, -47], ry: 1.9, r: 0.45, s: 1.2 },
   { kind: 'bench', at: [97, -17], ry: 2.8, r: 0.8 },
@@ -416,6 +428,8 @@ export const PROPS: { kind: string; at: XZ; ry: number; s?: number; r?: number; 
   { kind: 'parasol', at: [84, 60], ry: 0.4, r: 0.15 },
   { kind: 'bench', at: [-70, -84], ry: -2.4, r: 0.8 },
   { kind: 'pot', at: [-75, -92], ry: 0.5, r: 0.25 },
+  { kind: 'picnic', at: [-84.5, 1.6], ry: 2.4, r: 1.1 },
+  { kind: 'pot', at: [-91.2, 14.3], ry: 0.5, r: 0.25 },
 ]
 export const SIGNS: { text: string; at: XZ; ry: number; w: number; h: number; y: number }[] = [
   { text: 'Welcome!', at: [-3.3, 30.6], ry: 0.42, w: 2.5, h: 0.95, y: 1.5 },

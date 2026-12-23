@@ -7,6 +7,10 @@ import {
   STARS,
   BIOMES,
   GATEWAYS,
+  MEADOW_HERO_TREE,
+  MEADOW_PATH,
+  MEADOW_RIBBON_SPOTS,
+  MEADOW_WINDMILL,
   ZONES,
   biomeAt,
   distToLine,
@@ -62,6 +66,13 @@ describe("island layout", () => {
       expect(footing(end[0], end[1]).ok, `gateway ${g.id} landing (${end})`).toBe(true);
       expect(footing(start[0], start[1]).ok, `gateway ${g.id} start (${start})`).toBe(true);
     }
+  });
+
+  it("keeps the Whispering Meadow landmarks on dry disc footing", () => {
+    expect(footing(MEADOW_WINDMILL[0], MEADOW_WINDMILL[1]).ok, "windmill").toBe(true);
+    expect(footing(MEADOW_HERO_TREE[0], MEADOW_HERO_TREE[1]).ok, "hero tree").toBe(true);
+    for (const [x, z] of MEADOW_PATH) expect(footing(x, z).ok, `meadow path (${x}, ${z})`).toBe(true);
+    for (const spot of MEADOW_RIBBON_SPOTS) expect(footing(spot.at[0], spot.at[1]).ok, `ribbon pole (${spot.at})`).toBe(true);
   });
 
   it("has a walkable spawn for every zone", () => {

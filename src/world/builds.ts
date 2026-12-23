@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { Kit, ball, box, heartShape, peg, puffy, ring, starShape, tube, turned, type Place, type Tone, type V3 } from './kit'
-import { BIOME_WATER_Y, BIOMES, CREEK_LINE, BRIDGE, DOCK, STARS, biomeGround, bridgeDeck, gatewayY, starsGround, starsRim, terrain, type BiomeDisc, type Gateway, type XZ } from './layout'
+import { BIOME_WATER_Y, BIOMES, CREEK_LINE, BRIDGE, DOCK, MEADOW_PATH, STARS, biomeGround, bridgeDeck, gatewayY, starsGround, starsRim, terrain, type BiomeDisc, type Gateway, type XZ } from './layout'
 import { srgb } from '../lib/clay'
 
 const TAU = Math.PI * 2
@@ -586,4 +586,77 @@ export function hiddenLagoon(): THREE.BufferGeometry {
   return new THREE.CircleGeometry(disc.radius * 0.99, 44)
     .rotateX(-Math.PI / 2)
     .translate(disc.center[0], BIOME_WATER_Y, disc.center[1])
+}
+
+// ---------------------------------------------------------------------------
+// Whispering Meadow signature pieces (Phase 4): the old windmill, its
+// spinning rotor (rendered separately in IslandScene, speed follows the
+// live wind), ribbon poles for the sea breeze, and the stone path.
+// Windmill origin: ground centre, door and rotor towards +Z.
+// ---------------------------------------------------------------------------
+
+export const WINDMILL_HUB: V3 = [0, 6.3, 1.55]
+
+export function windmill(): Built {
+  const k = new Kit()
+  k.add(turned([[1.98, 0], [1.92, 0.35], [1.8, 0.72]]), STONE) // stone skirt
+  k.add(turned([[1.76, 0.3], [1.66, 1], [1.44, 2.8], [1.26, 4.6], [1.18, 5.4], [1.3, 5.72]]), ['#F3E6CF', '#FCF3E1'])
+  k.add(turned([[1.48, 5.55], [1.32, 6.2], [0.72, 7], [0.12, 7.4]]), ['#A9805E', '#C69B73']) // cap
+  k.add(ring(1.34, 0.09), ['#B98A5F', '#D2A878'], { at: [0, 3.4, 0], rot: [Math.PI / 2, 0, 0] })
+  k.add(box(0.95, 1.85, 0.24), ['#8A5A3B', '#A9714A'], { at: [0, 0.95, 1.62], rot: [-0.05, 0, 0] }) // door
+  k.add(ball(0.55, 1, 0.1, 3), STONE, { at: [0, 0.02, 2.1], scale: [1.5, 0.35, 0.9] }) // step
+  // windows: cream frame, soft glass
+  for (const [x, y, z, ry] of [[0, 3.7, 1.24, 0], [1.4, 2.3, 0, Math.PI / 2]] as const) {
+    k.add(box(0.72, 0.88, 0.12), CREAM, { at: [x, y, z], rot: [0, ry, 0] })
+    k.add(box(0.54, 0.7, 0.18), ['#7FB0C4', '#A8CBD9'], { at: [x, y, z], rot: [0, ry, 0] })
+  }
+  k.add(box(0.34, 0.34, 1.7), ['#9C6A47', '#BC8A5E'], { at: [0, WINDMILL_HUB[1], 0.75] }) // hub beam
+  // tail pole with its little fantail vane out the back
+  k.add(box(0.2, 0.2, 4.4), WOOD, { at: [0, 5.45, -2.75], rot: [0.5, 0, 0] })
+  k.add(box(1.5, 0.95, 0.12), ['#F08C86', '#F6A59B'], { at: [0, 4.3, -4.75], rot: [0.5, 0, 0] })
+  return { solid: k.build() }
+}
+
+/** The four sails, built around the hub origin in the XY plane (faces +Z). */
+export function windmillRotor(): THREE.BufferGeometry {
+  const k = new Kit()
+  k.add(ball(0.34, 1), ['#9C6A47', '#BC8A5E'])
+  for (let b = 0; b < 4; b++) {
+    const rot: V3 = [0, 0, (b * Math.PI) / 2 + 0.4]
+    k.add(box(0.15, 3.6, 0.1).translate(0, 1.95, 0), WOOD, { rot })
+    k.add(box(0.09, 3.3, 0.08).translate(1.02, 1.95, 0), WOOD, { rot })
+    for (const y of [1.1, 1.95, 2.8]) k.add(box(1.15, 0.44, 0.06).translate(0.55, y, -0.03), ['#FFF3DC', '#FFE9C2'], { rot })
+  }
+  return k.build()
+}
+
+const RIBBON_TONES: Tone[] = [
+  ['#F08C86', '#F8B4AE'],
+  ['#8EC4DD', '#B9E0EE'],
+  ['#9ED181', '#C9E7B4'],
+  ['#FFD977', '#FFE7A8'],
+]
+
+/** A pole with a crossbar of fluttering ribbons (aSway does the fluttering). */
+export function ribbonPole(tint = 0): Built {
+  const k = new Kit()
+  k.add(peg(0.07, 2.7), WOOD)
+  k.add(ball(0.13, 1), '#FFD977', { at: [0, 2.8, 0] })
+  k.add(box(1.5, 0.09, 0.09), WOOD, { at: [0, 2.52, 0] })
+  for (let i = 0; i < 4; i++) {
+    const x = -0.6 + i * 0.4
+    k.add(box(0.17, 1.15, 0.05), RIBBON_TONES[(tint + i) % RIBBON_TONES.length], { at: [x, 1.9, 0] }, (y) => Math.min(0.55, Math.max(0, 2.45 - y) * 0.5))
+  }
+  k.add(ball(0.3, 1, 0.25, tint + 2), STONE, { at: [0.25, 0.02, 0.15], scale: [1.2, 0.5, 1] })
+  return { solid: k.build() }
+}
+
+/** Stepping stones from the causeway landing up to the windmill. */
+export function meadowPath(): Built {
+  const k = new Kit()
+  for (let i = 0; i < MEADOW_PATH.length; i += 2) {
+    const [x, z] = MEADOW_PATH[i]
+    k.add(ball(0.55, 1, 0.18, i * 1.7), i % 2 ? STONE : ['#D8C6AC', '#F2E4CC'], { at: [x, terrain(x, z) + 0.04, z], rot: [0, i * 1.37, 0], scale: [1.25, 0.4, 1.05] })
+  }
+  return { solid: k.build() }
 }

@@ -168,6 +168,22 @@ straight to the error screen.
   trees/shrines), Playwright + real-device verification (no browser in
   sandbox), and Phase 5 swimming for the lagoon moat.
 
+## Phase 4 — Whispering Meadow signature pass (2026-12-23)
+
+- Landmarks on the gusty ridge: a cream stone windmill (merged into the
+  whispering-meadow lot, fantail vane, stone skirt) whose four sails are a
+  single mesh spun in `IslandScene` at a speed following the live Phase 6
+  wind (`envLive.state.wind`); reduced-motion slows it to a drift.
+- The leaning hero tree (scaled shade tree) above a picnic spot, a stone
+  path (`MEADOW_PATH`) from the causeway landing to the windmill, and five
+  ribbon poles whose strips sway via per-vertex `aSway` in the shared clay
+  shader — no per-frame CPU cost.
+- Planting enriched (more wildflowers/tall swaying grass), scatter keeps
+  clear of the landmarks, windmill/hero tree registered as movement solids.
+  Journal POI blurb now names the windmill. Tests: 119 passing (new
+  landmark-footing test); tsc/build/lint clean; dev server HTTP 200.
+  Visual check still pending a browser environment (sandbox has none).
+
 ## Not yet done (honest status)
 
 - Phase 4 per-biome signature content (hero landmarks, bespoke props)
