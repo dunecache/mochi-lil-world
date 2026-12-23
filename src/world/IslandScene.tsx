@@ -1,17 +1,26 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { PerformanceMonitor, PerspectiveCamera } from '@react-three/drei'
+import { PerspectiveCamera } from '@react-three/drei'
+import { useQualityStore } from '../quality/store'
+import { markSafeMode } from '../quality/manager'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import { NO_CONTACT_LAYER, setFill, setFlat, srgb } from '../lib/clay'
 import { useDemoStore } from '../store/useDemoStore'
 import { Berries } from './Berries'
+import { Creatures } from './Creatures'
 import { Effects } from './Effects'
 import { Explorer } from './Explorer'
 import { Boat, Butterflies, Clouds, Lights, Pollen, Puffs, Stars, Sunbeams } from './Life'
 import { Outfits } from './Outfits'
-import { PALETTE, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
-import { useIslandStore } from './useIslandStore'
+import { NIGHT, stepEnvironment, sunPose } from '../game/environment'
+import { PALETTE, air, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
+import { envLive, reducedMotion as calmMotion } from './envLive'
+import { Rain } from './Rain'
+import { JournalProbe } from './JournalProbe'
+import { zoneById } from './layout'
+import { regionsToLoad } from './regions'
+import { live, useIslandStore } from './useIslandStore'
 import { getWorld, type World } from './world'
 import { StarWorld, Tactile } from './StarWorld'
 import { starCount } from '../game/stars'
@@ -44,19 +53,42 @@ function createView(world: World) {
 
 type View = ReturnType<typeof createView>
 
-function Island({ world, view }: { world: World; view: View }) {
+function Island({ world, view, tuftDistance }: { world: World; view: View; tuftDistance: number }) {
   const m = view
-  // Grass and clover are thinner than a pixel from across the island, so only the near patches are drawn.
-  const tufts = useMemo(() => {
-    const list = world.flocks.filter(({ kind }) => /^(grass|clover|dune)/.test(kind)).map(({ mesh }) => mesh)
-    for (const mesh of list) mesh.computeBoundingSphere()
-    return list
+  const furnitureRefs = useRef(new Map<string, THREE.Mesh>())
+  const signRefs = useRef(new Map<number, THREE.Mesh>())
+  // Region streaming (walk mode only): far sector chunks, far furniture lots
+  // and far signs are skipped. In postcard/overview mode everything is shown,
+  // since the camera is meant to see the whole island. Grass/clover are
+  // thinner than a pixel from across the island, so they use the short
+  // quality-driven distance; everything else uses the region load radius.
+  const cullData = useMemo(() => {
+    for (const { mesh } of world.flocks) mesh.computeBoundingSphere()
+    const signs = world.signs.parts.map((g) => {
+      g.computeBoundingSphere()
+      return g.boundingSphere!
+    })
+    return { signs }
   }, [world])
   useFrame(({ camera }) => {
-    for (const mesh of tufts) {
+    const look = useIslandStore.getState().mode === 'look'
+    for (const { kind, mesh } of world.flocks) {
       const s = mesh.boundingSphere!
-      mesh.visible = camera.position.distanceTo(s.center) - s.radius < 70
+      const limit = /^(grass|clover|dune)/.test(kind) ? tuftDistance : 115
+      mesh.visible = look || camera.position.distanceTo(s.center) - s.radius < limit
     }
+    for (const { zone } of world.furniture.solids) {
+      const mesh = furnitureRefs.current.get(zone)
+      if (!mesh) continue
+      const at = zoneById[zone].view.look
+      const d = Math.hypot(camera.position.x - at[0], camera.position.z - at[2])
+      mesh.visible = look || d < 125
+    }
+    world.signs.parts.forEach((_g, i) => {
+      const mesh = signRefs.current.get(i)
+      if (!mesh) return
+      mesh.visible = look || camera.position.distanceTo(cullData.signs[i].center) - cullData.signs[i].radius < 90
+    })
   })
   return (
     <group>
@@ -69,12 +101,30 @@ function Island({ world, view }: { world: World; view: View }) {
       <mesh geometry={world.top} material={m.top} receiveShadow castShadow />
       <mesh geometry={world.edge} material={m.edge} receiveShadow />
       <mesh geometry={world.water.geometry} material={m.pond} />
-      {world.furniture.solids.map((g) => (
-        <mesh key={g.uuid} geometry={g} material={m.solid} castShadow receiveShadow />
+      {world.furniture.solids.map(({ zone, geometry }) => (
+        <mesh
+          key={zone}
+          geometry={geometry}
+          material={m.solid}
+          castShadow
+          receiveShadow
+          ref={(mesh) => {
+            if (mesh) furnitureRefs.current.set(zone, mesh)
+            else furnitureRefs.current.delete(zone)
+          }}
+        />
       ))}
       <mesh geometry={world.furniture.glow} material={m.glow} />
       {world.signs.parts.map((g, i) => (
-        <mesh key={i} geometry={g} material={m.signs} />
+        <mesh
+          key={i}
+          geometry={g}
+          material={m.signs}
+          ref={(mesh) => {
+            if (mesh) signRefs.current.set(i, mesh)
+            else signRefs.current.delete(i)
+          }}
+        />
       ))}
       {world.flocks.map(({ mesh }) => (
         <primitive key={mesh.uuid} object={mesh} />
@@ -85,50 +135,87 @@ function Island({ world, view }: { world: World; view: View }) {
   )
 }
 
-/** Smoothly warms the whole palette from morning through golden hour to dusk. */
+/**
+ * Smoothly warms the whole palette from morning through golden hour to dusk,
+ * and drives the day/night cycle + weather clock on top of it: the sun
+ * travels across the sky, night blends every sky/water colour toward the
+ * night palette, and wind feeds the shared foliage uniform.
+ */
 function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.DirectionalLight | null>; hemi: RefObject<THREE.HemisphereLight | null> }) {
   const scene = useThree((s) => s.scene)
   const warm = useRef(0)
   const applied = useRef(-1)
+  const appliedDay = useRef(-1)
+  const lastSun = useRef(new THREE.Vector3(1e9, 0, 0))
   const c = useMemo(() => new THREE.Color(), [])
+  const c2 = useMemo(() => new THREE.Vector3(), [])
+  const night = useMemo(
+    () => ({
+      top: new THREE.Color().setStyle(NIGHT.top, THREE.SRGBColorSpace),
+      mid: new THREE.Color().setStyle(NIGHT.mid, THREE.SRGBColorSpace),
+      low: new THREE.Color().setStyle(NIGHT.low, THREE.SRGBColorSpace),
+      fog: new THREE.Color().setStyle(NIGHT.fog, THREE.SRGBColorSpace),
+      sun: new THREE.Color().setStyle(NIGHT.sun, THREE.SRGBColorSpace),
+    }),
+    [],
+  )
   useFrame((_, raw) => {
     const dt = Math.min(raw, 1 / 20)
+    const env = envLive.state
+    stepEnvironment(env, dt, Math.random, { reducedMotion: calmMotion() })
+    air.uWind.value = env.wind
     const target = starCount(useGameStore.getState().stars)
     warm.current = THREE.MathUtils.damp(warm.current, target, 0.45, dt)
-    if (applied.current >= 0 && Math.abs(warm.current - applied.current) < 0.002) return
+    const pose = sunPose(env.dayT)
+    if (applied.current >= 0 && Math.abs(warm.current - applied.current) < 0.002 && Math.abs(env.dayT - appliedDay.current) < 0.0004) return
     applied.current = warm.current
+    appliedDay.current = env.dayT
+    const n = pose.nightness
+    const blend = (uniform: THREE.Color, day: string, nightColor: THREE.Color, k: number) => {
+      uniform.setStyle(day, THREE.SRGBColorSpace)
+      if (k > 0.001) uniform.lerp(nightColor, k)
+    }
     const a = atmosphereFor(warm.current)
     const sky = view.sky as THREE.ShaderMaterial
-    sky.uniforms.uTop.value.setStyle(a.top, THREE.SRGBColorSpace)
-    sky.uniforms.uMid.value.setStyle(a.mid, THREE.SRGBColorSpace)
-    sky.uniforms.uLow.value.setStyle(a.low, THREE.SRGBColorSpace)
-    sky.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
+    blend(sky.uniforms.uTop.value, a.top, night.top, n)
+    blend(sky.uniforms.uMid.value, a.mid, night.mid, n)
+    blend(sky.uniforms.uLow.value, a.low, night.low, n)
+    blend(sky.uniforms.uHaze.value, a.haze, night.fog, n)
     const sea = view.sea as THREE.ShaderMaterial
-    sea.uniforms.uDeep.value.setStyle(a.deep, THREE.SRGBColorSpace)
-    sea.uniforms.uMid.value.setStyle(a.water, THREE.SRGBColorSpace)
-    sea.uniforms.uShallow.value.setStyle(a.shallow, THREE.SRGBColorSpace)
-    sea.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
+    blend(sea.uniforms.uDeep.value, a.deep, night.top, n * 0.7)
+    blend(sea.uniforms.uMid.value, a.water, night.mid, n * 0.6)
+    blend(sea.uniforms.uShallow.value, a.shallow, night.low, n * 0.5)
+    blend(sea.uniforms.uHaze.value, a.haze, night.fog, n)
     const pond = view.pond as THREE.ShaderMaterial
-    pond.uniforms.uMid.value.setStyle(a.pond, THREE.SRGBColorSpace)
-    pond.uniforms.uLight.value.setStyle(a.pondLight, THREE.SRGBColorSpace)
-    pond.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
+    blend(pond.uniforms.uMid.value, a.pond, night.mid, n * 0.6)
+    blend(pond.uniforms.uLight.value, a.pondLight, night.low, n * 0.5)
+    blend(pond.uniforms.uHaze.value, a.haze, night.fog, n)
     const cloud = view.cloud as THREE.ShaderMaterial
-    cloud.uniforms.uSun.value.setStyle(a.cloudSun, THREE.SRGBColorSpace)
-    cloud.uniforms.uShade.value.setStyle(a.cloudShade, THREE.SRGBColorSpace)
-    cloud.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
-    if (scene.fog instanceof THREE.Fog) scene.fog.color.setStyle(a.fog, THREE.SRGBColorSpace)
+    blend(cloud.uniforms.uSun.value, a.cloudSun, night.low, n * 0.8)
+    blend(cloud.uniforms.uShade.value, a.cloudShade, night.mid, n * 0.8)
+    blend(cloud.uniforms.uHaze.value, a.haze, night.fog, n)
+    if (scene.fog instanceof THREE.Fog) blend(scene.fog.color, a.fog, night.fog, n)
     c.setStyle(a.glow, THREE.SRGBColorSpace).multiplyScalar(1.22 + 0.28 * (warm.current / 6))
     view.glow.color.copy(c)
-    c.setStyle(a.lamp, THREE.SRGBColorSpace).multiplyScalar(a.lampPower)
+    c.setStyle(a.lamp, THREE.SRGBColorSpace).multiplyScalar(a.lampPower * (1 + n * 0.9))
     view.lampGlow.color.copy(c)
     if (sun.current) {
-      sun.current.color.setStyle(a.sun, THREE.SRGBColorSpace)
-      sun.current.intensity = a.sunIntensity
+      blend(sun.current.color, a.sun, night.sun, n)
+      sun.current.intensity = a.sunIntensity * (1 - n * 0.82)
+      const el = Math.max(pose.elevation, -0.18)
+      const dir = c2.set(Math.cos(el) * Math.sin(pose.azimuth), Math.max(Math.sin(el), 0.06) + 0.35, Math.cos(el) * Math.cos(pose.azimuth))
+      sun.current.position.copy(dir.multiplyScalar(75))
+      // The shadow map is kept static between refreshes; re-render it only
+      // once the sun has visibly moved.
+      if (sun.current.castShadow && lastSun.current.distanceTo(sun.current.position) > 2) {
+        lastSun.current.copy(sun.current.position)
+        if (sun.current.shadow) sun.current.shadow.needsUpdate = true
+      }
     }
     if (hemi.current) {
       hemi.current.color.setStyle(a.hemiSky, THREE.SRGBColorSpace)
       hemi.current.groundColor.setStyle(a.hemiGround, THREE.SRGBColorSpace)
-      hemi.current.intensity = a.hemiIntensity
+      hemi.current.intensity = a.hemiIntensity * (1 - n * 0.45)
     }
   })
   return null
@@ -138,9 +225,8 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
 const isPhone = () => window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
 
 /** Low, warm sun. The island never moves, so its shadow map is drawn once and kept. */
-function Sun({ phone, sun, hemi }: { phone: boolean; sun: RefObject<THREE.DirectionalLight | null>; hemi: RefObject<THREE.HemisphereLight | null> }) {
-  const small = useThree((s) => s.size.width < 900)
-  const mapSize: [number, number] = phone ? [1024, 1024] : small ? [2048, 2048] : [4096, 4096]
+function Sun({ phone, sun, hemi, shadowsOn, shadowMapSize }: { phone: boolean; sun: RefObject<THREE.DirectionalLight | null>; hemi: RefObject<THREE.HemisphereLight | null>; shadowsOn: boolean; shadowMapSize: number }) {
+  const mapSize: [number, number] = [shadowMapSize, shadowMapSize]
   useEffect(() => {
     const s = sun.current?.shadow
     if (!s) return
@@ -155,7 +241,7 @@ function Sun({ phone, sun, hemi }: { phone: boolean; sun: RefObject<THREE.Direct
         position={[-46, 62, 50]}
         color="#FFF0D0"
         intensity={1.85}
-        castShadow
+        castShadow={shadowsOn}
         shadow-mapSize={mapSize}
         shadow-radius={phone ? 2 : 5}
         shadow-blurSamples={phone ? 8 : 14}
@@ -186,13 +272,52 @@ function Handle({ onLost }: { onLost?: () => void }) {
   }, [get])
   useEffect(() => {
     const el = gl.domElement
+    let reloading = false
     const lost = (ev: Event) => {
       ev.preventDefault()
       onLost?.()
     }
+    // A restored context cannot be trusted to have its GPU resources back in
+    // R3F; reload cleanly instead of presenting a broken scene as recovered.
+    const restored = () => {
+      if (reloading) return
+      reloading = true
+      // Reload into lightweight mode: whatever killed the context the first
+      // time is likely still true, and a plain reload could loop on it.
+      markSafeMode(globalThis)
+      const url = new URL(window.location.href)
+      url.searchParams.set('safe', '1')
+      window.setTimeout(() => window.location.assign(url.toString()), 300)
+    }
     el.addEventListener('webglcontextlost', lost)
-    return () => el.removeEventListener('webglcontextlost', lost)
+    el.addEventListener('webglcontextrestored', restored)
+    return () => {
+      el.removeEventListener('webglcontextlost', lost)
+      el.removeEventListener('webglcontextrestored', restored)
+    }
   }, [gl, onLost])
+  return null
+}
+
+/** Feeds frame times + renderer counters to the quality governor (no React state per frame). */
+function QualityProbe() {
+  const sampleFrame = useQualityStore((s) => s.sampleFrame)
+  const last = useRef(0)
+  const regions = useRef(0)
+  const frames = useRef(0)
+  useFrame(({ gl }) => {
+    const now = performance.now()
+    const dtMs = last.current > 0 ? now - last.current : 16.7
+    last.current = now
+    // regionsToLoad allocates; the published stats only refresh twice a
+    // second, so recompute the count about once a second, not per frame.
+    if (++frames.current >= 60) {
+      frames.current = 0
+      regions.current = regionsToLoad(live.x, live.z).length
+    }
+    const info = gl.info.render
+    sampleFrame(dtMs, now, info.calls, info.triangles, regions.current)
+  })
   return null
 }
 
@@ -202,8 +327,8 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const hemi = useRef<THREE.HemisphereLight>(null)
   const phone = useMemo(isPhone, [])
-  // Sharp by default; steps down on machines that cannot keep up.
-  const [sharp, setSharp] = useState(phone ? 1.15 : 1.75)
+  const profile = useQualityStore((s) => s.profile)
+  const paused = useIslandStore((s) => s.paused)
   useEffect(() => {
     // Leave the character sheet's inspection modes behind.
     setFlat(0)
@@ -215,7 +340,8 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
   return (
     <Canvas
       flat
-      dpr={[phone ? 0.75 : 1, sharp]}
+      frameloop={paused ? 'never' : 'always'}
+      dpr={[...profile.dpr]}
       shadows={phone ? { type: THREE.PCFSoftShadowMap } : { type: THREE.VSMShadowMap }}
       gl={{
         antialias: false,
@@ -232,18 +358,22 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <PerspectiveCamera makeDefault fov={36} near={0.3} far={900} />
       <Layers />
       <Handle onLost={onLost} />
-      <Sun phone={phone} sun={sun} hemi={hemi} />
+      <Sun phone={phone} sun={sun} hemi={hemi} shadowsOn={profile.shadows} shadowMapSize={profile.shadowMapSize} />
       <Climate view={view} sun={sun} hemi={hemi} />
-      <Island world={world} view={view} />
+      <QualityProbe />
+      <JournalProbe />
+      <Island world={world} view={view} tuftDistance={profile.tuftDistance} />
       <Lights world={world} phone={phone} />
       <Clouds material={view.cloud} />
       <Puffs splash={world.water.splash} />
       <Boat />
       <Stars />
       <Butterflies />
-      <Pollen />
+      {profile.pollen && <Pollen />}
       <Sunbeams />
       <Berries />
+      <Rain />
+      <Creatures />
       <Outfits />
       <Effects />
       <StarWorld />
@@ -251,13 +381,7 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <Suspense fallback={null}>
         <Explorer solids={world.solids} />
       </Suspense>
-      <PerformanceMonitor
-        flipflops={3}
-        onChange={({ factor }) => setSharp(phone ? Math.min(1.15, 0.7 + 0.45 * factor) : 1 + 0.75 * factor)}
-        onFallback={() => setSharp(phone ? 0.75 : 1)}
-        factor={1}
-      />
-      {!phone && (
+      {!phone && profile.bloom && (
         <EffectComposer multisampling={4}>
           <Bloom mipmapBlur luminanceThreshold={1.03} luminanceSmoothing={0.1} intensity={0.5} radius={0.6} />
         </EffectComposer>

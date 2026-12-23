@@ -18,7 +18,7 @@ pnpm assets     # rebuild all GLBs + previews from art/*.sculta
 pnpm test       # Vitest unit tests
 pnpm build      # strict tsc + production build
 pnpm preview    # serve the production build
-pnpm e2e        # Playwright (configured; tests land in milestone 9)
+pnpm e2e        # Playwright smoke tests (desktop + Pixel 7 emulation)
 ```
 
 ## Project layout
@@ -30,7 +30,9 @@ art/reference/concept.png canonical art target (add this file; not shipped)
 tools/build-assets.mjs    asset pipeline
 public/models/*.glb       generated models (commit them)
 src/content/gift.ts       all personal text (placeholders until filled in)
+docs/                     audit, architecture notes and implementation log
 src/game/                 pure TS: rng, progression, save schema, mochi state machine
+src/quality/              adaptive quality profiles + frame-time governor (pure, tested)
 src/input/                InputState types
 src/world/                owner island world: layout/terrain, procedural models, movement/camera, UI
 src/components/           character sheet and Mochi model (`/#sheet`)

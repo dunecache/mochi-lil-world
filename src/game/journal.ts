@@ -1,0 +1,40 @@
+/**
+ * Discovery journal definitions: creatures met, places found, and quiet
+ * points of interest. Pure data — what has been discovered lives in
+ * `src/store/useJournalStore.ts`; place discovery reuses the island
+ * store's `found` list so the two can never disagree.
+ */
+
+export interface JournalEntry {
+  id: string
+  title: string
+  blurb: string
+}
+
+export const CREATURE_ENTRIES: JournalEntry[] = [
+  { id: 'creature-rabbit', title: 'Garden rabbit', blurb: 'Grazes the lawns, naps in the shade, and bounds off if Mochi gets too close. Tap one gently to say hello.' },
+  { id: 'creature-bird', title: 'Island bird', blurb: 'Circles high over the meadow and the pond. The quickest way to meet one is to stand still and wait.' },
+  { id: 'creature-duck', title: 'Pond duck', blurb: 'Paddles slow rings around the pond, dipping its beak now and then.' },
+]
+
+export interface PoiDef extends JournalEntry {
+  at: readonly [number, number]
+  radius: number
+  /** Minimum Mochi height for discoveries that live up high (Starry Island). */
+  minY?: number
+}
+
+export const POI_DEFS: PoiDef[] = [
+  { id: 'poi-lighthouse', title: 'Lighthouse top', blurb: 'The striped lighthouse watches over the beach. From up here the whole island feels small and friendly.', at: [42, 11.6], radius: 6 },
+  { id: 'poi-dock', title: 'End of the dock', blurb: 'The planks run out over the water. A fine place to sit and let the sea lap below.', at: [31.5, 43.5], radius: 5 },
+  { id: 'poi-bridge', title: 'Pond bridge', blurb: 'Over the middle of the pond, where the lilies drift past.', at: [27, -9], radius: 4.5, minY: 3 },
+  { id: 'poi-cottage-door', title: 'Cottage doorstep', blurb: 'The little cottage on the hill. Its door opens once every keepsake star is found.', at: [0.5, 0.5], radius: 4.5 },
+  { id: 'poi-stars', title: 'Starry Island', blurb: 'A floating scrap of night sky, reached by the cloud steps behind the grove.', at: [-37, -51], radius: 9, minY: 12 },
+  { id: 'poi-ball-corner', title: 'The hamster ball’s corner', blurb: 'Where the beach ball always washes back up when the tide of play rolls it away.', at: [32.4, 26.4], radius: 4.5 },
+]
+
+export const journalIdForCreature = (kind: string) => `creature-${kind}`
+
+/** How many of `ids` are present in the discovered set. */
+export const countDiscovered = (discovered: readonly string[], ids: readonly string[]) =>
+  ids.filter((id) => discovered.includes(id)).length

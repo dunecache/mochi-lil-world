@@ -8,6 +8,13 @@ import { BEDS, paintIsland } from './paint'
 import { FIELD_FENCE, PROPS, SIGNS, YARD_FENCE, furnitureSolids, plantIsland } from './scatter'
 import { STAR_SIGNS } from './starSpots'
 import { STAR_BY_ID } from '../game/stars'
+import { detectInitialLevel, deviceSignals, readSafeMode } from '../quality/manager'
+
+const initialDensity = () => {
+  if (readSafeMode(globalThis as unknown as Parameters<typeof readSafeMode>[0])) return 0.42
+  const level = detectInitialLevel(deviceSignals())
+  return level === 'low' ? 0.42 : level === 'medium' ? 0.7 : 1
+}
 
 export const COTTAGE_Y = terrain(...COTTAGE)
 export const LIGHTHOUSE_Y = terrain(...LIGHTHOUSE)
@@ -15,33 +22,33 @@ export const LIGHTHOUSE_TURN = 0.85
 
 /** Species -> model. Everything here is instanced. */
 const SPECIES: Record<string, { make: () => THREE.BufferGeometry; foliage?: boolean; shadow?: boolean; chunks?: number }> = {
-  shadeTree: { make: F.shadeTree, shadow: true },
-  roundFresh: { make: () => F.roundTree('fresh'), shadow: true },
-  roundOlive: { make: () => F.roundTree('olive'), shadow: true },
-  roundMint: { make: () => F.roundTree('mint'), shadow: true },
-  tallMint: { make: () => F.tallTree('mint'), shadow: true },
-  blossom: { make: () => F.roundTree('blossom'), shadow: true },
-  palm: { make: F.palm, foliage: true, shadow: true },
-  bush: { make: () => F.bush('fresh'), shadow: true },
-  bushMint: { make: () => F.bush('mint'), shadow: true },
-  bushRose: { make: () => F.bush('olive', '#F7A3AE'), shadow: true },
-  bushBerry: { make: () => F.bush('fresh', '#FFF1D2'), shadow: true },
-  fern: { make: F.fern, foliage: true },
-  reed: { make: F.reed, foliage: true },
-  mushroomBig: { make: () => F.mushroom(3, 2.45, 'coral'), shadow: true },
-  mushroomPink: { make: () => F.mushroom(2.7, 1.8, 'pink', 1), shadow: true },
-  mushroomPeach: { make: () => F.mushroom(2.1, 1.75, 'peach', 2), shadow: true },
-  capCoral: { make: () => F.mushroom(3, 2.45, 'coral', 0, 0), shadow: true },
-  capPink: { make: () => F.mushroom(2.7, 1.8, 'pink', 1, 0), shadow: true },
-  capPeach: { make: () => F.mushroom(2.1, 1.75, 'peach', 2, 0), shadow: true },
-  berryPlant: { make: F.berryPlant, foliage: true, shadow: true },
-  strawberry: { make: F.strawberry, foliage: true, shadow: true },
-  rockA: { make: () => F.rock(1), shadow: true },
-  rockB: { make: () => F.rock(4.2), shadow: true },
-  rockC: { make: () => F.rock(7.7), shadow: true },
-  mossRock: { make: () => F.rock(2.6, true), shadow: true },
-  lily: { make: () => F.lilyPad(), foliage: true },
-  lilyBloom: { make: () => F.lilyPad(true), foliage: true },
+  shadeTree: { make: F.shadeTree, shadow: true, chunks: 6 },
+  roundFresh: { make: () => F.roundTree('fresh'), shadow: true, chunks: 6 },
+  roundOlive: { make: () => F.roundTree('olive'), shadow: true, chunks: 6 },
+  roundMint: { make: () => F.roundTree('mint'), shadow: true, chunks: 6 },
+  tallMint: { make: () => F.tallTree('mint'), shadow: true, chunks: 6 },
+  blossom: { make: () => F.roundTree('blossom'), shadow: true, chunks: 6 },
+  palm: { make: F.palm, foliage: true, shadow: true, chunks: 6 },
+  bush: { make: () => F.bush('fresh'), shadow: true, chunks: 6 },
+  bushMint: { make: () => F.bush('mint'), shadow: true, chunks: 6 },
+  bushRose: { make: () => F.bush('olive', '#F7A3AE'), shadow: true, chunks: 6 },
+  bushBerry: { make: () => F.bush('fresh', '#FFF1D2'), shadow: true, chunks: 6 },
+  fern: { make: F.fern, foliage: true, chunks: 6 },
+  reed: { make: F.reed, foliage: true, chunks: 6 },
+  mushroomBig: { make: () => F.mushroom(3, 2.45, 'coral'), shadow: true, chunks: 6 },
+  mushroomPink: { make: () => F.mushroom(2.7, 1.8, 'pink', 1), shadow: true, chunks: 6 },
+  mushroomPeach: { make: () => F.mushroom(2.1, 1.75, 'peach', 2), shadow: true, chunks: 6 },
+  capCoral: { make: () => F.mushroom(3, 2.45, 'coral', 0, 0), shadow: true, chunks: 6 },
+  capPink: { make: () => F.mushroom(2.7, 1.8, 'pink', 1, 0), shadow: true, chunks: 6 },
+  capPeach: { make: () => F.mushroom(2.1, 1.75, 'peach', 2, 0), shadow: true, chunks: 6 },
+  berryPlant: { make: F.berryPlant, foliage: true, shadow: true, chunks: 6 },
+  strawberry: { make: F.strawberry, foliage: true, shadow: true, chunks: 6 },
+  rockA: { make: () => F.rock(1), shadow: true, chunks: 6 },
+  rockB: { make: () => F.rock(4.2), shadow: true, chunks: 6 },
+  rockC: { make: () => F.rock(7.7), shadow: true, chunks: 6 },
+  mossRock: { make: () => F.rock(2.6, true), shadow: true, chunks: 6 },
+  lily: { make: () => F.lilyPad(), foliage: true, chunks: 6 },
+  lilyBloom: { make: () => F.lilyPad(true), foliage: true, chunks: 6 },
   shellPink: { make: () => F.shell() },
   shellCream: { make: () => F.shell(['#EBD3BE', '#FFF6E8']) },
   starfish: { make: F.starfish },
@@ -51,7 +58,7 @@ const SPECIES: Record<string, { make: () => THREE.BufferGeometry; foliage?: bool
   daisyLilac: { make: () => F.daisy(['#B79AE6', '#D9C6F6'], '#FFE39A', 0.95, 7, 1.1), foliage: true, chunks: 5 },
   tulipCoral: { make: () => F.tulip(['#F0817A', '#FBB0A2']), foliage: true, chunks: 5 },
   spireLilac: { make: () => F.spire(['#AF93E0', '#D8C5F5']), foliage: true, chunks: 5 },
-  clover: { make: F.clover, foliage: true },
+  clover: { make: F.clover, foliage: true, chunks: 6 },
   grass: { make: () => F.grassTuft(), foliage: true, chunks: 7 },
   grassMint: { make: () => F.grassTuft(['#7FC29A', '#B8E3B4']), foliage: true },
   grassStar: { make: () => F.grassTuft(['#A5DDA9', '#DFF3C4']), foliage: true },
@@ -99,7 +106,7 @@ function furnish() {
   // stepping stones from the path to the door
   for (const [i, [x, z]] of ([[0.6, 4.35], [-0.1, 3.5], [-0.62, 2.6], [-0.5, 1.65], [0.05, 0.85], [0.28, 0], [0.05, -0.75]] as const).entries())
     lots.get('cottage')!.add(ball(0.46, 2, 0.06, i * 2), ['#D6C6B2', '#F0E4D2'], { at: [x, terrain(x, z) + 0.01, z], scale: [1.1, 0.2, 0.86], rot: [0, i * 1.3, 0] })
-  return { solids: [...lots.values()].filter((k) => !k.empty).map((k) => k.build()), glow: glow.build() }
+  return { solids: [...lots.entries()].filter(([, k]) => !k.empty).map(([zone, k]) => ({ zone, geometry: k.build() })), glow: glow.build() }
 }
 
 function signFaces() {
@@ -161,10 +168,12 @@ const matrixOf = (() => {
     m.compose(p.set(s.x, s.y, s.z), q.setFromEuler(e.set(s.tilt ?? 0, s.ry, 0, 'YXZ')), k.setScalar(s.s))
 })()
 
-function grow() {
-  const phone = window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
-  const plan = plantIsland(phone ? 0.42 : 1)
-  const painted = paintIsland(phone ? 1024 : 2048, plan.shade)
+function grow(density = initialDensity()) {
+  // Planting density follows the detected quality level (see src/quality);
+  // the governor may lower rendering cost later, but the planted world is
+  // grown once, so start from what the device signals support.
+  const plan = plantIsland(density)
+  const painted = paintIsland(density < 1 ? 1024 : 2048, plan.shade)
 
   const flocks: { kind: string; mesh: THREE.InstancedMesh }[] = []
   for (const [kind, spots] of Object.entries(plan.spots)) {
@@ -210,6 +219,19 @@ function grow() {
 }
 
 let cached: ReturnType<typeof grow> | null = null
-/** Grown once, kept while the page is open. */
-export const getWorld = () => (cached ??= grow())
+/**
+ * Grown once, kept while the page is open. If growing at full density runs
+ * the device out of memory, retry once with the lightest planting before
+ * giving up — a sparser island beats the error screen.
+ */
+export const getWorld = () => {
+  if (cached) return cached
+  try {
+    cached = grow()
+  } catch (error) {
+    console.error('World grow failed at full density; retrying light:', error)
+    cached = grow(0.42)
+  }
+  return cached
+}
 export type World = ReturnType<typeof grow>

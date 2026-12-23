@@ -15,6 +15,9 @@ import { useGameStore } from '../store'
 import { ZONES, zoneById, type ZoneId } from './layout'
 import { drawMap, onMap } from './paint'
 import { spotForDeed } from './starSpots'
+import { CREATURE_ENTRIES, POI_DEFS, countDiscovered } from '../game/journal'
+import { useJournalStore } from '../store/useJournalStore'
+import { useQualityStore, type QualityMode } from '../quality/store'
 import { input, live, useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
 
@@ -677,10 +680,119 @@ function IdleHint() {
   )
 }
 
+function JournalPanel({ onClose }: { onClose: () => void }) {
+  const discovered = useJournalStore((s) => s.discovered)
+  const found = useIslandStore((s) => s.found)
+  const close = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    close.current?.focus()
+  }, [])
+  const total = ZONES.length + CREATURE_ENTRIES.length + POI_DEFS.length
+  const known = found.length + countDiscovered(discovered, [...CREATURE_ENTRIES.map((e) => e.id), ...POI_DEFS.map((e) => e.id)])
+  const card = (key: string, title: string, blurb: string, isKnown: boolean) => (
+    <article key={key} className={`rounded-3xl border-[1.5px] p-3.5 ${isKnown ? 'border-line bg-card' : 'border-dashed border-[#D8CBB8] bg-[#FBF5EA]'}`}>
+      <h3 className="font-display text-[17px] font-semibold leading-tight">{isKnown ? title : 'Not yet discovered'}</h3>
+      <p className="pt-1 text-[13px] leading-snug text-cocoa-soft">{isKnown ? blurb : 'Wander a little further — Mochi will spot it eventually.'}</p>
+    </article>
+  )
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-30 grid place-items-end bg-[#4a2a2533] p-3 backdrop-blur-[2px] sm:place-items-center sm:p-5" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="journal-title" className="panel max-h-[calc(100dvh-24px)] w-full max-w-[860px] overflow-y-auto p-4 sm:p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-cocoa-soft">Discovery journal</p>
+            <h2 id="journal-title" className="font-display text-[26px] font-semibold leading-tight">Mochi’s journal</h2>
+            <p className="pt-1 text-[14px] leading-snug text-cocoa-soft">{known} of {total} discovered. No rush — the island keeps its secrets well.</p>
+          </div>
+          <button ref={close} type="button" onClick={onClose} aria-label="Close journal" className="key grid size-10 shrink-0 place-items-center">
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+        <h3 className="pt-4 font-display text-[18px] font-semibold">Creatures</h3>
+        <div className="mt-2 grid gap-3 sm:grid-cols-3">
+          {CREATURE_ENTRIES.map((e) => card(e.id, e.title, e.blurb, discovered.includes(e.id)))}
+        </div>
+        <h3 className="pt-5 font-display text-[18px] font-semibold">Places</h3>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {ZONES.map((z) => card(z.id, z.name, 'Found while wandering.', found.includes(z.id)))}
+        </div>
+        <h3 className="pt-5 font-display text-[18px] font-semibold">Quiet corners</h3>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {POI_DEFS.map((e) => card(e.id, e.title, e.blurb, discovered.includes(e.id)))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const QUALITY_OPTIONS: { id: QualityMode; name: string; blurb: string }[] = [
+  { id: 'auto', name: 'Automatic', blurb: 'Starts from your device’s signals, then adjusts gently to how frames actually run.' },
+  { id: 'low', name: 'Low', blurb: 'Smallest render size, no real-time shadows or bloom. Best for older phones.' },
+  { id: 'medium', name: 'Medium', blurb: 'Balanced sharpness and effects for most phones and laptops.' },
+  { id: 'high', name: 'High', blurb: 'Full resolution, richer shadows and bloom on capable machines.' },
+]
+
+function QualityPanel({ onClose }: { onClose: () => void }) {
+  const mode = useQualityStore((s) => s.mode)
+  const level = useQualityStore((s) => s.level)
+  const stats = useQualityStore((s) => s.stats)
+  const setMode = useQualityStore((s) => s.setMode)
+  const close = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    close.current?.focus()
+  }, [])
+  const tris = stats.triangles >= 1000 ? `${(stats.triangles / 1000).toFixed(0)}k` : `${stats.triangles}`
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-30 grid place-items-end bg-[#4a2a2533] p-3 backdrop-blur-[2px] sm:place-items-center sm:p-5" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="quality-title" className="panel max-h-[calc(100dvh-24px)] w-full max-w-[560px] overflow-y-auto p-4 sm:p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="quality-title" className="font-display text-[24px] font-semibold leading-tight">Graphics quality</h2>
+            <p className="pt-1 text-[14px] leading-snug text-cocoa-soft">
+              Currently running at <span className="font-semibold capitalize">{level}</span>
+              {mode === 'auto' ? ' (automatic)' : ''}. Lower is smoother on small screens; higher is sharper on big ones.
+            </p>
+          </div>
+          <button ref={close} type="button" onClick={onClose} aria-label="Close graphics quality" className="key grid size-10 shrink-0 place-items-center">
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Quality level">
+          {QUALITY_OPTIONS.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={mode === o.id}
+              onClick={() => setMode(o.id)}
+              className={`rounded-3xl border-[1.5px] p-3.5 text-left transition-colors ${mode === o.id ? 'border-[#E27C78] bg-[#FFF4EA]' : 'border-line bg-card hover:bg-tail'}`}
+            >
+              <span className="block font-display text-[16px] font-semibold">{o.name}</span>
+              <span className="block pt-0.5 text-[13px] leading-snug text-cocoa-soft">{o.blurb}</span>
+            </button>
+          ))}
+        </div>
+        <p className="pt-4 text-[13px] leading-relaxed text-cocoa-soft" aria-live="polite">
+          {stats.fps > 0 ? (
+            <>
+              Running at about {stats.fps} fps ({stats.frameMs} ms/frame) with {stats.drawCalls} draw calls
+              and {tris} triangles. {stats.loadedRegions} regions loaded around Mochi.
+            </>
+          ) : (
+            'Performance numbers appear once the island is drawing.'
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 type Tip = 'move' | 'hop' | 'berries' | null
 
 export function IslandUI({ grown }: { grown: boolean }) {
-  const { mode, place, ready, found, moved, hopped, here, visit, walk, starCard, starBookOpen } = useIslandStore()
+  const { mode, place, ready, found, moved, hopped, here, visit, walk, starCard, starBookOpen, paused, togglePaused } = useIslandStore()
+  const qualityMode = useQualityStore((s) => s.mode)
+  const qualityLevel = useQualityStore((s) => s.level)
   const inventory = useGameStore((s) => s.inventory)
   const lifetimeBerries = useGameStore((s) => s.lifetimeBerries)
   const stars = useGameStore((s) => s.stars)
@@ -688,6 +800,11 @@ export function IslandUI({ grown }: { grown: boolean }) {
   const warm = warmthFor(stars)
   const [mapOpen, setMapOpen] = useState(false)
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
+  const [qualityOpen, setQualityOpen] = useState(false)
+  const [journalOpen, setJournalOpen] = useState(false)
+  const journalDiscovered = useJournalStore((s) => s.discovered)
+  const journalKnown = found.length + countDiscovered(journalDiscovered, [...CREATURE_ENTRIES.map((e) => e.id), ...POI_DEFS.map((e) => e.id)])
+  const journalTotal = ZONES.length + CREATURE_ENTRIES.length + POI_DEFS.length
   const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
   const [tip, setTip] = useState<Tip>(() => (useIslandStore.getState().moved ? null : 'move'))
   const walking = mode === 'walk'
@@ -734,16 +851,23 @@ export function IslandUI({ grown }: { grown: boolean }) {
   }, [place])
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
       const st = useIslandStore.getState()
+      if (e.code === 'KeyP' && !st.starCard && !st.starBookOpen && !wardrobeOpen && !qualityOpen && !journalOpen) {
+        st.togglePaused()
+        return
+      }
+      if (e.key !== 'Escape') return
       if (st.starCard) st.dismissStarCard()
       else if (st.starBookOpen) st.closeStarBook()
       else if (wardrobeOpen) setWardrobeOpen(false)
+      else if (qualityOpen) setQualityOpen(false)
+      else if (journalOpen) setJournalOpen(false)
+      else if (st.paused) st.setPaused(false)
       else if (st.mode === 'walk') visit(null)
     }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [visit, wardrobeOpen])
+  }, [visit, wardrobeOpen, qualityOpen, journalOpen])
 
   if (!grown || !ready)
     return (
@@ -786,11 +910,48 @@ export function IslandUI({ grown }: { grown: boolean }) {
           </button>
           <button
             type="button"
+            onClick={() => setJournalOpen(true)}
+            aria-label={`${journalKnown} of ${journalTotal} journal entries discovered, open journal`}
+            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 3.5h13.5v17H5z" />
+              <path d="M8.5 8h6.5M8.5 12h6.5M8.5 16h4" />
+            </svg>
+            <span>{journalKnown}/{journalTotal}</span>
+            <span className="hidden sm:inline">journal</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setWardrobeOpen(true)}
             className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
           >
             <OutfitIcon id="flower_crown" className="size-5" />
             Wardrobe
+          </button>
+          <button
+            type="button"
+            onClick={() => setQualityOpen(true)}
+            aria-label={`Graphics quality: ${qualityMode === 'auto' ? `automatic, currently ${qualityLevel}` : qualityMode}. Open graphics settings`}
+            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2" />
+              <circle cx="12" cy="12" r="3.2" />
+            </svg>
+            <span className="capitalize">{qualityMode === 'auto' ? `Auto · ${qualityLevel}` : qualityMode}</span>
+          </button>
+          <button
+            type="button"
+            onClick={togglePaused}
+            aria-pressed={paused}
+            aria-label={paused ? 'Resume the game' : 'Pause the game (P)'}
+            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true">
+              {paused ? <path d="M8 5.5v13l11-6.5z" /> : <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />}
+            </svg>
+            {paused ? 'Resume' : 'Pause'}
           </button>
           {warm.doorUnlocked && (
             <div className="panel flex items-center gap-1.5 py-1.5 pl-2.5 pr-3.5 text-[13px] font-semibold text-[#8A5B3B]">
@@ -925,6 +1086,20 @@ export function IslandUI({ grown }: { grown: boolean }) {
         )}
       </div>
       <IdleHint />
+      {paused && (
+        <div className="pointer-events-auto fixed inset-0 z-20 grid place-items-center bg-[#4a2a2522] p-4">
+          <div className="panel p-6 text-center" role="status">
+            <FaceIcon mood="Sleepy" className="mx-auto w-14" />
+            <h2 className="pt-2 font-display text-xl font-semibold">Paused</h2>
+            <p className="pt-1 text-[14px] text-cocoa-soft">Mochi is waiting right where you left him.</p>
+            <button type="button" onClick={() => useIslandStore.getState().setPaused(false)} className="key mt-4 px-5 py-2.5 font-display text-[16px] font-semibold">
+              Keep exploring
+            </button>
+          </div>
+        </div>
+      )}
+      {journalOpen && <JournalPanel onClose={() => setJournalOpen(false)} />}
+      {qualityOpen && <QualityPanel onClose={() => setQualityOpen(false)} />}
       {wardrobeOpen && <Wardrobe onClose={() => setWardrobeOpen(false)} />}
       {starBookOpen && <StarBook onClose={() => useIslandStore.getState().closeStarBook()} />}
       {starCard && <StarCard id={starCard} onClose={() => useIslandStore.getState().dismissStarCard()} />}
