@@ -38,7 +38,9 @@ function webglAvailable(): boolean {
   try {
     if (!window.WebGLRenderingContext) return false
     const canvas = document.createElement('canvas')
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
+    // three r188 only ever asks for WebGL 2, so that is what we probe for:
+    // a WebGL-1-only renderer (some embedded previews) cannot run the island.
+    const gl = canvas.getContext('webgl2')
     if (!gl) return false
     // Release the probe context straight away so it doesn't eat into the
     // browser's small budget of live WebGL contexts before three takes one.
@@ -94,7 +96,11 @@ export default function IslandPage() {
           if (!live) return
           if (!webglAvailable()) {
             console.error('[mochi] No WebGL context available in this browser.')
-            fail(new Error('WebGL is unavailable (blocked, disabled hardware acceleration, or the GPU process failed to start).'))
+            fail(
+              new Error(
+                'WebGL 2 is unavailable in this browser (blocked, hardware acceleration off, or a WebGL-1-only renderer). Mochi’s island needs WebGL 2.',
+              ),
+            )
             return
           }
           try {

@@ -12,7 +12,8 @@
     "assets": "node tools/build-assets.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "diag:obscura": "node scripts/obscura-diagnose.mjs"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
