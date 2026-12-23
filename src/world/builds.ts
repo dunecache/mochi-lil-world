@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { Kit, ball, box, heartShape, peg, puffy, ring, starShape, tube, turned, type Place, type Tone, type V3 } from './kit'
-import { BIOME_WATER_Y, BIOMES, CREEK_LINE, BRIDGE, DOCK, FOREST_GROVE, FOREST_PATH, MEADOW_PATH, STARS, biomeGround, bridgeDeck, gatewayY, starsGround, starsRim, terrain, type BiomeDisc, type Gateway, type XZ } from './layout'
+import { BIOME_WATER_Y, BIOMES, CREEK_LINE, BRIDGE, DOCK, CREEK_CROSSING, FOREST_GROVE, HOLLOW_PATH, FOREST_PATH, MEADOW_PATH, STARS, biomeGround, bridgeDeck, gatewayY, starsGround, starsRim, terrain, type BiomeDisc, type Gateway, type XZ } from './layout'
 import { srgb } from '../lib/clay'
 import { seeded } from './random'
 
@@ -760,4 +760,141 @@ export function glowGrove(): { stems: THREE.BufferGeometry; caps: THREE.BufferGe
     }
   }
   return { stems: stems.build(), caps: caps.build() }
+}
+
+// ---------------------------------------------------------------------------
+// Crystal Creek signature pieces (Phase 4): stepping stones across the
+// channel, a bank jetty, and the stone plinth the singing crystals rise
+// from (the crystals themselves are flora geometry placed in world.ts).
+// ---------------------------------------------------------------------------
+
+export function creekCrossing(): Built {
+  const k = new Kit()
+  for (let i = 0; i < 5; i++) {
+    const x = CREEK_CROSSING[0] + Math.sin(i * 1.9) * 0.35
+    const z = CREEK_CROSSING[1] - 2.4 + i * 1.2
+    k.add(ball(0.72, 1, 0.2, i * 2.9), i % 2 ? STONE : ['#D8C6AC', '#F2E4CC'], { at: [x, BIOME_WATER_Y - 0.04, z], rot: [0, i * 1.1, 0], scale: [1.15, 0.42, 0.95] })
+  }
+  for (const s of [-1, 1]) {
+    const z = CREEK_CROSSING[1] + s * 3.4
+    k.add(ball(0.8, 1, 0.2, s * 3), STONE, { at: [CREEK_CROSSING[0], terrain(CREEK_CROSSING[0], z) + 0.05, z], scale: [1.3, 0.45, 1] })
+  }
+  return { solid: k.build() }
+}
+
+/** Little plank jetty reaching from the bank out over the creek (+Z). */
+export function creekJetty(): Built {
+  const k = new Kit()
+  for (const [x, z] of [[-0.55, 0.4], [0.55, 0.4], [-0.55, 2.9], [0.55, 2.9]] as const)
+    k.add(peg(0.09, 1.7), WOOD, { at: [x, -1.15, z] })
+  for (let i = 0; i < 6; i++) k.add(box(1.35, 0.1, 0.42), i % 2 ? PALE : WOOD, { at: [0, 0.5, 0.35 + i * 0.5] })
+  k.add(box(0.16, 0.16, 3.1), WOOD, { at: [-0.6, 0.62, 1.6] })
+  k.add(box(0.16, 0.16, 3.1), WOOD, { at: [0.6, 0.62, 1.6] })
+  return { solid: k.build() }
+}
+
+/** Low stone plinth with pebbles — the singing crystals grow out of it. */
+export function crystalPlinth(): Built {
+  const k = new Kit()
+  k.add(ball(1.5, 1, 0.2, 4), STONE, { at: [0, 0.05, 0], scale: [1.5, 0.32, 1.2] })
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + 0.4
+    k.add(ball(0.32 + (i % 3) * 0.1, 1, 0.25, i * 2.2), i % 2 ? STONE : ['#B9C4C6', '#D8DEDE'], { at: [Math.cos(a) * 2.1, 0.08, Math.sin(a) * 1.7], scale: [1.2, 0.55, 1] })
+  }
+  return { solid: k.build() }
+}
+
+// ---------------------------------------------------------------------------
+// Hidden Blue signature pieces (Phase 4): the islet cairn, a boardwalk
+// along the crater lip, and a jetty reaching over the moat. The moat
+// itself stays uncrossable until swimming (Phase 5).
+// ---------------------------------------------------------------------------
+
+/** Stacked-stone cairn for the quiet islet (a crystal goes on top in world.ts). */
+export function lagoonCairn(): Built {
+  const k = new Kit()
+  const stones: [number, number][] = [[0.85, 0.3], [0.68, 0.62], [0.52, 0.9], [0.38, 1.14]]
+  stones.forEach(([r, y], i) => k.add(ball(r, 1, 0.18, i * 2.4), i % 2 ? STONE : ['#B9C4C6', '#D8DEDE'], { at: [(i % 2 ? 0.08 : -0.06), y, (i % 3) * 0.05 - 0.05], rot: [0, i * 1.3, 0], scale: [1.25, 0.55, 1.05] }))
+  return { solid: k.build() }
+}
+
+/** Plank boardwalk hugging the lagoon lip on the home-island side. */
+export function lagoonBoardwalk(): Built {
+  const disc = BIOMES.find((b) => b.id === 'hidden-blue')!
+  const a0 = Math.atan2(28 - disc.center[1], 36 - disc.center[0])
+  const k = new Kit()
+  for (let i = -4; i <= 4; i++) {
+    const a = a0 + i * 0.115
+    const x = disc.center[0] + Math.cos(a) * 12.2
+    const z = disc.center[1] + Math.sin(a) * 12.2
+    k.add(box(1.6, 0.12, 0.62), i % 2 ? PALE : WOOD, { at: [x, terrain(x, z) + 0.12, z], rot: [0, -a + Math.PI / 2, 0] })
+    if (i % 3 === 0) k.add(peg(0.08, 0.8), WOOD, { at: [x, terrain(x, z) - 0.3, z] })
+  }
+  return { solid: k.build() }
+}
+
+/** Short mooring jetty from the lip out over the moat (+Z towards the islet). */
+export function lagoonJetty(): Built {
+  const k = new Kit()
+  for (const [x, z] of [[-0.85, 0.3], [0.85, 0.3], [-0.85, 2.6], [0.85, 2.6]] as const)
+    k.add(peg(0.1, 2.2), WOOD, { at: [x, -1.5, z] })
+  for (let i = 0; i < 5; i++) k.add(box(2.0, 0.11, 0.5), i % 2 ? WOOD : PALE, { at: [0, 0.42, 0.3 + i * 0.55] })
+  k.add(ball(0.16, 1), ['#FFD977', '#FFE7A8'], { at: [0.85, 0.62, 2.9] })
+  return { solid: k.build() }
+}
+
+// ---------------------------------------------------------------------------
+// Ancient Hollow signature pieces (Phase 4): standing-stone circle, stone
+// lanterns, the hollow path, and the rope swing (animated in IslandScene).
+// The First Tree itself is flora geometry placed in world.ts.
+// ---------------------------------------------------------------------------
+
+/** Ring of weathered standing stones around the First Tree's roots. */
+export function stoneCircle(): Built {
+  const k = new Kit()
+  const rng = seeded(31)
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU + 0.3
+    const h = 1.25 + rng() * 0.8
+    k.add(ball(0.55, 1, 0.3, i * 3.3), i % 2 ? STONE : ['#B9C4C6', '#D8DEDE'], {
+      at: [Math.cos(a) * 3.4, h * 0.42, Math.sin(a) * 3.4],
+      rot: [(rng() - 0.5) * 0.22, a, (rng() - 0.5) * 0.22],
+      scale: [0.62, h, 0.45],
+    })
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = 0.9 + i * 0.5
+    k.add(ball(0.7, 1, 0.2, i * 5), STONE, { at: [Math.cos(a) * 1.9, 0.04, Math.sin(a) * 1.9], rot: [0, a * 2, 0], scale: [1.3, 0.3, 1] })
+  }
+  return { solid: k.build() }
+}
+
+/** Stone lantern with a warm glow window. Origin on the ground. */
+export function stoneLantern(): Built {
+  const k = new Kit()
+  const glow = new Kit()
+  k.add(box(0.72, 0.24, 0.72), STONE, { at: [0, 0.12, 0] })
+  k.add(peg(0.13, 0.75), STONE, { at: [0, 0.22, 0] })
+  k.add(box(0.58, 0.14, 0.58), STONE, { at: [0, 1.0, 0] })
+  k.add(box(0.5, 0.44, 0.5), ['#CBB9A3', '#EADCC8'], { at: [0, 1.28, 0] })
+  glow.add(box(0.34, 0.28, 0.34), '#FFCF7D', { at: [0, 1.28, 0] })
+  k.add(new THREE.ConeGeometry(0.66, 0.42, 4).translate(0, 1.71, 0), ['#A9805E', '#C69B73'], { rot: [0, Math.PI / 4, 0] })
+  k.add(ball(0.11, 1), STONE, { at: [0, 1.98, 0] })
+  return { solid: k.build(), glow: glow.build() }
+}
+
+export function hollowPath(): Built {
+  return pathStones(HOLLOW_PATH, 3)
+}
+
+/** Rope swing built hanging from its branch pivot (origin at the pivot). */
+export function treeSwing(): THREE.BufferGeometry {
+  const k = new Kit()
+  for (const s of [-1, 1]) {
+    k.add(peg(0.035, 3.1), ['#C8A878', '#DEC093'], { at: [s * 0.55, -3.1, 0] })
+    k.add(box(0.09, 0.3, 0.09), WOOD, { at: [s * 0.55, -3.05, 0] })
+  }
+  k.add(box(1.5, 0.1, 0.5), WOOD, { at: [0, -3.18, 0] })
+  k.add(box(1.5, 0.16, 0.08), PALE, { at: [0, -3.3, 0.24] })
+  return k.build()
 }
