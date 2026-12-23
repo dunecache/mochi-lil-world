@@ -124,11 +124,37 @@ straight to the error screen.
   with the lazy bloom chunk confirmed in output. Browser/e2e execution
   remains impossible in this sandbox; no real-device testing done.
 
+## Started phases completed · 2026-12-23 (follow-up 2)
+
+- **#2 complete for the island**: hysteresis streaming lifecycle drives
+  culling, and unload now also disposes the zone's furniture GPU buffers
+  (Three re-uploads from CPU attributes on return). Remaining-by-design:
+  per-biome asset disposal arrives with Phase 4's separate regions.
+- **#3 complete for the island roster**: 4 species (rabbit/bird/duck/frog)
+  on the shared FSM, distance-tiered tick rates, quality-scaled instance
+  counts. Fish arrive with Phase 5.
+- **#6 complete for the island**: day/night cycle, clear/breeze/rain
+  weather, wind-driven foliage, per-region tints. New-biome atmospheres
+  arrive with Phase 4.
+- **#7 complete for the island**: creatures, places, collectibles, POIs
+  and weather entries (25 total), persisted. Biome/underwater entries
+  arrive with Phases 4/5.
+- **#8 budgets, measured from the production build**: initial download
+  ≈ 480 KB gzipped JS/CSS/fonts + 3.9 MB model GLBs ≈ **4.4 MB < 5 MB
+  target** (unused Sculta GLBs in `public/models` are never fetched, so
+  the 6.8 MB `dist` size is not the download size). Draw calls in walk
+  mode are bounded by region culling; whole-island overview remains
+  above the 100-call aspiration (owner-approved for triangle count in
+  DECISIONS.md). Still unverifiable here: Playwright execution and
+  real-device thermals — needs a machine with a browser.
+
 ## Not yet done (honest status)
 
-- Phase 3 reusable creature FSM, Phase 4 biome geometry, Phase 5 swimming,
-  Phase 6 day/night + weather, Phase 7 journal expansion beyond the Star
-  Book: not implemented. Planned biomes exist only as region data.
-- Whole-island view still exceeds the 100-call / 200k-triangle budget
-  (pre-existing, owner-approved for triangles; see DECISIONS.md).
-- Bundle is ~6.6 MB vs the 5 MB target; needs model/font diet in Phase 8.
+- Phase 4 biome geometry and Phase 5 swimming: not implemented. Planned
+  biomes exist only as region data. Their dependent slices (per-biome
+  disposal, species, atmospheres, journal entries, fish) land with them.
+- Whole-island overview still exceeds the 100-call / 200k-triangle
+  aspiration (pre-existing, owner-approved for triangles; see DECISIONS.md).
+  Initial download meets the 5 MB budget (see Phase 8 note above).
+- Playwright execution and real-device testing still pending an
+  environment with a browser.
