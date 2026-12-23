@@ -20,6 +20,8 @@ import { COLLECTIBLE_ENTRIES, CREATURE_ENTRIES, POI_DEFS, countDiscovered } from
 import { useJournalStore } from '../store/useJournalStore'
 import { useQualityStore, type QualityMode } from '../quality/store'
 import { DEPTH_LAYERS } from './depth'
+import { islandBearingFrom } from './navigation'
+import { oceanBiomeById } from './ocean'
 import { input, live, useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
 
@@ -834,10 +836,77 @@ function QualityPanel({ onClose }: { onClose: () => void }) {
   )
 }
 
+function OceanCompass() {
+  const oceanBiome = useIslandStore((s) => s.oceanBiome)
+  const canReturn = useIslandStore((s) => s.canReturnToIsland)
+  const arrowRef = useRef<SVGSVGElement>(null)
+  const distRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    if (!oceanBiome && !canReturn) return
+    const update = () => {
+      const b = islandBearingFrom(live.x, live.z, live.camYaw)
+      if (arrowRef.current) arrowRef.current.style.transform = `rotate(${b.screenDegrees.toFixed(1)}deg)`
+      if (distRef.current) distRef.current.textContent = `${b.distanceMeters} m`
+    }
+    update()
+    live.listeners.add(update)
+    return () => {
+      live.listeners.delete(update)
+    }
+  }, [oceanBiome, canReturn])
+
+  if (!oceanBiome && !canReturn) return null
+  const biomeName = oceanBiome ? oceanBiomeById[oceanBiome].name : 'Open Sea'
+  return (
+    <div
+      role="status"
+      aria-label={`${biomeName}, direction toward Mochi’s Island`}
+      className="panel flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] leading-snug text-cocoa"
+    >
+      <span className="font-display font-semibold">{biomeName}</span>
+      <span className="text-cocoa-soft">·</span>
+      <span className="flex items-center gap-1 text-cocoa-soft">
+        <svg
+          ref={arrowRef}
+          viewBox="0 0 16 16"
+          className="size-3.5 shrink-0 text-[#3F8CA6] transition-transform duration-75"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M8 1.5 13 13l-5-2.6L3 13z" />
+        </svg>
+        <span>Island</span>
+        <span ref={distRef} className="tabular-nums font-medium text-cocoa" />
+      </span>
+    </div>
+  )
+}
+
 type Tip = 'move' | 'hop' | 'berries' | null
 
 export function IslandUI({ grown }: { grown: boolean }) {
-  const { mode, place, ready, found, moved, hopped, here, aquatic, depthMeters, depthZone, visit, walk, starCard, starBookOpen, paused, togglePaused } = useIslandStore()
+  const {
+    mode,
+    place,
+    ready,
+    found,
+    moved,
+    hopped,
+    here,
+    aquatic,
+    depthMeters,
+    depthZone,
+    canReturnToIsland,
+    returningToIsland,
+    requestReturnToIsland,
+    visit,
+    walk,
+    starCard,
+    starBookOpen,
+    paused,
+    togglePaused,
+  } = useIslandStore()
   const swimming = isInWater(aquatic)
   const diving = isSubmerged(aquatic) || aquatic === 'Diving'
   const depthLabel = DEPTH_LAYERS.find((l) => l.id === depthZone)?.label ?? 'Sunlit Shallows'
@@ -1040,6 +1109,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
         {walking ? (
           <div className="flex items-end justify-between gap-3">
             <div className="flex min-w-0 flex-col items-start gap-2">
+              {swimming && <OceanCompass />}
               {swimming && diving && (
                 <div
                   role="status"
@@ -1118,6 +1188,24 @@ export function IslandUI({ grown }: { grown: boolean }) {
             </div>
             <div className="pointer-events-auto flex flex-col items-end gap-3">
               <SpotAction />
+              {canReturnToIsland && (
+                <button
+                  type="button"
+                  disabled={returningToIsland}
+                  onClick={requestReturnToIsland}
+                  aria-label={touch ? 'Return to Island' : 'Return to Island (R)'}
+                  className="key flex items-center gap-2 whitespace-nowrap px-4 py-2.5 font-display text-[15px] font-semibold [--edge:#5594A8] [--face:#D9F4FA] [--rim:#6EB0C4]"
+                >
+                  <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <path d="M3 3v5h5" />
+                  </svg>
+                  Return to Island
+                  {!touch && (
+                    <span className="rounded-md border border-cocoa/25 bg-card/70 px-1.5 font-display text-[12px] font-semibold">R</span>
+                  )}
+                </button>
+              )}
               {inventory > 0 && (
                 <button
                   type="button"
@@ -1241,6 +1329,18 @@ export function IslandUI({ grown }: { grown: boolean }) {
         )}
       </div>
       <IdleHint />
+      {returningToIsland && (
+        <div
+          aria-live="polite"
+          role="status"
+          className="pointer-events-none fixed inset-0 z-30 grid place-items-center bg-[#D8F3F8]/80 backdrop-blur-[4px] transition-opacity duration-300"
+        >
+          <div className="panel flex items-center gap-3 px-5 py-3.5">
+            <FaceIcon mood="Happy" className="w-10" />
+            <span className="font-display text-[17px] font-semibold">Returning to Mochi’s Island…</span>
+          </div>
+        </div>
+      )}
       {paused && (
         <div className="pointer-events-auto fixed inset-0 z-20 grid place-items-center bg-[#4a2a2522] p-4">
           <div className="panel p-6 text-center" role="status">

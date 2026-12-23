@@ -52,6 +52,7 @@ import { fx } from './fx'
 import { AERIAL, STARS, ZONES, beachMask, clamp, footing, inland, mix, onSand, smooth, starsRim, terrain, terrainNormal, zoneById, type ZoneId } from './layout'
 import { air, halo, islandClay } from './materials'
 import { depthAtmosphereAt } from './depth'
+import { resolveIslandReturnArrival, shouldOfferIslandReturn } from './navigation'
 import { oceanBiomeAt } from './ocean'
 import { waterAt, waterFloorAt, waterVolumeAt, waterVolumeById, type WaterVolumeId } from './water'
 import { BUTTERFLY_ZONES, SNIFF_ZONES, nearestWonder, nearSitSpot, pickSleepSpot, type SleepPose } from './mochiSpots'
@@ -126,6 +127,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   })
   const aquaticRef = useRef<AquaticMotion>(createAquaticMotion(spawn.x, footing(spawn.x, spawn.z).y, spawn.z, spawn.heading))
   const underwaterBlend = useRef(0)
+  const returnAnim = useRef({ active: false, t: 0, moved: false })
   const underwaterColor = useMemo(() => new THREE.Color(), [])
   const probes = useMemo<AquaticWorldProbes>(
     () => ({
@@ -333,6 +335,11 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       } else if (ev.code === 'KeyE' && walking && !(ev.target instanceof HTMLButtonElement)) {
         input.act = true
         ev.preventDefault()
+      } else if (ev.code === 'KeyR' && walking && !(ev.target instanceof HTMLButtonElement)) {
+        if (useIslandStore.getState().canReturnToIsland) {
+          useIslandStore.getState().requestReturnToIsland()
+          ev.preventDefault()
+        }
       }
     }
     const up = (ev: KeyboardEvent) => {
@@ -413,6 +420,53 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     const f = feed.current
     const qualityLevel = useQualityStore.getState().level
     e.since += dt
+
+    // --- smooth Return to Island transition ------------------------------------------
+    const ret = returnAnim.current
+    if (s.returningToIsland && !ret.active) {
+      ret.active = true
+      ret.t = 0
+      ret.moved = false
+      mochiAudio.play('splash')
+    }
+    if (ret.active) {
+      ret.t += dt
+      const cutInstant = calm()
+      if (!ret.moved && (cutInstant || ret.t >= 0.3)) {
+        ret.moved = true
+        const arrival = resolveIslandReturnArrival()
+        m.x = arrival.x
+        m.y = arrival.y
+        m.z = arrival.z
+        m.vx = 0
+        m.vz = 0
+        m.heading = arrival.heading
+        m.hop = createHop()
+        resetToGrounded(aq, arrival.x, arrival.y, arrival.z, arrival.heading)
+        input.dive = false
+        input.diveToggle = false
+        input.descend = false
+        input.ascend = false
+        input.surface = false
+        underwaterBlend.current = 0
+        air.uUnderwater.value = 0
+        air.uDepthSun.value = 1
+        air.uBiolum.value = 0
+        e.look.set(arrival.x, arrival.y + 1.2, arrival.z)
+        e.yaw = arrival.heading + Math.PI
+        e.pitch = CAMERA_PITCH
+        e.distance = CAMERA_DISTANCE
+        e.since = 9
+        fx.emit({ kind: 'sparkle', x: arrival.x, y: arrival.y + 0.6, z: arrival.z, count: 10, power: 0.9 })
+        mochiAudio.play('chirp')
+      }
+      if (cutInstant || ret.t >= 0.68) {
+        ret.active = false
+        ret.t = 0
+        ret.moved = false
+        s.completeReturnToIsland()
+      }
+    }
 
     const emitAquatic = (ev: AquaticEvent) => {
       if (ev.kind === 'enter-splash') {
@@ -1051,7 +1105,8 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     }
 
     const camVol = waterVolumeAt(cx, cz) ?? (aq.volumeId && aq.volumeId in waterVolumeById ? waterVolumeById[aq.volumeId as WaterVolumeId] : null)
-    const camOcean = camVol ? null : (oceanBiomeAt(cx, cz) ?? oceanBiomeAt(m.x, m.z))
+    const mochiOcean = swimming ? oceanBiomeAt(m.x, m.z) : null
+    const camOcean = camVol ? null : (oceanBiomeAt(cx, cz) ?? mochiOcean)
     const activeSurfaceY = camProbe.inVolume ? camProbe.surfaceY : (camVol?.surfaceY ?? aq.surfaceY)
     const camSubmersion = camProbe.inVolume || camVol || camOcean ? activeSurfaceY - camera.position.y : -1
     const mochiDepth = swimming ? Math.max(0, aq.surfaceY - m.y) : 0
@@ -1075,6 +1130,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       air.uUnderwaterColor.value.lerp(underwaterColor, Math.min(1, dt * 6))
     }
     s.setDepth(submerged ? mochiDepth : 0, submerged ? depthAtmo.zoneId : 'surface')
+    s.setOceanNav(mochiOcean?.id ?? null, !ret.active && shouldOfferIslandReturn(m.x, m.z, aq.state))
 
     const mist = scene.fog as THREE.Fog | null
     if (mist) {
@@ -1092,6 +1148,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     live.y = m.y
     live.z = m.z
     live.heading = m.heading
+    live.camYaw = e.yaw
     live.bx = b.x
     live.by = Math.max(terrain(b.x, b.z), -0.25) + BALL
     live.bz = b.z

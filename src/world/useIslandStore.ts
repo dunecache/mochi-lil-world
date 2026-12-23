@@ -5,6 +5,7 @@ import type { StarId } from '../game/stars'
 import { useGameStore } from '../store'
 import type { DepthZoneId } from './depth'
 import { ZONES, type ZoneId } from './layout'
+import type { OceanBiomeId } from './ocean'
 
 interface IslandState {
   /** `look` = postcard camera, `walk` = following Mochi. */
@@ -22,6 +23,12 @@ interface IslandState {
   /** Rounded underwater depth in metres & active depth layer (updated only on integer changes). */
   depthMeters: number
   depthZone: DepthZoneId
+  /** Active ocean biome when swimming beyond the island lagoon (null on land/inland). */
+  oceanBiome: OceanBiomeId | null
+  /** Contextual Return to Island availability while exploring open ocean water. */
+  canReturnToIsland: boolean
+  /** True while the smooth Return to Island transition veil is running. */
+  returningToIsland: boolean
   /** First-run tip: hide the walk tip once Mochi has gone for a walk. */
   moved: boolean
   /** First-run tip: hide the hop tip once Mochi has hopped. */
@@ -42,6 +49,9 @@ interface IslandState {
   setReady: () => void
   setAquatic: (aquatic: AquaticState) => void
   setDepth: (depthMeters: number, depthZone: DepthZoneId) => void
+  setOceanNav: (oceanBiome: OceanBiomeId | null, canReturnToIsland: boolean) => void
+  requestReturnToIsland: () => void
+  completeReturnToIsland: () => void
   setMoved: () => void
   setHopped: () => void
   announce: (id: AccessoryId) => void
@@ -65,6 +75,9 @@ export const useIslandStore = create<IslandState>((set, get) => ({
   aquatic: 'Grounded',
   depthMeters: 0,
   depthZone: 'surface',
+  oceanBiome: null,
+  canReturnToIsland: false,
+  returningToIsland: false,
   moved: useGameStore.getState().started,
   hopped: useGameStore.getState().started,
   announcement: null,
@@ -79,7 +92,17 @@ export const useIslandStore = create<IslandState>((set, get) => ({
     input.descend = false
     input.ascend = false
     input.surface = false
-    set((s) => ({ mode: 'look', place, tick: s.tick + 1, aquatic: 'Grounded', depthMeters: 0, depthZone: 'surface' }))
+    set((s) => ({
+      mode: 'look',
+      place,
+      tick: s.tick + 1,
+      aquatic: 'Grounded',
+      depthMeters: 0,
+      depthZone: 'surface',
+      oceanBiome: null,
+      canReturnToIsland: false,
+      returningToIsland: false,
+    }))
   },
   walk: () => set((s) => ({ mode: 'walk', tick: s.tick + 1 })),
   arrive: (here) => set((s) => ({ here, found: here && !s.found.includes(here) ? [...s.found, here] : s.found })),
@@ -92,6 +115,30 @@ export const useIslandStore = create<IslandState>((set, get) => ({
     const rounded = Math.max(0, Math.round(depthMeters))
     if (get().depthMeters === rounded && get().depthZone === depthZone) return
     set({ depthMeters: rounded, depthZone })
+  },
+  setOceanNav: (oceanBiome, canReturnToIsland) => {
+    const cur = get()
+    if (cur.oceanBiome === oceanBiome && cur.canReturnToIsland === canReturnToIsland) return
+    set({ oceanBiome, canReturnToIsland })
+  },
+  requestReturnToIsland: () => {
+    if (get().returningToIsland) return
+    input.dive = false
+    input.diveToggle = false
+    input.descend = false
+    input.ascend = false
+    input.surface = false
+    set({ returningToIsland: true })
+  },
+  completeReturnToIsland: () => {
+    set({
+      returningToIsland: false,
+      aquatic: 'Grounded',
+      depthMeters: 0,
+      depthZone: 'surface',
+      oceanBiome: null,
+      canReturnToIsland: false,
+    })
   },
   setMoved: () => {
     if (get().moved) return
@@ -150,10 +197,11 @@ export const live = {
   y: 0,
   z: 33,
   heading: Math.PI,
+  camYaw: 0,
   bx: 32.4,
   by: 1.5,
   bz: 26.4,
   listeners: new Set<() => void>(),
 }
 
-if (import.meta.env.DEV) Object.assign(window, { __island: useIslandStore, __input: input, __live: live })
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __island: useIslandStore, __input: input, __live: live })
