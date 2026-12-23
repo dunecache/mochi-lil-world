@@ -74,16 +74,23 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       const limit = /^(grass|clover|dune)/.test(kind) ? tuftDistance : 115
       mesh.visible = look || camera.position.distanceTo(s.center) - s.radius < limit
     }
-    for (const { zone } of world.furniture.solids) {
+    for (const { zone, geometry } of world.furniture.solids) {
       const mesh = furnitureRefs.current.get(zone)
       if (!mesh) continue
       const at = zoneById[zone].view.look
       const d = Math.hypot(camera.position.x - at[0], camera.position.z - at[2])
       // Hysteresis: loads inside 90, unloads beyond 125, steady between —
       // no popping when the camera hovers at the boundary.
-      const state = nextStreamState(streamStates.current.get(zone) ?? 'loaded', d)
+      const prev = streamStates.current.get(zone) ?? 'loaded'
+      const state = nextStreamState(prev, d)
       streamStates.current.set(zone, state)
       mesh.visible = look || state === 'loaded'
+      // GPU disposal on unload: furniture geometries are unique per zone,
+      // so releasing their GL buffers while far frees real GPU memory.
+      // Three re-uploads automatically from the retained CPU attributes
+      // when the zone loads again — no rebuild hitch. (Flock geometries
+      // are shared across chunks and are never disposed.)
+      if (state === 'far' && prev === 'loaded' && !look) geometry.dispose()
     }
   })
   return (
