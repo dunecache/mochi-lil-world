@@ -70,10 +70,14 @@ function Island({ world }: { world: World }) {
   )
 }
 
+/** Low-end touch devices need a much lighter renderer: no MSAA bloom, PCF instead of VSM. */
+const isPhone = () => window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
+
 /** Low, warm sun. The island never moves, so its shadow map is drawn once and kept. */
-function Sun() {
+function Sun({ phone }: { phone: boolean }) {
   const light = useRef<THREE.DirectionalLight>(null)
   const small = useThree((s) => s.size.width < 900)
+  const mapSize: [number, number] = phone ? [1024, 1024] : small ? [2048, 2048] : [4096, 4096]
   useEffect(() => {
     const s = light.current?.shadow
     if (!s) return
@@ -89,9 +93,9 @@ function Sun() {
         color="#FFF0D0"
         intensity={1.85}
         castShadow
-        shadow-mapSize={small ? [2048, 2048] : [4096, 4096]}
-        shadow-radius={5}
-        shadow-blurSamples={14}
+        shadow-mapSize={mapSize}
+        shadow-radius={phone ? 2 : 5}
+        shadow-blurSamples={phone ? 8 : 14}
         shadow-bias={-0.0004}
         shadow-normalBias={0.06}
         shadow-intensity={0.52}
@@ -102,18 +106,29 @@ function Sun() {
   )
 }
 
-function Handle() {
+function Handle({ onLost }: { onLost?: () => void }) {
   const get = useThree((s) => s.get)
+  const gl = useThree((s) => s.gl)
   useEffect(() => {
     if (import.meta.env.DEV) Object.assign(window, { __three: get })
   }, [get])
+  useEffect(() => {
+    const el = gl.domElement
+    const lost = (ev: Event) => {
+      ev.preventDefault()
+      onLost?.()
+    }
+    el.addEventListener('webglcontextlost', lost)
+    return () => el.removeEventListener('webglcontextlost', lost)
+  }, [gl, onLost])
   return null
 }
 
-export default function IslandScene() {
+export default function IslandScene({ onLost }: { onLost?: () => void }) {
   const world = getWorld()
+  const phone = useMemo(isPhone, [])
   // Sharp by default; steps down on machines that cannot keep up.
-  const [sharp, setSharp] = useState(1.75)
+  const [sharp, setSharp] = useState(phone ? 1.15 : 1.75)
   useEffect(() => {
     // Leave the character sheet's inspection modes behind.
     setFlat(0)
@@ -125,18 +140,25 @@ export default function IslandScene() {
   return (
     <Canvas
       flat
-      dpr={[1, sharp]}
-      shadows={{ type: THREE.VSMShadowMap }}
-      gl={{ antialias: false, powerPreference: 'high-performance', toneMapping: THREE.NoToneMapping, outputColorSpace: THREE.SRGBColorSpace }}
+      dpr={[phone ? 0.75 : 1, sharp]}
+      shadows={phone ? { type: THREE.PCFSoftShadowMap } : { type: THREE.VSMShadowMap }}
+      gl={{
+        antialias: false,
+        // 'high-performance' can fail to bind a context on some Adreno GPUs (Chrome Android).
+        powerPreference: 'default',
+        failIfMajorPerformanceCaveat: false,
+        toneMapping: THREE.NoToneMapping,
+        outputColorSpace: THREE.SRGBColorSpace,
+      }}
       className="!fixed inset-0 touch-none"
       aria-label="Mochi's Little World, a small island in 3D. Drag to look around, scroll to zoom."
     >
       <fog attach="fog" args={[srgb(PALETTE.haze), 95, 360]} />
       <PerspectiveCamera makeDefault fov={36} near={0.3} far={900} />
-      <Handle />
-      <Sun />
+      <Handle onLost={onLost} />
+      <Sun phone={phone} />
       <Island world={world} />
-      <Lights world={world} />
+      <Lights world={world} phone={phone} />
       <Clouds />
       <Puffs splash={world.water.splash} />
       <Boat />
@@ -147,10 +169,17 @@ export default function IslandScene() {
       <Suspense fallback={null}>
         <Explorer solids={world.solids} />
       </Suspense>
-      <PerformanceMonitor flipflops={3} onChange={({ factor }) => setSharp(1 + 0.75 * factor)} onFallback={() => setSharp(1)} factor={1} />
-      <EffectComposer multisampling={4}>
-        <Bloom mipmapBlur luminanceThreshold={1.03} luminanceSmoothing={0.1} intensity={0.5} radius={0.6} />
-      </EffectComposer>
+      <PerformanceMonitor
+        flipflops={3}
+        onChange={({ factor }) => setSharp(phone ? Math.min(1.15, 0.7 + 0.45 * factor) : 1 + 0.75 * factor)}
+        onFallback={() => setSharp(phone ? 0.75 : 1)}
+        factor={1}
+      />
+      {!phone && (
+        <EffectComposer multisampling={4}>
+          <Bloom mipmapBlur luminanceThreshold={1.03} luminanceSmoothing={0.1} intensity={0.5} radius={0.6} />
+        </EffectComposer>
+      )}
     </Canvas>
   )
 }

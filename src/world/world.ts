@@ -156,8 +156,8 @@ const matrixOf = (() => {
 
 function grow() {
   const phone = window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
-  const plan = plantIsland(phone ? 0.6 : 1)
-  const painted = paintIsland(phone ? 1536 : 2048, plan.shade)
+  const plan = plantIsland(phone ? 0.42 : 1)
+  const painted = paintIsland(phone ? 1024 : 2048, plan.shade)
 
   const flocks: { kind: string; mesh: THREE.InstancedMesh }[] = []
   for (const [kind, spots] of Object.entries(plan.spots)) {

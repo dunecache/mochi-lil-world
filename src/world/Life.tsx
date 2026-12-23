@@ -261,7 +261,7 @@ export function Glow({ at, size, colour, strength = 0.5 }: { at: readonly [numbe
 }
 
 /** Every warm light on the island. */
-export function Lights({ world }: { world: World }) {
+export function Lights({ world, phone = false }: { world: World; phone?: boolean }) {
   const front = COTTAGE[1] + 3
   return (
     <>
@@ -274,8 +274,8 @@ export function Lights({ world }: { world: World }) {
         <Glow key={i} at={[l.x + Math.cos(l.ry) * 0.5, l.y + 1.66, l.z - Math.sin(l.ry) * 0.5]} size={1.7} colour="#FFD08A" strength={0.42} />
       ))}
       <Glow at={[STARS.x + 1.2, STARS.y + 5, STARS.z - 1.6]} size={11} colour="#D9B8FF" strength={0.22} />
-      <pointLight position={[0, COTTAGE_Y + 1.8, front + 1]} color="#FFC57A" intensity={5} distance={6} decay={1.6} />
-      <pointLight position={[STARS.x, STARS.y + 4, STARS.z + 1]} color="#D3B2FF" intensity={3.2} distance={9} decay={1.4} />
+      {!phone && <pointLight position={[0, COTTAGE_Y + 1.8, front + 1]} color="#FFC57A" intensity={5} distance={6} decay={1.6} />}
+      {!phone && <pointLight position={[STARS.x, STARS.y + 4, STARS.z + 1]} color="#D3B2FF" intensity={3.2} distance={9} decay={1.4} />}
     </>
   )
 }
