@@ -33,7 +33,7 @@ export const POI_DEFS: PoiDef[] = [
   { id: 'poi-stars', title: 'Starry Island', blurb: 'A floating scrap of night sky, reached by the cloud steps behind the grove.', at: [-37, -51], radius: 9, minY: 12 },
   { id: 'poi-ball-corner', title: 'The hamster ball’s corner', blurb: 'Where the beach ball always washes back up when the tide of play rolls it away.', at: [32.4, 26.4], radius: 4.5 },
   { id: 'poi-gusty-ridge', title: 'The gusty ridge', blurb: 'The highest grass in Whispering Meadow, bending always in the wind off the sea — and the old windmill creaks contentedly whenever the breeze picks up.', at: [-88, 10], radius: 7 },
-  { id: 'poi-eldest-cap', title: 'The eldest cap', blurb: 'A mushroom older than the cottage, shading half of Mushroom Forest.', at: [-96, -42], radius: 7 },
+  { id: 'poi-eldest-cap', title: 'The eldest cap', blurb: 'A mushroom older than the cottage, shading half of Mushroom Forest. Someone tiny lives in its stem — the windows glow at dusk, and the grove beyond shimmers teal.', at: [-96, -42], radius: 7 },
   { id: 'poi-singing-crystals', title: 'Singing crystals', blurb: 'By Crystal Creek, where the shards hum when the wind finds them.', at: [94, -25], radius: 6 },
   { id: 'poi-quiet-islet', title: 'The quiet islet', blurb: 'A small dry island in Hidden Blue’s lagoon — still, blue, and out of the way.', at: [82, 58], radius: 13.5 },
   { id: 'poi-first-tree', title: 'The first tree', blurb: 'The oldest tree in Ancient Hollow. Mochi knows better than to argue with it.', at: [-72, -88], radius: 7 },

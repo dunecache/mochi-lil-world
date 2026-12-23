@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { Kit, ball, box, heartShape, peg, puffy, ring, starShape, tube, turned, type Place, type Tone, type V3 } from './kit'
-import { BIOME_WATER_Y, BIOMES, CREEK_LINE, BRIDGE, DOCK, MEADOW_PATH, STARS, biomeGround, bridgeDeck, gatewayY, starsGround, starsRim, terrain, type BiomeDisc, type Gateway, type XZ } from './layout'
+import { BIOME_WATER_Y, BIOMES, CREEK_LINE, BRIDGE, DOCK, FOREST_GROVE, FOREST_PATH, MEADOW_PATH, STARS, biomeGround, bridgeDeck, gatewayY, starsGround, starsRim, terrain, type BiomeDisc, type Gateway, type XZ } from './layout'
 import { srgb } from '../lib/clay'
+import { seeded } from './random'
 
 const TAU = Math.PI * 2
 const WOOD: Tone = ['#C08A5C', '#DDAA79']
@@ -652,11 +653,111 @@ export function ribbonPole(tint = 0): Built {
 }
 
 /** Stepping stones from the causeway landing up to the windmill. */
-export function meadowPath(): Built {
+const pathStones = (pts: XZ[], seedOff = 0): Built => {
   const k = new Kit()
-  for (let i = 0; i < MEADOW_PATH.length; i += 2) {
-    const [x, z] = MEADOW_PATH[i]
-    k.add(ball(0.55, 1, 0.18, i * 1.7), i % 2 ? STONE : ['#D8C6AC', '#F2E4CC'], { at: [x, terrain(x, z) + 0.04, z], rot: [0, i * 1.37, 0], scale: [1.25, 0.4, 1.05] })
+  for (let i = 0; i < pts.length; i += 2) {
+    const [x, z] = pts[i]
+    k.add(ball(0.55, 1, 0.18, (i + seedOff) * 1.7), i % 2 ? STONE : ['#D8C6AC', '#F2E4CC'], { at: [x, terrain(x, z) + 0.04, z], rot: [0, i * 1.37, 0], scale: [1.25, 0.4, 1.05] })
   }
   return { solid: k.build() }
+}
+
+export function meadowPath(): Built {
+  return pathStones(MEADOW_PATH)
+}
+
+export function forestPath(): Built {
+  return pathStones(FOREST_PATH, 7)
+}
+
+// ---------------------------------------------------------------------------
+// Mushroom Forest signature pieces (Phase 4): the Eldest Cap fairy house,
+// its fairy ring, the teal glow-shroom grove, and a mossy fallen log.
+// Eldest Cap origin: ground centre under the stem, door towards +Z.
+// ---------------------------------------------------------------------------
+
+export function eldestCap(): Built {
+  const k = new Kit()
+  const glow = new Kit()
+  // stem and gills
+  k.add(turned([[1.6, 0], [1.5, 0.6], [1.18, 2.2], [1.08, 3.6], [1.28, 4.3]]), ['#F6E8D2', '#FFF6E2'])
+  k.add(turned([[0.15, 4.08], [2.2, 4.3], [4.2, 4.62], [5.28, 4.95]]), ['#F7D9B8', '#FFE9CE'])
+  // the great coral cap (dome squashed over the gills), with cream spots
+  k.add(new THREE.SphereGeometry(5.3, 20, 12, 0, TAU, 0, 1.32), ['#F08C6A', '#F9B183'], { at: [0, 4.55, 0], scale: [1, 0.55, 1] })
+  const rng = seeded(77)
+  for (let i = 0; i < 9; i++) {
+    const phi = 0.3 + rng() * 0.85
+    const theta = rng() * TAU
+    const r = 5.3 * Math.sin(phi)
+    k.add(ball(0.3 + rng() * 0.35, 1, 0.15, i * 2.3), ['#FFF3DC', '#FFE9C2'], {
+      at: [r * Math.cos(theta), 4.55 + 5.3 * 0.55 * Math.cos(phi) - 0.1, r * Math.sin(theta)],
+      scale: [1, 0.45, 1],
+    })
+  }
+  // door, step and a round window pair that glows after dark
+  k.add(box(0.88, 1.65, 0.22), ['#8A5A3B', '#A9714A'], { at: [0, 0.85, 1.42], rot: [-0.04, 0, 0] })
+  k.add(ball(0.09, 1), '#FFD977', { at: [0.3, 0.85, 1.56] })
+  k.add(ball(0.5, 1, 0.12, 5), STONE, { at: [0, 0.03, 1.95], scale: [1.4, 0.35, 0.9] })
+  for (const s of [-1, 1]) glow.add(box(0.52, 0.62, 0.16), '#FFCF7D', { at: [s * 0.58, 2.15, 1.06], rot: [0, -s * 0.5, 0] })
+  // chimney puffs frozen mid-drift over the cap
+  k.add(peg(0.22, 1.1), STONE, { at: [2.1, 6.55, -1.78], rot: [0, 0, -0.32] })
+  k.add(ball(0.34, 1, 0.2, 9), ['#FFFFFF', '#F4EFE6'], { at: [2.55, 7.85, -2], scale: [1.25, 0.7, 1] })
+  k.add(ball(0.5, 1, 0.2, 12), ['#FFFFFF', '#F4EFE6'], { at: [3.15, 8.15, -2.25], scale: [1.3, 0.65, 1] })
+  // a lantern hangs from the cap rim, lighting the fairy ring
+  k.add(peg(0.035, 0.85), WOOD, { at: [4.0, 3.95, 2.8] })
+  glow.add(ball(0.21, 1), '#FFCF7D', { at: [4.0, 3.45, 2.8] })
+  // fairy ring: mini mushrooms and pebbles under the drip line
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU + 0.2
+    const x = Math.cos(a) * 5.9
+    const z = Math.sin(a) * 5.9
+    if (i % 2) {
+      k.add(ball(0.3, 1, 0.2, i * 1.9), STONE, { at: [x, 0.1, z], scale: [1.2, 0.6, 1] })
+    } else {
+      const h = 0.45 + (i % 3) * 0.16
+      k.add(peg(0.09, h), ['#F6E8D2', '#FFF6E2'], { at: [x, 0, z] })
+      k.add(ball(0.3, 1, 0.12, i), i % 4 ? ['#F08C6A', '#F9B183'] : ['#F49AC1', '#FBC2D9'], { at: [x, h + 0.06, z], scale: [1, 0.6, 1] })
+    }
+  }
+  return { solid: k.build(), glow: glow.build() }
+}
+
+/** Mossy fallen log along +X, with baby mushrooms sprouting along its back. */
+export function fallenLog(): Built {
+  const k = new Kit()
+  k.add(tube([[-2.1, 0.45, 0], [-0.7, 0.55, 0.15], [0.8, 0.5, -0.1], [2.1, 0.42, 0.05]], (t) => 0.52 - 0.14 * t, 8, 10), ['#A97B54', '#C79B6E'])
+  k.add(peg(0.14, 0.9), WOOD, { at: [0.9, 0.75, 0.25], rot: [0, 0, -0.7] })
+  for (let i = 0; i < 4; i++) {
+    const x = -1.5 + i * 1.0
+    k.add(ball(0.42, 1, 0.25, i * 3.7), ['#7FB069', '#A9CE8E'], { at: [x, 0.88, (i % 2 ? 0.18 : -0.12)], scale: [1.3, 0.4, 1] })
+  }
+  for (const [x, z] of [[-0.9, 0.3], [0.4, -0.3], [1.4, 0.25]] as const) {
+    k.add(peg(0.07, 0.4), ['#F6E8D2', '#FFF6E2'], { at: [x, 0.85, z] })
+    k.add(ball(0.24, 1, 0.12, x * 7), ['#F49AC1', '#FBC2D9'], { at: [x, 1.28, z], scale: [1, 0.6, 1] })
+  }
+  return { solid: k.build() }
+}
+
+/**
+ * The glow-shroom grove in world space: pale stems (clay) and teal caps
+ * (rendered with the unlit glow material in IslandScene).
+ */
+export function glowGrove(): { stems: THREE.BufferGeometry; caps: THREE.BufferGeometry } {
+  const rng = seeded(2024)
+  const stems = new Kit()
+  const caps = new Kit()
+  for (const [cx, cz] of FOREST_GROVE) {
+    for (let i = 0; i < 9; i++) {
+      const a = rng() * TAU
+      const r = Math.sqrt(rng()) * 1.7
+      const x = cx + Math.cos(a) * r
+      const z = cz + Math.sin(a) * r
+      const y = terrain(x, z)
+      const h = 0.5 + rng() * 0.95
+      const cr = 0.32 + rng() * 0.42
+      stems.add(peg(0.09 + cr * 0.14, h), ['#EFDFC2', '#FFF3DC'], { at: [x, y - 0.05, z], rot: [(rng() - 0.5) * 0.3, 0, (rng() - 0.5) * 0.3] })
+      caps.add(ball(cr, 1, 0.15, i * 3.1), '#8FE8D4', { at: [x, y + h, z], rot: [0, rng() * TAU, 0], scale: [1, 0.55, 1] })
+    }
+  }
+  return { stems: stems.build(), caps: caps.build() }
 }

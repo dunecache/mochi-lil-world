@@ -172,6 +172,7 @@ export const CREATURE_DEFS: CreatureDef[] = [
   { id: 'bird-whispering', kind: 'bird', home: [-88, 10], range: 7, speed: 2.4 },
   { id: 'rabbit-forest-1', kind: 'rabbit', home: [-94, -44], range: 4, speed: 1.1 },
   { id: 'frog-forest-1', kind: 'frog', home: [-99, -39], range: 2.5, speed: 0.55 },
+  { id: 'bird-forest', kind: 'bird', home: [-96, -44], range: 6, speed: 2.2 },
   { id: 'duck-creek-1', kind: 'duck', home: [92, -24], range: 3, speed: 0.7 },
   { id: 'duck-creek-2', kind: 'duck', home: [99, -22.5], range: 2.6, speed: 0.65 },
   { id: 'frog-creek-1', kind: 'frog', home: [89, -28.5], range: 2, speed: 0.55 },
