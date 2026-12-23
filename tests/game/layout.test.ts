@@ -5,7 +5,11 @@ import {
   SIDE_PATHS,
   STAIR,
   STARS,
+  BIOMES,
+  GATEWAYS,
   ZONES,
+  biomeAt,
+  distToLine,
   footing,
   inland,
   rim,
@@ -22,17 +26,28 @@ const ZONE_IDS: ZoneId[] = [
   "pond",
   "beach",
   "stars",
+  "whispering-meadow",
+  "mushroom-forest",
+  "crystal-creek",
+  "hidden-blue",
+  "ancient-hollow",
 ];
 
 describe("island layout", () => {
-  it("defines all eight zones once", () => {
-    expect(ZONES).toHaveLength(8);
+  it("defines all thirteen zones once", () => {
+    expect(ZONES).toHaveLength(13);
     expect(ZONES.map((zone) => zone.id).sort()).toEqual([...ZONE_IDS].sort());
   });
 
   it("places every land zone inside the coastline", () => {
     for (const zone of ZONES) {
       if (zone.id === "stars") continue;
+      // Biome zones live on their own discs beyond the rim (Phase 4).
+      if (BIOMES.some((b) => b.id === zone.id)) {
+        expect(biomeAt(zone.at[0], zone.at[1])?.id).toBe(zone.id);
+        expect(zone.radius).toBeGreaterThan(0);
+        continue;
+      }
       expect(inland(zone.at[0], zone.at[1])).toBeGreaterThan(zone.radius * 0.5);
       expect(zone.radius).toBeGreaterThan(0);
     }
@@ -40,10 +55,19 @@ describe("island layout", () => {
     expect(inland(zoneById.stars.at[0], zoneById.stars.at[1])).toBeLessThan(0);
   });
 
+  it("lands every biome gateway on dry footing", () => {
+    for (const g of GATEWAYS) {
+      const end = g.points[g.points.length - 1];
+      const start = g.points[0];
+      expect(footing(end[0], end[1]).ok, `gateway ${g.id} landing (${end})`).toBe(true);
+      expect(footing(start[0], start[1]).ok, `gateway ${g.id} start (${start})`).toBe(true);
+    }
+  });
+
   it("has a walkable spawn for every zone", () => {
     for (const zone of ZONES) {
       const stand = footing(zone.spawn[0], zone.spawn[1]);
-      expect(stand.ok).toBe(true);
+      expect(stand.ok, `${zone.id} spawn (${zone.spawn})`).toBe(true);
       expect(stand.y).toBeGreaterThan(-0.05);
     }
   });
@@ -75,9 +99,14 @@ describe("island layout", () => {
       const r = rim(theta) + 6;
       const x = Math.cos(theta) * r;
       const z = Math.sin(theta) * r;
-      // The dock and the floating Starry Island are the only footings past the coast.
+      // The dock, the floating Starry Island, and the biome causeways are
+      // the only footings past the coast (causeways sit within 6m of the rim).
       if (x > 22 && z > 31) continue;
       if (Math.hypot(x - STARS.x, z - STARS.z) < STARS.r + 4) continue;
+      if (biomeAt(x, z)) continue;
+      // stepping-stone causeways to the biome discs hug the coast too
+      const nearGateway = GATEWAYS.some((g) => distToLine(g.points, x, z).d < 1.8);
+      if (nearGateway) continue;
       expect(footing(x, z).ok, `angle ${i}: ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
     }
     const dockEnd = footing(

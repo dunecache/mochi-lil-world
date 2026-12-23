@@ -19,7 +19,9 @@ const wrap = (a: number) => atan2(sin(a), cos(a))
 // ---------------------------------------------------------------------------
 // Zones
 // ---------------------------------------------------------------------------
-export type ZoneId = 'garden' | 'cottage' | 'meadow' | 'strawberry' | 'grove' | 'pond' | 'beach' | 'stars'
+export type ZoneId =
+  | 'garden' | 'cottage' | 'meadow' | 'strawberry' | 'grove' | 'pond' | 'beach' | 'stars'
+  | 'whispering-meadow' | 'mushroom-forest' | 'crystal-creek' | 'hidden-blue' | 'ancient-hollow'
 
 export interface Zone {
   id: ZoneId
@@ -43,6 +45,11 @@ export const ZONES: Zone[] = [
   { id: 'pond', name: 'Pond and Bridge', at: [28, -9], radius: 10, spawn: [27, -5.4], heading: PI, view: { look: [28, 3.8, -9], yaw: -0.62, pitch: 0.34, distance: 19 } },
   { id: 'beach', name: 'Beach and Lighthouse', at: [31, 24], radius: 13, spawn: [29.2, 24.8], heading: 2.3, view: { look: [34.6, 5.8, 20], yaw: -0.42, pitch: 0.1, distance: 27 } },
   { id: 'stars', name: 'Starry Island', at: [-37, -51], radius: 8, spawn: [-36.2, -46.2], heading: 3.4, view: { look: [-37.6, 17.6, -51], yaw: 0.55, pitch: 0.1, distance: 29 } },
+  { id: 'whispering-meadow', name: 'Whispering Meadow', at: [-88, 10], radius: 13, spawn: [-76.5, 9.5], heading: -PI / 2, view: { look: [-88, 5, 10], yaw: 0.95, pitch: 0.24, distance: 24 } },
+  { id: 'mushroom-forest', name: 'Mushroom Forest', at: [-96, -42], radius: 12, spawn: [-93, -29.5], heading: -2.85, view: { look: [-96, 6, -42], yaw: 0.5, pitch: 0.2, distance: 22 } },
+  { id: 'crystal-creek', name: 'Crystal Creek', at: [92, -22], radius: 12, spawn: [80.5, -21], heading: PI / 2, view: { look: [92, 4.5, -22], yaw: -0.9, pitch: 0.26, distance: 23 } },
+  { id: 'hidden-blue', name: 'Hidden Blue', at: [82, 58], radius: 11, spawn: [71.6, 51.5], heading: 0.9, view: { look: [82, 4, 58], yaw: -0.6, pitch: 0.2, distance: 23 } },
+  { id: 'ancient-hollow', name: 'Ancient Hollow', at: [-72, -88], radius: 13, spawn: [-62.5, -78.5], heading: -2.36, view: { look: [-72, 8.5, -88], yaw: 0.6, pitch: 0.16, distance: 26 } },
 ]
 export const zoneById = Object.fromEntries(ZONES.map((z) => [z.id, z])) as Record<ZoneId, Zone>
 export const AERIAL = { look: [-2, 0, -2.5] as XYZ, yaw: 0.32, pitch: 0.56, distance: 151 }
@@ -112,7 +119,7 @@ export const SIDE_PATHS: Path[] = [
 ]
 export const PATHS = [MAIN_PATH, ...SIDE_PATHS]
 
-function distToLine(pts: readonly XZ[], x: number, z: number) {
+export function distToLine(pts: readonly XZ[], x: number, z: number) {
   let best = Infinity
   let along = 0
   for (let i = 0; i < pts.length - 1; i++) {
@@ -186,6 +193,18 @@ export function terrain(x: number, z: number): number {
   h = mix(h, -1.5 + 4.8 * smooth(-6, 22, e), beach * (1 - smooth(20, 30, e)))
   h = mix(h, 2.9, 1 - smooth(3.2, 9, from(LIGHTHOUSE, x, z)))
   h -= (1 - beach) * 0.95 * (1 - clamp(e / 2.6)) ** 2
+
+  // Biome discs beyond the rim (cheap bounding reject first).
+  for (const disc of BIOMES) {
+    const dx = x - disc.center[0]
+    if (abs(dx) > disc.radius + 9) continue
+    const dz = z - disc.center[1]
+    if (abs(dz) > disc.radius + 9) continue
+    const d = hypot(dx, dz)
+    if (d > disc.radius + 8) continue
+    const g = biomeGround(disc, x, z)
+    h = mix(h, Math.max(h, g), 1 - smooth(disc.radius - 2, disc.radius + 6, d))
+  }
   return h
 }
 
@@ -220,6 +239,76 @@ export const starsRim = (phi: number) => STARS.r + 0.5 * sin(3 * phi + 0.4) + 0.
 export const STAIR = { points: spline([[-32.4, -31.8], [-38.5, -31.4], [-46, -33.6], [-51, -39.4], [-49.6, -46], [-43.2, -49.2]]), half: 1.5 }
 export const stairY = (t: number) => mix(4.72, STARS.y + 0.4, smooth(0.02, 1.02, t))
 
+// ---------------------------------------------------------------------------
+// Biome discs beyond the island (Phase 4)
+// ---------------------------------------------------------------------------
+// Each biome is a sculpted disc over the sea, like the Starry Island: its
+// own ground profile, reached by a gateway causeway. `terrain()` blends the
+// discs in so cameras, scatter and footing all agree; the painted island
+// mesh itself is unchanged (discs are separate meshes in world.ts).
+
+export interface BiomeDisc {
+  id: ZoneId
+  center: XZ
+  radius: number
+  baseY: number
+  dome: number
+  seed: number
+}
+
+export const BIOMES: BiomeDisc[] = [
+  { id: 'whispering-meadow', center: [-88, 10], radius: 16, baseY: 3.0, dome: 1.0, seed: 1 },
+  { id: 'mushroom-forest', center: [-96, -42], radius: 15, baseY: 3.4, dome: 1.2, seed: 2 },
+  { id: 'crystal-creek', center: [92, -22], radius: 15, baseY: 2.6, dome: 0.9, seed: 3 },
+  { id: 'hidden-blue', center: [82, 58], radius: 14, baseY: 2.0, dome: 1.3, seed: 4 },
+  { id: 'ancient-hollow', center: [-72, -88], radius: 16, baseY: 5.2, dome: 1.4, seed: 5 },
+]
+
+/** The creek line across Crystal Creek (also where its water ribbon sits). */
+export const CREEK_LINE: XZ[] = spline([[79, -27], [86, -23.5], [94, -25.5], [102, -21.5], [106, -24]], 0.5)
+/** Water surface shared by the creek and the Hidden Blue lagoon (= pond level, so ducks float everywhere). */
+export const BIOME_WATER_Y = POND_LEVEL
+
+export function biomeGround(disc: BiomeDisc, x: number, z: number): number {
+  const d = hypot(x - disc.center[0], z - disc.center[1])
+  const q = d / disc.radius
+  let y = disc.baseY + disc.dome * (1 - q * q) + 0.3 * sin(x * 0.22 + disc.seed) * cos(z * 0.19 - disc.seed) * (1 - q)
+  if (disc.id === 'crystal-creek') {
+    y -= 1.25 * (1 - smooth(0, 2.6, distToLine(CREEK_LINE, x, z).d))
+  }
+  if (disc.id === 'hidden-blue') {
+    // Crater lagoon: dry islet at the centre, a moat below the waterline,
+    // and a raised lip shore ring the causeway lands on. The moat is only
+    // crossable by swimming (Phase 5) — for now the islet is warp-only.
+    y -= 1.9 * smooth(0.16, 0.34, q) * (1 - smooth(0.72, 0.88, q))
+    y += 0.95 * Math.exp(-((q - 0.87) ** 2) / (2 * 0.055 * 0.055))
+  }
+  y -= 3.5 * smooth(0.94, 1.3, q)
+  return y
+}
+
+export const biomeAt = (x: number, z: number): BiomeDisc | null =>
+  BIOMES.find((b) => hypot(x - b.center[0], z - b.center[1]) < b.radius * 1.3) ?? null
+
+/** Stone causeways and cloud steps from the island (or a neighbouring biome) to each disc. */
+export interface Gateway {
+  id: string
+  points: XZ[]
+  half: number
+  y0: number
+  y1: number
+}
+
+export const GATEWAYS: Gateway[] = [
+  { id: 'meadow-causeway', points: spline([[-40, 4], [-52, 6], [-64, 8], [-75, 9], [-79.5, 9.8]]), half: 1.15, y0: 3.0, y1: 3.5 },
+  { id: 'forest-causeway', points: spline([[-87, -4], [-90, -14], [-94, -24], [-95.5, -29]]), half: 1.15, y0: 3.9, y1: 4.2 },
+  { id: 'creek-causeway', points: spline([[40, -15], [54, -18], [66, -20], [78, -21]]), half: 1.15, y0: 2.5, y1: 2.9 },
+  { id: 'hidden-causeway', points: spline([[36, 28], [50, 39], [63, 47], [72, 50.5]]), half: 1.15, y0: 1.9, y1: 2.7 },
+  { id: 'hollow-steps', points: spline([[-103, -50], [-94, -60], [-84, -70], [-75, -79], [-66, -84]]), half: 1.4, y0: 4.4, y1: 5.9 },
+]
+
+export const gatewayY = (g: Gateway, t: number) => mix(g.y0, g.y1, smooth(0, 1, t))
+
 export interface Footing {
   y: number
   ok: boolean
@@ -227,6 +316,23 @@ export interface Footing {
 /** Height under Mochi's feet, and whether he may stand there. */
 export function footing(x: number, z: number): Footing {
   if (from([STARS.x, STARS.z], x, z) < starsRim(atan2(z - STARS.z, x - STARS.x)) - 0.7) return { y: starsGround(x, z), ok: true }
+  // Gateways first: causeways start on the island shore/disc edge where the
+  // disc branch itself does not reach.
+  for (const g of GATEWAYS) {
+    const mid = g.points[g.points.length >> 1]
+    if (hypot(x - mid[0], z - mid[1]) > 34) continue
+    const s = distToLine(g.points, x, z)
+    if (s.d < g.half - 0.3) return { y: gatewayY(g, s.t), ok: true }
+  }
+  for (const disc of BIOMES) {
+    const d = from(disc.center, x, z)
+    if (d >= disc.radius * 0.94) continue
+    const y = biomeGround(disc, x, z)
+    // Hidden Blue's lagoon ring is deep water: only the islet is walkable
+    // (swimming proper arrives with Phase 5).
+    if (disc.id === 'hidden-blue' && y < BIOME_WATER_Y - 0.15) return { y, ok: false }
+    return { y, ok: true }
+  }
   if (x < -30 && z < -28) {
     const s = distToLine(STAIR.points, x, z)
     if (s.d < STAIR.half - 0.35 && inland(x, z) < 1.9) return { y: stairY(s.t), ok: true }

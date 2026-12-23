@@ -316,3 +316,16 @@ export function starfish() {
   }
   return k.build()
 }
+
+/** Crystal cluster: tapered hex shards from a rocky base (Crystal Creek). */
+export function crystal(tone: Tone = ['#7FC4DE', '#DFF6FF']) {
+  const k = new Kit()
+  k.add(ball(0.55, 1, 0.12, 3), ['#9AA5A8', '#C3CDCE'], { at: [0, 0.10, 0], scale: [1.3, 0.55, 1.1] })
+  const shard = (h: number, r: number, x: number, z: number, tilt: number, ry: number) =>
+    k.add(new THREE.ConeGeometry(r, h, 6).translate(0, h / 2, 0), tone, { at: [x, 0.18, z], rot: [tilt, ry, tilt * 0.6] })
+  shard(1.5, 0.30, 0, 0, 0.08, 0.4)
+  shard(1.05, 0.22, 0.42, 0.18, 0.34, 1.7)
+  shard(0.8, 0.18, -0.38, 0.22, -0.3, 2.9)
+  shard(0.55, 0.13, 0.1, -0.4, 0.5, 0.9)
+  return k.build()
+}

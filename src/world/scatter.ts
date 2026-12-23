@@ -1,6 +1,6 @@
 import { BEDS } from './paint'
 import {
-  COTTAGE, LIGHTHOUSE, MAIN_PATH, POND_LEVEL, STAIR, STARS, ZONES, beachMask, clearance, inland, onSand, pathEdge, pondDist, pondEdge, rim, stairY, starsGround, starsRim, terrain, zoneById, type XZ,
+  COTTAGE, LIGHTHOUSE, MAIN_PATH, POND_LEVEL, STAIR, STARS, ZONES, BIOMES, CREEK_LINE, GATEWAYS, beachMask, biomeGround, clearance, distToLine, gatewayY, inland, onSand, pathEdge, pondDist, pondEdge, rim, stairY, starsGround, starsRim, terrain, zoneById, type XZ,
 } from './layout'
 import { seeded } from './random'
 import { STAR_SIGNS } from './starSpots'
@@ -291,6 +291,70 @@ export function plantIsland(density = 1) {
     add('cloudStep', p[0], p[1], 1.18, { y: stairY(t) - 0.02 })
   }
 
+  // --- biome discs (Phase 4) ---------------------------------------------------------------------------------
+  // Each disc gets its own planting plan. `add` reads terrain(), which now
+  // includes the discs, so heights agree with the disc meshes.
+  const TALL = new Set(['shadeTree', 'roundFresh', 'roundOlive', 'roundMint', 'tallMint', 'blossom', 'palm', 'mushroomBig', 'mushroomPink', 'mushroomPeach', 'capCoral', 'capPink', 'capPeach', 'crystal', 'crystalPink', 'rockB', 'rockC'])
+  const plantDisc = (discId: string, plan: [string, number, number?][]) => {
+    const disc = BIOMES.find((b) => b.id === discId)!
+    const zone = zoneById[disc.id]
+    for (const [kind, count, baseScale = 1] of plan) {
+      const wanted = Math.round(count * density)
+      let placed = 0
+      for (let tries = 0; tries < wanted * 4 && placed < wanted; tries++) {
+        const a = rng() * TAU
+        const r = Math.sqrt(rng()) * disc.radius * 0.82
+        const x = disc.center[0] + Math.cos(a) * r
+        const z = disc.center[1] + Math.sin(a) * r
+        if (Math.hypot(x - zone.spawn[0], z - zone.spawn[1]) < 3) continue
+        if (GATEWAYS.some((g) => distToLine(g.points, x, z).d < 2.3)) continue
+        if (disc.id === 'hidden-blue' && biomeGround(disc, x, z) < 2.35) continue
+        if (disc.id === 'crystal-creek') {
+          const cd = distToLine(CREEK_LINE, x, z).d
+          if (kind === 'reed') {
+            if (cd < 1.5 || cd > 4.5) continue
+          } else if (cd < 2.2) continue
+        }
+        add(kind, x, z, baseScale * (0.85 + rng() * 0.4))
+        if (TALL.has(kind)) block(x, z, 0.55 * baseScale)
+        placed++
+      }
+    }
+  }
+  plantDisc('whispering-meadow', [
+    ['roundFresh', 5], ['roundMint', 4], ['shadeTree', 2], ['bush', 8], ['bushRose', 5],
+    ['daisyWhite', 26], ['daisyPink', 18], ['daisyYellow', 12], ['tulipCoral', 10],
+    ['grassMint', 60], ['clover', 14], ['rockA', 4],
+  ])
+  plantDisc('mushroom-forest', [
+    ['tallMint', 7], ['roundOlive', 6], ['mushroomBig', 6, 1.35], ['mushroomPink', 5, 1.2], ['mushroomPeach', 5],
+    ['fern', 26], ['bushMint', 8], ['mossRock', 6], ['grassStar', 30],
+  ])
+  plantDisc('crystal-creek', [
+    ['roundFresh', 4], ['palm', 2], ['bush', 6], ['daisyWhite', 14], ['grass', 30],
+    ['crystal', 7, 1.15], ['crystalPink', 4], ['reed', 16], ['rockB', 3],
+  ])
+  // Lily pads ride the creek surface.
+  for (let i = 4; i < CREEK_LINE.length - 4; i += 7) {
+    const [x, z] = CREEK_LINE[i]
+    ;(spots.lily ??= []).push({ x: x + (rng() - 0.5) * 1.4, y: 2.52, z: z + (rng() - 0.5) * 1.4, ry: rng() * TAU, s: 0.9 + rng() * 0.4 })
+  }
+  plantDisc('hidden-blue', [
+    ['palm', 5], ['roundMint', 3], ['bushBerry', 4],
+    ['duneGrass', 26], ['shellPink', 6], ['shellCream', 5], ['starfish', 4], ['rockC', 2],
+  ])
+  plantDisc('ancient-hollow', [
+    ['tallMint', 7, 1.65], ['shadeTree', 3, 1.5], ['roundOlive', 3, 1.3], ['mushroomPeach', 5],
+    ['fern', 20], ['mossRock', 7], ['grassStar', 24], ['rockB', 4],
+  ])
+  // Cloud steps up to the hollow, like the grove stair.
+  const hollowSteps = GATEWAYS.find((g) => g.id === 'hollow-steps')!
+  for (let i = 3; i < hollowSteps.points.length; i += 3) {
+    const t = i / (hollowSteps.points.length - 1)
+    const [x, z] = hollowSteps.points[i]
+    add('cloudStep', x, z, 1.3, { y: gatewayY(hollowSteps, t) - 0.05 })
+  }
+
   // --- lanterns along the main path, alternating sides ------------------------------------------------------
   const lamps: Spot[] = []
   for (const [i, side] of [[34, 1], [62, -1], [104, 1], [148, -1], [188, 1], [222, -1], [298, -1], [330, -1], [356, 1]] as const) {
@@ -343,6 +407,15 @@ export const PROPS: { kind: string; at: XZ; ry: number; s?: number; r?: number; 
   { kind: 'stump', at: [10.6, 13.8], ry: 1, r: 0.4, s: 0.85 },
   { kind: 'birdhouse', at: [16.8, 9.2], ry: -0.5, r: 0.2 },
   { kind: 'parasol', at: [34, 28.2], ry: 0.4, r: 0.15 },
+  { kind: 'bench', at: [-85, 13], ry: -1.2, r: 0.8 },
+  { kind: 'stump', at: [-92, 14], ry: 0.7, r: 0.45 },
+  { kind: 'picnic', at: [-99, -38], ry: 0.4, r: 1.1 },
+  { kind: 'stump', at: [-91, -47], ry: 1.9, r: 0.45, s: 1.2 },
+  { kind: 'bench', at: [97, -17], ry: 2.8, r: 0.8 },
+  { kind: 'crate', at: [88, -28], ry: 0.8, r: 0.5 },
+  { kind: 'parasol', at: [84, 60], ry: 0.4, r: 0.15 },
+  { kind: 'bench', at: [-70, -84], ry: -2.4, r: 0.8 },
+  { kind: 'pot', at: [-75, -92], ry: 0.5, r: 0.25 },
 ]
 export const SIGNS: { text: string; at: XZ; ry: number; w: number; h: number; y: number }[] = [
   { text: 'Welcome!', at: [-3.3, 30.6], ry: 0.42, w: 2.5, h: 0.95, y: 1.5 },
@@ -353,6 +426,11 @@ export const SIGNS: { text: string; at: XZ; ry: number; w: number; h: number; y:
   { text: 'Beach', at: [21.7, 13.4], ry: -2.6, w: 1.1, h: 0.52, y: 1.15 },
   { text: 'Lighthouse', at: [34, 22.9], ry: -1.1, w: 1.45, h: 0.52, y: 1.15 },
   { text: '***', at: [-30.9, -31.9], ry: 0.9, w: 1.2, h: 0.52, y: 1.15 },
+  { text: 'Whispering Meadow', at: [-39.5, 1.6], ry: -1.35, w: 2.1, h: 0.52, y: 1.15 },
+  { text: 'Mushroom Forest', at: [-86.5, -2.5], ry: 0.35, w: 1.9, h: 0.52, y: 1.15 },
+  { text: 'Crystal Creek', at: [38.5, -13], ry: 1.35, w: 1.7, h: 0.52, y: 1.15 },
+  { text: 'Hidden Blue', at: [34.5, 26.5], ry: 0.9, w: 1.5, h: 0.52, y: 1.15 },
+  { text: 'Ancient Hollow', at: [-103.5, -48], ry: 2.2, w: 1.8, h: 0.52, y: 1.15 },
 ]
 
 /** Fences, furniture and signs as obstacles. */

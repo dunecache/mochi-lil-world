@@ -104,6 +104,8 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       <mesh geometry={world.top} material={m.top} receiveShadow castShadow />
       <mesh geometry={world.edge} material={m.edge} receiveShadow />
       <mesh geometry={world.water.geometry} material={m.pond} />
+      <mesh geometry={world.creekWater} material={m.pond} />
+      <mesh geometry={world.hiddenWater} material={m.pond} />
       {world.furniture.solids.map(({ zone, geometry }) => (
         <mesh
           key={zone}

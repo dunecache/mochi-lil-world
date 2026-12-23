@@ -4,7 +4,7 @@ import * as B from './builds'
 import * as F from './flora'
 import { freshWater, islandEdge, islandTop } from './ground'
 import { Kit, ball, box } from './kit'
-import { COTTAGE, LIGHTHOUSE, STARS, ZONES, terrain, type ZoneId } from './layout'
+import { BIOMES, COTTAGE, GATEWAYS, LIGHTHOUSE, STARS, ZONES, terrain, type ZoneId } from './layout'
 import { BEDS, paintIsland } from './paint'
 import { FIELD_FENCE, PROPS, SIGNS, YARD_FENCE, furnitureSolids, plantIsland } from './scatter'
 import { STAR_SIGNS } from './starSpots'
@@ -65,6 +65,8 @@ const SPECIES: Record<string, { make: () => THREE.BufferGeometry; foliage?: bool
   grassStar: { make: () => F.grassTuft(['#A5DDA9', '#DFF3C4']), foliage: true },
   duneGrass: { make: () => F.grassTuft(['#A9BC6E', '#E3DFA0']), foliage: true },
   cloudStep: { make: B.cloudStep },
+  crystal: { make: F.crystal, shadow: true, chunks: 4 },
+  crystalPink: { make: () => F.crystal(['#E8A8C8', '#FFE3F1']), shadow: true, chunks: 4 },
 }
 
 /** One of everything that only stands in one place, merged into a few meshes. */
@@ -82,6 +84,17 @@ function furnish() {
   lots.get('pond')!.put(B.bridge())
   place(B.dock(), [0, 0, 0], 0, lots.get('beach'))
   place(B.starryIsland(), [0, 0, 0], 0, lots.get('stars'))
+
+  // Phase 4 biome discs and their causeways (hollow-steps are cloud steps
+  // scattered in plantIsland, like the grove stair).
+  for (const disc of BIOMES) place(B.biomeDisc(disc), [0, 0, 0], 0, lots.get(disc.id))
+  const GATEWAY_HOME: Record<string, ZoneId> = {
+    'meadow-causeway': 'whispering-meadow',
+    'forest-causeway': 'mushroom-forest',
+    'creek-causeway': 'crystal-creek',
+    'hidden-causeway': 'hidden-blue',
+  }
+  for (const g of GATEWAYS) if (g.id !== 'hollow-steps') place(B.causewayStones(g), [0, 0, 0], 0, lots.get(GATEWAY_HOME[g.id]!))
 
   const models: Record<string, () => THREE.BufferGeometry> = {
     bench: B.bench, birdhouse: B.birdhouse, mailbox: B.mailbox, crate: B.crate, wateringCan: B.wateringCan, wheelbarrow: B.wheelbarrow, parasol: B.parasol, picnic: B.picnic, stump: B.stump,
@@ -218,6 +231,8 @@ function grow(density = initialDensity()) {
     lampSolid: lampMeshes[0],
     lampGlow: lampMeshes[1],
     starCentre: new THREE.Vector3(STARS.x, STARS.y, STARS.z),
+    creekWater: B.creekWater(),
+    hiddenWater: B.hiddenLagoon(),
   }
 }
 

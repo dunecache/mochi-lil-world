@@ -23,6 +23,7 @@ import { getWorld } from './world'
 
 const COLOURS: Record<ZoneId, string> = {
   garden: '#8CCB74', cottage: '#F08C86', meadow: '#F4A3C0', strawberry: '#E9605F', grove: '#F2A06B', pond: '#6FBFDB', beach: '#E8BE78', stars: '#B79AE6',
+  'whispering-meadow': '#C6D94E', 'mushroom-forest': '#5FA88A', 'crystal-creek': '#6FC3D9', 'hidden-blue': '#5B8FE8', 'ancient-hollow': '#9AA8B8',
 }
 
 /** One small picture per place, drawn in the same soft shapes as the island. */
@@ -87,6 +88,43 @@ function ZoneIcon({ id, className }: { id: ZoneId; className?: string }) {
       </>
     ),
     stars: <path d="M12 3.200l2.600 5.300 5.800.8-4.200 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800-4.200-4.100 5.800-.8z" fill="#FFD56E" stroke="#C9AEF0" strokeWidth="1.800" strokeLinejoin="round" />,
+    'whispering-meadow': (
+      <>
+        <path d="M6 20c1-6 3-10 6-13M11 20c.5-7 2-12 5-15M16 20c0-5 1.5-9 4-11" fill="none" stroke="#7DBE69" strokeWidth="2" strokeLinecap="round" />
+        <path d="M3 8.5c3-2 6-2 9 0M12 5c3-2 6-2 9 0" fill="none" stroke="#A5DA88" strokeWidth="2" strokeLinecap="round" />
+      </>
+    ),
+    'mushroom-forest': (
+      <>
+        <path d="M10 12h4l.8 8H9.2z" fill="#FFF0D9" />
+        <path d="M3 12.5C3 7 7 3.5 12 3.5s9 3.5 9 9c-3 1.2-6 1.8-9 1.8s-6-.6-9-1.8z" fill="#5FA88A" />
+        <circle cx="8.5" cy="8" r="1.5" fill="#DFF3E4" />
+        <circle cx="15" cy="9.5" r="1.1" fill="#DFF3E4" />
+      </>
+    ),
+    'crystal-creek': (
+      <>
+        <path d="M12 3l4 6-4 12L8 9z" fill="#8FD8EF" stroke="#4FA8C9" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M8 9h8M12 3v18" stroke="#4FA8C9" strokeWidth="1.2" />
+        <path d="M3 20c3-2 6-2 9 0M12 20c3-2 6-2 9 0" fill="none" stroke="#6FBFDB" strokeWidth="1.8" strokeLinecap="round" />
+      </>
+    ),
+    'hidden-blue': (
+      <>
+        <ellipse cx="12" cy="14" rx="10" ry="6" fill="#5B8FE8" />
+        <ellipse cx="12" cy="13" rx="10" ry="5" fill="#8FB8F0" />
+        <path d="M8.5 11.5c2-3.5 5-3.5 7 0-2 1-5 1-7 0z" fill="#F9C6D3" />
+        <path d="M5 17.5c3-1.6 6-1.6 9 0M13 18.5c2.5-1.2 5-1.2 8 0" fill="none" stroke="#DFF2FF" strokeWidth="1.6" strokeLinecap="round" />
+      </>
+    ),
+    'ancient-hollow': (
+      <>
+        <circle cx="12" cy="12" r="8.5" fill="#E9DFC8" />
+        <circle cx="12" cy="12" r="5.5" fill="none" stroke="#A98A5F" strokeWidth="1.8" />
+        <circle cx="12" cy="12" r="2.6" fill="none" stroke="#A98A5F" strokeWidth="1.8" />
+        <path d="M12 12V4.5M12 12l5 5M12 12l-5 5" stroke="#7A6A4F" strokeWidth="1.6" strokeLinecap="round" />
+      </>
+    ),
   }
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
@@ -126,6 +164,9 @@ function WorldMap({ className = '' }: { className?: string }) {
       <canvas ref={canvas} width={480} height={480} className="size-full" aria-hidden="true" />
       {ZONES.map((z) => {
         const [x, y] = onMap(...z.at)
+        // The chart covers the island only; biome discs lie beyond it and
+        // are tracked in the journal instead of as map pins.
+        if (x < 3 || x > 97 || y < 3 || y > 97) return null
         const known = found.includes(z.id)
         return (
           <button

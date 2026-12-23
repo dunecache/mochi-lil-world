@@ -148,11 +148,31 @@ straight to the error screen.
   DECISIONS.md). Still unverifiable here: Playwright execution and
   real-device thermals — needs a machine with a browser.
 
+## Phase 4a foundation — five biome discs (2026-12-23)
+
+- Five new zones/discs beyond the rim: Whispering Meadow, Mushroom Forest,
+  Crystal Creek, Hidden Blue, Ancient Hollow (`BIOMES` in `layout.ts`),
+  each with its own `biomeGround` profile, reached by stone causeways
+  (`GATEWAYS`; cloud steps for Ancient Hollow from Mushroom Forest).
+- `terrain()` blends discs via `biomeGround` (single height source);
+  `footing()` gains gateway + disc branches. Hidden Blue is a crater
+  lagoon: dry lip shore + centre islet, moat between them is deep water
+  (blocked on foot until Phase 5 swimming — not faked).
+- Disc meshes, causeway stones, creek ribbon + lagoon water, crystal
+  flora species, per-disc scatter planting, gateway signs/props,
+  residents (creatures), region atmosphere tints, and journal POIs wired.
+- Regions/UI: 13 regions, biome colours/icons, island map pins for biomes
+  filtered off-chart. Tests updated to the 13-zone world (118 passing,
+  incl. new gateway-landing test). tsc clean, lint 0 errors, build OK.
+- Still pending in Phase 4: per-biome signature content passes (hero
+  trees/shrines), Playwright + real-device verification (no browser in
+  sandbox), and Phase 5 swimming for the lagoon moat.
+
 ## Not yet done (honest status)
 
-- Phase 4 biome geometry and Phase 5 swimming: not implemented. Planned
-  biomes exist only as region data. Their dependent slices (per-biome
-  disposal, species, atmospheres, journal entries, fish) land with them.
+- Phase 4 per-biome signature content (hero landmarks, bespoke props)
+  and Phase 5 swimming: not implemented. Biome foundations (discs,
+  causeways, planting, residents, tints, POIs) shipped in 4a above.
 - Whole-island overview still exceeds the 100-call / 200k-triangle
   aspiration (pre-existing, owner-approved for triangles; see DECISIONS.md).
   Initial download meets the 5 MB budget (see Phase 8 note above).
