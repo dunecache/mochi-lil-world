@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor, PerspectiveCamera } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
@@ -17,6 +17,19 @@ import { StarWorld, Tactile } from './StarWorld'
 import { starCount } from '../game/stars'
 import { atmosphereFor } from './lighting'
 import { useGameStore } from '../store'
+import BeyondController from './beyond/BeyondController'
+import UnderwaterWorld from './beyond/UnderwaterWorld'
+import { useBeyondStore } from './beyond/store'
+
+/** The land world is hidden entirely while Mochi is diving, so the Hidden Blue stands alone. */
+function LandGroup({ children }: { children: ReactNode }) {
+  const ref = useRef<THREE.Group>(null)
+  const underwater = useBeyondStore((s) => s.environment === 'underwater')
+  useEffect(() => {
+    if (ref.current) ref.current.visible = !underwater
+  }, [underwater])
+  return <group ref={ref}>{children}</group>
+}
 
 function createView(world: World) {
   const solid = islandClay({ side: THREE.DoubleSide })
@@ -234,23 +247,27 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <Handle onLost={onLost} />
       <Sun phone={phone} sun={sun} hemi={hemi} />
       <Climate view={view} sun={sun} hemi={hemi} />
-      <Island world={world} view={view} />
-      <Lights world={world} phone={phone} />
-      <Clouds material={view.cloud} />
-      <Puffs splash={world.water.splash} />
-      <Boat />
-      <Stars />
-      <Butterflies />
-      <Pollen />
-      <Sunbeams />
-      <Berries />
-      <Outfits />
+      <LandGroup>
+        <Island world={world} view={view} />
+        <Lights world={world} phone={phone} />
+        <Clouds material={view.cloud} />
+        <Puffs splash={world.water.splash} />
+        <Boat />
+        <Stars />
+        <Butterflies />
+        <Pollen />
+        <Sunbeams />
+        <Berries />
+        <Outfits />
+        <StarWorld />
+        <Tactile />
+        <Suspense fallback={null}>
+          <Explorer solids={world.solids} />
+        </Suspense>
+      </LandGroup>
       <Effects />
-      <StarWorld />
-      <Tactile />
-      <Suspense fallback={null}>
-        <Explorer solids={world.solids} />
-      </Suspense>
+      <BeyondController />
+      <UnderwaterWorld />
       <PerformanceMonitor
         flipflops={3}
         onChange={({ factor }) => setSharp(phone ? Math.min(1.15, 0.7 + 0.45 * factor) : 1 + 0.75 * factor)}

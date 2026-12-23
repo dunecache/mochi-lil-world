@@ -47,6 +47,7 @@ import { PUDDLES, SKIP_TARGETS, SKIP_WATER_Y, STAR_HOVER, STAR_SPOT_BY_ID, spotF
 import { starLive } from './starLive'
 import { spawnRipple, tactileLive } from './tactileLive'
 import { allFound, input, live, useIslandStore } from './useIslandStore'
+import { useBeyondStore } from './beyond/store'
 
 const { damp } = THREE.MathUtils
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -315,6 +316,12 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   useFrame((_, raw) => {
     const dt = Math.min(raw, 1 / 20)
     air.uTime.value += dt
+    // While Mochi is diving, the Beyond controller owns movement and the camera.
+    if (useBeyondStore.getState().environment === 'underwater') {
+      if (body.current) body.current.visible = false
+      return
+    }
+    if (body.current) body.current.visible = true
     const now = air.uTime.value
     const s = useIslandStore.getState()
     const walking = s.mode === 'walk'

@@ -17,6 +17,12 @@ import { drawMap, onMap } from './paint'
 import { spotForDeed } from './starSpots'
 import { input, live, useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
+import { useBeyondStore } from './beyond/store'
+import { REGIONS, regionForZone, type RegionId } from './beyond/regions'
+import { phaseLabel } from './beyond/time'
+import { list } from './beyond/journal'
+import { POND } from './beyond/secrets'
+import { underwaterLive } from './beyond/live'
 
 const COLOURS: Record<ZoneId, string> = {
   garden: '#8CCB74', cottage: '#F08C86', meadow: '#F4A3C0', strawberry: '#E9605F', grove: '#F2A06B', pond: '#6FBFDB', beach: '#E8BE78', stars: '#B79AE6',
@@ -679,6 +685,186 @@ function IdleHint() {
 
 type Tip = 'move' | 'hop' | 'berries' | null
 
+const REGION_LABEL: Record<RegionId, string> = {
+  garden: 'The Little Garden',
+  meadow: 'Whispering Meadow',
+  forest: 'Mushroom Forest',
+  creek: 'Crystal Creek',
+  hiddenBlue: 'The Hidden Blue',
+  ancientHollow: 'The Ancient Hollow',
+}
+
+const PHASE_WORD: Record<string, string> = {
+  morning: 'Morning',
+  afternoon: 'Afternoon',
+  evening: 'Evening',
+  night: 'Night',
+}
+
+const clockOf = (t01: number) => {
+  const t = ((t01 % 1) + 1) % 1
+  const total = t * 24 * 60
+  const h = Math.floor(total / 60)
+  const m = Math.floor(total % 60)
+  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`
+}
+
+// A small sense of time, advanced gently so creatures wake and sleep by a clock.
+const DAY_SECONDS = 600
+function useTimekeeper() {
+  useEffect(() => {
+    let raf = 0
+    let last = performance.now()
+    const loop = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.1)
+      last = now
+      useBeyondStore.getState().advanceTime(dt / DAY_SECONDS)
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+}
+
+function BeyondHud() {
+  const here = useIslandStore((s) => s.here)
+  const region = useBeyondStore((s) => (s.environment === 'underwater' ? 'hiddenBlue' : regionForZone(here)))
+  const time01 = useBeyondStore((s) => Math.floor(s.time01 * 1440))
+  const weather = useBeyondStore((s) => s.weather)
+  const discovered = useBeyondStore((s) => s.discoveredRegions.length)
+  const [journalOpen, setJournalOpen] = useState(false)
+  const label = region ? REGION_LABEL[region] : 'The Little Garden'
+  const phase = PHASE_WORD[phaseLabel(time01 / 1440)] ?? 'Day'
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-3 flex -translate-x-1/2 flex-col items-center gap-2 sm:top-5">
+      <div className="panel pointer-events-auto flex items-center gap-2.5 px-3.5 py-1.5">
+        <span className="grid size-7 place-items-center rounded-full bg-[#bfe9ff] text-[13px]">🌍</span>
+        <div className="leading-tight">
+          <div className="font-display text-[15px] font-semibold">{label}</div>
+          <div className="text-[12px] text-cocoa-soft">{phase} · {clockOf(time01 / 1440)}</div>
+        </div>
+        <button
+          type="button"
+          onClick={() => useBeyondStore.getState().setWeather(weather === 'rain' ? 'clear' : 'rain')}
+          className="key flex items-center gap-1 px-2 py-1 font-display text-[12px] font-semibold"
+          aria-label={weather === 'rain' ? 'Clear the weather' : 'Make it rain'}
+        >
+          {weather === 'rain' ? '☀ Clear' : '🌧 Rain'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setJournalOpen(true)}
+          className="key flex items-center gap-1 px-2 py-1 font-display text-[12px] font-semibold"
+          aria-label="Open discovery journal"
+        >
+          📖 <span className="hidden sm:inline">Journal</span>
+        </button>
+      </div>
+      <div className="text-[12px] text-cocoa-soft">{discovered} of {Object.keys(REGIONS).length} regions found</div>
+      {journalOpen && <JournalModal onClose={() => setJournalOpen(false)} />}
+    </div>
+  )
+}
+
+function JournalModal({ onClose }: { onClose: () => void }) {
+  const journal = useBeyondStore((s) => s.journal)
+  const entries = list(journal)
+  const [tab, setTab] = useState<'all' | 'place' | 'creature' | 'curio'>('all')
+  const shown = tab === 'all' ? entries : entries.filter((e) => e.kind === tab)
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-40 grid place-items-end bg-[#4a2a2533] p-3 backdrop-blur-[2px] sm:place-items-center sm:p-5" onClick={onClose}>
+      <div className="panel relative max-h-[86vh] w-full max-w-[560px] overflow-hidden p-4" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Discovery journal">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-[22px] font-semibold">Mochi’s Discoveries</h2>
+          <button type="button" aria-label="Close" onClick={onClose} className="grid size-8 place-items-center rounded-full text-cocoa-soft hover:bg-cream">✕</button>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {(['all', 'place', 'creature', 'curio'] as const).map((t) => (
+            <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t} className="key px-3 py-1.5 font-display text-[13px] font-semibold capitalize aria-pressed:bg-[#fbdcb2]">
+              {t === 'all' ? `All (${entries.length})` : `${t} (${entries.filter((e) => e.kind === t).length})`}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 max-h-[60vh] space-y-2 overflow-y-auto pr-1">
+          {shown.length === 0 && <p className="py-8 text-center text-cocoa-soft">Not yet — go and see what the world is hiding.</p>}
+          {shown.map((e) => (
+            <div key={e.id} className="rounded-2xl border border-line bg-cream/60 px-3.5 py-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-[15px]">{e.kind === 'creature' ? '🐾' : e.kind === 'curio' ? '✨' : '📍'}</span>
+                <span className="font-display text-[16px] font-semibold">{e.name}</span>
+              </div>
+              <p className="mt-0.5 text-[13px] leading-snug text-cocoa-soft">{e.note}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** A gentle rain that briefly rearranges the world above. */
+function RainOverlay() {
+  const weather = useBeyondStore((s) => s.weather)
+  if (weather !== 'rain') return null
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-10 overflow-hidden opacity-70">
+      <div className="rain" />
+    </div>
+  )
+}
+
+/** On land, near the pond, Mochi can slip beneath the surface. */
+function DiveHint() {
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    let raf = 0
+    const loop = () => {
+      const env = useBeyondStore.getState().environment
+      const d = Math.hypot(live.x - POND[0], live.z - POND[1])
+      setNear(env === 'garden' && d < 8)
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  if (!near) return null
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-[150px] flex justify-center px-4">
+      <button
+        type="button"
+        onClick={() => useBeyondStore.getState().dive()}
+        className="coral-btn pointer-events-auto flex items-center gap-2 px-4 py-2.5 font-display text-[15px] font-semibold"
+      >
+        🌊 Dive into the pond
+        <span className="rounded-md border border-white/40 bg-white/20 px-1.5 font-display text-[12px] font-semibold">F</span>
+      </button>
+    </div>
+  )
+}
+
+/** Underwater, Mochi is a second little world: a depth gauge and a way home. */
+function UnderwaterBar() {
+  const [depth, setDepth] = useState(0)
+  useEffect(() => {
+    const update = () => setDepth(underwaterLive.depth)
+    underwaterLive.listeners.add(update)
+    return () => {
+      underwaterLive.listeners.delete(update)
+    }
+  }, [])
+  return (
+    <div className="absolute inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] flex justify-center sm:inset-x-5 sm:bottom-5">
+      <div className="panel flex items-center gap-3 px-4 py-2.5 font-display text-[15px] font-semibold">
+        <span>🌊 The Hidden Blue</span>
+        <span className="text-cocoa-soft">{depth.toFixed(1)} m deep</span>
+        <button type="button" onClick={() => useBeyondStore.getState().surface()} className="key flex items-center gap-1 px-3 py-1.5 text-[13px]">
+          Surface <span className="rounded border border-white/40 bg-white/20 px-1 text-[11px]">F</span>
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function IslandUI({ grown }: { grown: boolean }) {
   const { mode, place, ready, found, moved, hopped, here, visit, walk, starCard, starBookOpen } = useIslandStore()
   const inventory = useGameStore((s) => s.inventory)
@@ -692,6 +878,8 @@ export function IslandUI({ grown }: { grown: boolean }) {
   const [tip, setTip] = useState<Tip>(() => (useIslandStore.getState().moved ? null : 'move'))
   const walking = mode === 'walk'
   const rail = useRef<HTMLDivElement>(null)
+  const underwater = useBeyondStore((s) => s.environment === 'underwater')
+  useTimekeeper()
 
   // First-run tips advance on what the player has actually done, then step aside.
   useEffect(() => {
@@ -823,8 +1011,14 @@ export function IslandUI({ grown }: { grown: boolean }) {
           setWardrobeOpen(true)
         }}
       />
+      <BeyondHud />
+      <RainOverlay />
+      <DiveHint />
 
       {/* bottom */}
+      {underwater ? (
+        <UnderwaterBar />
+      ) : (
       <div className="absolute inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] sm:inset-x-5 sm:bottom-5">
         {walking ? (
           <div className="flex items-end justify-between gap-3">
@@ -924,6 +1118,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
           </div>
         )}
       </div>
+      )}
       <IdleHint />
       {wardrobeOpen && <Wardrobe onClose={() => setWardrobeOpen(false)} />}
       {starBookOpen && <StarBook onClose={() => useIslandStore.getState().closeStarBook()} />}
