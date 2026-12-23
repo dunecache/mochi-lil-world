@@ -12,6 +12,7 @@ describe("save schema", () => {
     expect(save.version).toBe(SAVE_VERSION);
     expect(save.stars).toEqual([]);
     expect(save.inventory).toBe(0);
+    expect(save.pets).toBe(0);
     expect(save.settings.quality).toBe("high");
   });
 
@@ -42,6 +43,15 @@ describe("save schema", () => {
       endingSeen: true,
     };
     expect(migrated).toEqual(expected);
+  });
+
+  it("migrates pets from older saves and sanitizes bad values", () => {
+    expect(SAVE_VERSION).toBe(2);
+    expect(migrateSave({ pets: 7 }, 1).pets).toBe(7);
+    expect(migrateSave({ pets: 4.9 }, 1).pets).toBe(4);
+    expect(migrateSave({ pets: -2 }, 0).pets).toBe(0);
+    expect(migrateSave({ pets: "lots" }, 0).pets).toBe(0);
+    expect(migrateSave({ version: 0 }, 0).pets).toBe(0);
   });
 
   it("always returns the current schema version", () => {

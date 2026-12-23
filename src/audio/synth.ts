@@ -4,7 +4,9 @@ export type SoundName =
   | "munch"
   | "pickup"
   | "splash"
-  | "star";
+  | "star"
+  | "chirp"
+  | "thump";
 
 export interface AudioEngine {
   unlock(): void;

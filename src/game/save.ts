@@ -1,7 +1,7 @@
 import type { AccessoryId } from "./progression";
 
 export const SAVE_KEY = "mochi-save";
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export type Quality = "low" | "medium" | "high";
 
@@ -20,6 +20,7 @@ export interface SaveData {
   fedCount: number;
   unlocked: AccessoryId[];
   equipped: AccessoryId[];
+  pets: number;
   settings: SaveSettings;
   endingSeen: boolean;
 }
@@ -34,6 +35,7 @@ export function defaultSave(): SaveData {
     fedCount: 0,
     unlocked: [],
     equipped: [],
+    pets: 0,
     settings: { sound: true, music: true, quality: "high" },
     endingSeen: false,
   };
@@ -80,6 +82,7 @@ export function migrateSave(persisted: unknown, _version: number): SaveData {
     fedCount: count(persisted.fedCount),
     unlocked: accessories(persisted.unlocked),
     equipped: accessories(persisted.equipped),
+    pets: count(persisted.pets),
     settings: {
       sound:
         typeof rawSettings.sound === "boolean"

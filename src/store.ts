@@ -36,6 +36,7 @@ const safeStorage: StateStorage = {
 interface GameStore extends SaveData {
   reset: () => void;
   setSetting: <K extends keyof SaveSettings>(key: K, value: SaveSettings[K]) => void;
+  addPet: (amount?: number) => void;
 }
 
 export const useGameStore = create<GameStore>()(
@@ -45,6 +46,8 @@ export const useGameStore = create<GameStore>()(
       reset: () => set(defaultSave()),
       setSetting: (key, value) =>
         set((state) => ({ settings: { ...state.settings, [key]: value } })),
+      addPet: (amount = 1) =>
+        set((state) => ({ pets: Math.max(0, Math.floor(state.pets + amount)) })),
     }),
     {
       name: SAVE_KEY,

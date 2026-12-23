@@ -1,9 +1,21 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { mochiAudio } from '../audio/mochi'
+import { ExpressionParticles } from '../components/ExpressionParticles'
 import { HamsterModel } from '../components/HamsterModel'
+import {
+  createInitialMochiSnapshot,
+  stepMochi,
+  type MochiActivity,
+  type MochiSnapshot,
+  type MochiState,
+  type MochiTrigger,
+} from '../game/mochiMachine'
+import { bringsTrinkets, greetsOnReturn, hasCompanion } from '../game/personality'
 import { srgb } from '../lib/clay'
-import { useDemoStore } from '../store/useDemoStore'
+import { useGameStore } from '../store'
+import { useDemoStore, type Expression } from '../store/useDemoStore'
 import {
   CAMERA_DISTANCE,
   CAMERA_PITCH,
@@ -17,6 +29,8 @@ import {
 import { hamsterBall } from './builds'
 import { AERIAL, STARS, ZONES, beachMask, clamp, footing, inland, mix, smooth, starsRim, terrain, terrainNormal, zoneById, type ZoneId } from './layout'
 import { air, halo, islandClay } from './materials'
+import { BUTTERFLY_ZONES, SNIFF_ZONES, nearestWonder, nearSitSpot, pickSleepSpot, type SleepPose } from './mochiSpots'
+import { mochiLive } from './mochiLive'
 import { pushOut, type Solid } from './scatter'
 import { allFound, input, live, useIslandStore } from './useIslandStore'
 
@@ -27,6 +41,7 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 /** Model units -> island units. Mochi stands about one unit tall. */
 const MOCHI = 0.46
 const BALL = 0.92
+const SLEEP_POSES: SleepPose[] = ['curl', 'side', 'loaf']
 
 /** Slope-aware normal for whatever Mochi stands on. */
 function groundNormal(x: number, z: number, out: THREE.Vector3) {
@@ -35,22 +50,106 @@ function groundNormal(x: number, z: number, out: THREE.Vector3) {
   return out.set(y(x - d, z) - y(x + d, z), 2 * d, y(x, z - d) - y(x, z + d)).normalize()
 }
 
+function zoneAt(x: number, y: number, z: number): ZoneId | null {
+  let here: ZoneId | null = null
+  for (const zone of ZONES) {
+    if (Math.hypot(x - zone.at[0], z - zone.at[1]) < zone.radius && (zone.id !== 'stars' || y > STARS.y - 2)) here = zone.id
+  }
+  return here
+}
+
+function moodFor(state: MochiState, activity: MochiActivity): Expression {
+  if (state === 'sleep') return 'Sleepy'
+  if (state === 'excited' || state === 'eat' || state === 'busy_eating') return 'Happy'
+  if (state === 'tumble' || state === 'fall') return 'Surprised'
+  if (state === 'distracted') return activity === 'butterflies' ? 'Excited' : 'Neutral'
+  return 'Neutral'
+}
+
 export function Explorer({ solids }: { solids: Solid[] }) {
   const body = useRef<THREE.Group>(null)
   const lean = useRef<THREE.Group>(null)
   const shadow = useRef<THREE.Mesh>(null)
   const ballRef = useRef<THREE.Group>(null)
   const ballShadow = useRef<THREE.Mesh>(null)
+  const companion = useRef<THREE.Group>(null)
+  const wing = useRef<THREE.Group>(null)
+  const trinket = useRef<THREE.Mesh>(null)
   const { camera, gl, size, scene } = useThree()
 
-  const start = zoneById.garden
-  const mochi = useRef({ x: start.spawn[0], z: start.spawn[1], y: footing(...start.spawn).y, vx: 0, vz: 0, heading: 0.1, hop: createHop(), stride: 0, cheer: 0 })
+  const spawn = useMemo(() => pickSleepSpot(), [])
+  const greeting = useMemo(() => greetsOnReturn(useGameStore.getState().pets), [])
+  const mochi = useRef({
+    x: spawn.x, z: spawn.z, y: footing(spawn.x, spawn.z).y, vx: 0, vz: 0, heading: spawn.heading,
+    hop: createHop(), stride: 0, cheer: 0, stepIndex: 0, carry: 0, carried: false,
+    blush: 0, startleAt: -99, prevCamDist: -1, nextAct: 3, buddyInit: false, pose: spawn.pose,
+    nextMunch: 0, trinketTime: -1, nextTrinket: 7, trinketX: 0, trinketZ: 0,
+  })
+  const machine = useRef<MochiSnapshot>(createInitialMochiSnapshot({ state: greeting ? 'excited' : 'sleep' }))
+  const pendingTrigger = useRef<MochiTrigger | null>(null)
+  const pendingActivity = useRef<MochiActivity | undefined>(undefined)
+  const lastMood = useRef<Expression | null>(null)
+  const pets = useGameStore((s) => s.pets)
+  const buddy = hasCompanion(pets)
+  const trinkets = bringsTrinkets(pets)
+
   const ball = useRef({ x: 32.4, z: 26.4, y: 1.5, vx: 0, vz: 0 })
   const eye = useRef({ look: new THREE.Vector3(...AERIAL.look), yaw: AERIAL.yaw - 0.5, pitch: AERIAL.pitch, distance: AERIAL.distance * 1.12, zoom: 1, dYaw: 0, dPitch: 0, since: 99, touched: -99, dragging: false })
   const cut = useRef(false)
   const offset = useRef('')
   const touch = useMemo(() => window.matchMedia('(pointer: coarse)').matches, [])
   const tick = useIslandStore((s) => s.tick)
+
+  const setMood = (mood: Expression, force = false) => {
+    if (lastMood.current === mood && !force) return
+    lastMood.current = mood
+    useDemoStore.setState((d) => ({ expression: mood, expressionTick: d.expressionTick + 1 }))
+  }
+
+  const pet = () => {
+    const m = mochi.current
+    m.blush = 1
+    useGameStore.getState().addPet()
+    pendingTrigger.current = 'pet'
+    setMood('Happy', true)
+    mochiAudio.play('chirp')
+  }
+
+  const pickupStart = () => {
+    const m = mochi.current
+    if (m.carried) return
+    m.carried = true
+    m.blush = 1
+    useGameStore.getState().addPet()
+    pendingTrigger.current = 'excited'
+    setMood('Happy', true)
+    mochiAudio.play('pickup')
+    mochiAudio.play('chirp')
+  }
+
+  const pickupEnd = () => {
+    const m = mochi.current
+    if (!m.carried) return
+    m.carried = false
+    pendingTrigger.current = 'tumble'
+    mochiAudio.play('thump')
+  }
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const api = {
+      trigger: (trigger: MochiTrigger, activity?: MochiActivity) => {
+        pendingTrigger.current = trigger
+        pendingActivity.current = activity
+      },
+      pet,
+      snapshot: () => machine.current,
+    }
+    Object.assign(window, { __mochi: api })
+    return () => {
+      delete (window as { __mochi?: typeof api }).__mochi
+    }
+  }, [])
 
   // --- orbit and zoom ----------------------------------------------------------
   useEffect(() => {
@@ -142,11 +241,18 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     e.dYaw = e.dPitch = 0
     e.touched = -99
     cut.current = calm()
+    const m = mochi.current
     if (s.mode === 'look' && s.place) {
       // He poses in every postcard, facing the camera. A walk then starts from there.
       const z = zoneById[s.place]
-      Object.assign(mochi.current, { x: z.spawn[0], z: z.spawn[1], y: footing(...z.spawn).y, vx: 0, vz: 0, heading: z.view.yaw - 0.25, hop: createHop(), stride: 0, cheer: 0 })
-    } else if (s.mode === 'walk' && s.place) mochi.current.heading = zoneById[s.place].heading
+      Object.assign(m, { x: z.spawn[0], z: z.spawn[1], y: footing(...z.spawn).y, vx: 0, vz: 0, heading: z.view.yaw - 0.25, hop: createHop(), stride: 0, cheer: 0 })
+      if (machine.current.state === 'sleep') pendingTrigger.current = 'wake'
+    } else if (s.mode === 'walk' && s.place) m.heading = zoneById[s.place].heading
+    if (m.carried) {
+      m.carried = false
+      m.carry = 0
+      pendingTrigger.current = 'tumble'
+    }
   }, [tick])
 
   const n = useMemo(() => new THREE.Vector3(), [])
@@ -157,6 +263,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   useFrame((_, raw) => {
     const dt = Math.min(raw, 1 / 20)
     air.uTime.value += dt
+    const now = air.uTime.value
     const s = useIslandStore.getState()
     const walking = s.mode === 'walk'
     const m = mochi.current
@@ -174,16 +281,20 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       ix /= l
       iy /= l
     }
-    const speed = walking ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN_SPEED : WALK_SPEED) * (touch ? TOUCH_PACE : 1) : 0
+    const speed = walking && !m.carried ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN_SPEED : WALK_SPEED) * (touch ? TOUCH_PACE : 1) : 0
     const [sy, cy] = [Math.sin(e.yaw), Math.cos(e.yaw)]
     const wantX = (ix * cy - iy * sy) * speed
     const wantZ = (-ix * sy - iy * cy) * speed
     m.vx = damp(m.vx, wantX, 11, dt)
     m.vz = damp(m.vz, wantZ, 11, dt)
+    if (m.carried) {
+      m.vx = 0
+      m.vz = 0
+    }
     const v = Math.hypot(m.vx, m.vz)
 
     // --- take the step, sliding along anything in the way --------------------------------
-    if (v > 0.02) {
+    if (v > 0.02 && !m.carried) {
       const tryStep = (dx: number, dz: number) => {
         const [nx, nz] = pushOut(solids, m.x + dx, m.z + dz)
         const f = footing(nx, nz)
@@ -198,15 +309,86 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     }
     const floor = footing(m.x, m.z).y
     m.y = damp(m.y, floor, 22, dt)
-    stepHop(m.hop, { pressed: input.hop, grounded: m.hop.height <= 0.0001, dt })
+    const wasVy = m.hop.vy
+    if (!m.carried) stepHop(m.hop, { pressed: input.hop, grounded: m.hop.height <= 0.0001, dt })
     input.hop = false
+    const jumped = !m.carried && m.hop.vy > 0.5 && wasVy <= 0.5
+    const grounded = m.hop.height <= 0.0001 && m.hop.vy <= 0
+
+    m.blush = damp(m.blush, 0, 0.85, dt)
+    m.carry = damp(m.carry, m.carried ? 1 : 0, 12, dt)
+
+    let trigger = pendingTrigger.current ?? undefined
+    let activity = pendingActivity.current
+    pendingTrigger.current = null
+    pendingActivity.current = undefined
+
+    if (jumped) {
+      trigger = 'jump'
+      mochiAudio.play('boing')
+    }
+    if (!trigger && walking && !m.carried && machine.current.state === 'sleep') trigger = 'wake'
+    if (!trigger && walking && !m.carried && e.since > 2.2 && m.prevCamDist > 0 && now - m.startleAt > 4) {
+      const camDistNow = Math.hypot(camera.position.x - m.x, camera.position.y - (m.y + 0.7), camera.position.z - m.z)
+      const closing = (m.prevCamDist - camDistNow) / Math.max(dt, 1e-3)
+      if (closing > 6 && camDistNow > 1.2 && camDistNow < 8) {
+        trigger = 'startle'
+        m.startleAt = now
+      }
+    }
+    m.prevCamDist = Math.hypot(camera.position.x - m.x, camera.position.y - (m.y + 0.7), camera.position.z - m.z)
+    if (!trigger && walking && !m.carried && !calm() && machine.current.state === 'idle' && machine.current.activity === 'none' && now > m.nextAct) {
+      const zoneId = zoneAt(m.x, m.y, m.z)
+      if (nearSitSpot(m.x, m.z)) trigger = 'sit'
+      else if (zoneId && SNIFF_ZONES.includes(zoneId) && Math.random() < 0.6) trigger = 'sniff'
+      else if (zoneId && BUTTERFLY_ZONES.includes(zoneId)) trigger = 'butterflies'
+      else if (Math.random() < 0.45) trigger = 'lookAtCamera'
+      m.nextAct = now + 4.5 + Math.random() * 5
+    }
+
+    const beforeState = machine.current.state
+    const next = stepMochi(machine.current, {
+      dt,
+      speed: m.carried ? 0 : v,
+      runSpeed: RUN_SPEED * 0.85,
+      grounded,
+      vy: m.hop.vy,
+      trigger,
+      activity,
+      calm: calm(),
+    })
+    machine.current = next
+    if (beforeState !== next.state) {
+      if (next.state === 'sleep') m.pose = SLEEP_POSES[Math.floor(Math.random() * SLEEP_POSES.length)]
+      if (next.state === 'land' && (beforeState === 'jump' || beforeState === 'fall')) mochiAudio.play('thump')
+      if (next.state === 'eat' || next.state === 'busy_eating') m.nextMunch = now
+    }
+    if ((next.state === 'eat' || next.state === 'busy_eating') && now > m.nextMunch) {
+      mochiAudio.play('munch')
+      m.nextMunch = now + (next.state === 'busy_eating' ? 0.26 : 0.34)
+    }
+    mochiLive.state = next.state
+    mochiLive.activity = next.activity
+    mochiLive.stateTime = next.timeInState
+    mochiLive.pose = m.pose
+    mochiLive.blush = m.blush
+    mochiLive.held = m.carried
+    mochiLive.speed = v
+    const wonder = nearestWonder(m.x, m.z, s.found)
+    mochiLive.wonderYaw = wonder ? turn(m.heading, wonder.yaw) : Number.NaN
 
     // --- waddle ----------------------------------------------------------------------------
     m.stride += v * dt * 2.35
+    const stepIndex = Math.floor(m.stride / Math.PI)
+    if (stepIndex !== m.stepIndex) {
+      m.stepIndex = stepIndex
+      if (grounded && v > 0.8 && !m.carried) mochiAudio.play('footstep')
+    }
     const gait = Math.min(v / WALK_SPEED, 1.25)
     if (body.current && lean.current) {
       const bounce = Math.abs(Math.sin(m.stride)) * 0.11 * gait
-      body.current.position.set(m.x, m.y + m.hop.height + bounce - 0.01, m.z)
+      const carryLift = m.carry * 0.82 + Math.sin(now * 3.1) * 0.025 * m.carry
+      body.current.position.set(m.x, m.y + m.hop.height + bounce - 0.01 + carryLift, m.z)
       body.current.rotation.y = m.heading
       lean.current.rotation.z = Math.sin(m.stride) * 0.12 * gait
       lean.current.rotation.x = 0.1 * gait
@@ -215,10 +397,60 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     }
     if (shadow.current) {
       groundNormal(m.x, m.z, n)
+      const lift = Math.min(m.hop.height + m.carry * 0.8, 1.2)
       shadow.current.position.set(m.x + n.x * 0.04, floor + 0.035, m.z + n.z * 0.04)
       shadow.current.quaternion.setFromUnitVectors(up, n)
-      shadow.current.scale.setScalar(1.18 * (1 - 0.25 * Math.min(m.hop.height, 1)))
-      ;(shadow.current.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - 0.5 * Math.min(m.hop.height, 1))
+      shadow.current.scale.setScalar(1.18 * (1 - 0.25 * lift))
+      ;(shadow.current.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - 0.5 * lift)
+    }
+
+    if (companion.current) {
+      const c = companion.current
+      c.visible = buddy
+      if (buddy) {
+        if (!m.buddyInit) {
+          m.buddyInit = true
+          c.position.set(m.x + 0.5, m.y + 0.95, m.z + 0.4)
+        }
+        const tx = m.x - Math.sin(m.heading) * 0.55 + Math.cos(m.heading) * 0.42
+        const tz = m.z - Math.cos(m.heading) * 0.55 - Math.sin(m.heading) * 0.42
+        const ty = m.y + 0.85 + m.carry * 0.75 + Math.sin(now * 2.4) * 0.09
+        c.position.x = damp(c.position.x, tx, 4, dt)
+        c.position.y = damp(c.position.y, ty, 4, dt)
+        c.position.z = damp(c.position.z, tz, 4, dt)
+        c.rotation.y = Math.atan2(m.x - c.position.x, m.z - c.position.z)
+        if (wing.current) wing.current.scale.set(1, 0.35 + 0.65 * Math.abs(Math.sin(now * 22)), 1)
+      } else {
+        m.buddyInit = false
+      }
+    }
+    if (trinket.current) {
+      const tr = trinket.current
+      if (trinkets && m.trinketTime < 0 && now > m.nextTrinket && next.state === 'idle' && grounded && !m.carried) {
+        m.trinketTime = 0
+        m.trinketX = m.x + Math.sin(m.heading) * 0.62
+        m.trinketZ = m.z + Math.cos(m.heading) * 0.62
+      }
+      if (m.trinketTime >= 0) {
+        m.trinketTime += dt
+        const age = m.trinketTime
+        if (!trinkets || age > 6) {
+          m.trinketTime = -1
+          m.nextTrinket = now + 12 + Math.random() * 10
+          tr.visible = false
+        } else {
+          tr.visible = true
+          const pop = Math.min(age / 0.35, 1)
+          const vanish = Math.min((6 - age) / 0.5, 1)
+          const scale = Math.max(0, pop * vanish * (1 + 0.15 * Math.sin(now * 5)))
+          tr.scale.setScalar(scale)
+          const fy = footing(m.trinketX, m.trinketZ).y
+          tr.position.set(m.trinketX, fy + 0.12 + Math.abs(Math.sin(now * 3)) * 0.08 + (1 - pop) * 0.25, m.trinketZ)
+          tr.rotation.y += dt * 2.5
+        }
+      } else {
+        tr.visible = false
+      }
     }
 
     // --- hamster ball ---------------------------------------------------------------------------
@@ -271,11 +503,16 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       s.arrive(here)
       if (fresh) {
         const mood = here === 'stars' || allFound(useIslandStore.getState().found) ? 'Excited' : 'Happy'
-        useDemoStore.setState((d) => ({ expression: mood, expressionTick: d.expressionTick + 1 }))
+        setMood(mood, true)
         m.cheer = 2.6
       }
     }
-    if (m.cheer > 0 && (m.cheer -= dt) <= 0) useDemoStore.setState((d) => ({ expression: 'Neutral', expressionTick: d.expressionTick + 1 }))
+    if (m.cheer > 0) {
+      m.cheer -= dt
+      if (m.cheer <= 0) setMood(moodFor(machine.current.state, machine.current.activity))
+    } else {
+      setMood(moodFor(machine.current.state, machine.current.activity))
+    }
 
     // --- camera ---------------------------------------------------------------------------------------
     // Narrow windows need to stand further back, and so do short ones where the place picker takes its share.
@@ -380,14 +617,34 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   const hoops = useMemo(() => hamsterBall(), [])
   const clay = useMemo(() => islandClay({ side: THREE.DoubleSide }), [])
   const shell = useMemo(() => new THREE.MeshPhysicalMaterial({ color: srgb('#FFEFF0'), transparent: true, opacity: 0.22, roughness: 0.12, depthWrite: false, side: THREE.DoubleSide }), [])
+  const buddyMat = useMemo(() => new THREE.MeshLambertMaterial({ color: srgb('#FFE08A'), emissive: srgb('#8A6414'), emissiveIntensity: 0.35 }), [])
+  const wingMat = useMemo(() => new THREE.MeshLambertMaterial({ color: srgb('#FFF8E8'), transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }), [])
+  const trinketMat = useMemo(() => new THREE.MeshLambertMaterial({ color: srgb('#F5B4C2'), emissive: srgb('#7A3A48'), emissiveIntensity: 0.28 }), [])
 
   return (
     <>
       <group ref={body}>
         <group ref={lean} scale={MOCHI}>
-          <HamsterModel inspect={false} />
+          <HamsterModel inspect={false} onPet={pet} onPickupStart={pickupStart} onPickupEnd={pickupEnd} />
         </group>
       </group>
+      <ExpressionParticles anchor={body} scale={MOCHI} />
+      <group ref={companion} visible={false}>
+        <mesh material={buddyMat} scale={[0.085, 0.07, 0.1]}>
+          <sphereGeometry args={[1, 12, 8]} />
+        </mesh>
+        <group ref={wing}>
+          <mesh material={wingMat} position={[-0.075, 0.04, 0]} rotation={[0, 0, 0.35]} scale={[0.09, 0.018, 0.055]}>
+            <sphereGeometry args={[1, 8, 6]} />
+          </mesh>
+          <mesh material={wingMat} position={[0.075, 0.04, 0]} rotation={[0, 0, -0.35]} scale={[0.09, 0.018, 0.055]}>
+            <sphereGeometry args={[1, 8, 6]} />
+          </mesh>
+        </group>
+      </group>
+      <mesh ref={trinket} visible={false} material={trinketMat}>
+        <octahedronGeometry args={[0.12, 0]} />
+      </mesh>
       <mesh ref={shadow} geometry={disc} material={softShadow} renderOrder={1} />
       <group ref={ballRef} scale={BALL}>
         <mesh geometry={hoops} material={clay} />
