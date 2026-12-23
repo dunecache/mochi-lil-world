@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { srgb } from '../lib/clay'
+import { glCaps } from './glcaps'
 import { STARS, shoreline, zoneById } from './layout'
 
 /** Uniforms shared by everything on the island, written once per frame. */
@@ -47,6 +48,18 @@ interface IslandClay {
 
 /** Matte vertex-coloured clay: one light model for the whole island, matching Mochi's. */
 export function islandClay({ map, foliage = false, yields = true, side = THREE.FrontSide }: IslandClay = {}) {
+  const caps = glCaps()
+  const webgl1 = caps.webgl1Only
+  if (webgl1 && caps.software) {
+    // Subset software WebGL 1 stacks (e.g. Obscura's preview helper, some
+    // SwiftShader builds) reject parts of the patched Lambert chunks below
+    // and render the island black. Ship a plain Lambert there: correct
+    // colours over wind sway/ambience tricks.
+    return new THREE.MeshLambertMaterial({ vertexColors: !map, map: map ?? null, side: foliage ? THREE.DoubleSide : side })
+  }
+  // On WebGL 1 the discard-to-hide block and the normal-chunk splice are the
+  // most fragile custom GLSL — skip them there; sway/ambience/wrap stay.
+  const fxYields = yields && !webgl1
   const mat = new THREE.MeshLambertMaterial({ vertexColors: !map, map: map ?? null, side: foliage ? THREE.DoubleSide : side })
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = air.uTime
@@ -89,7 +102,7 @@ export function islandClay({ map, foliage = false, yields = true, side = THREE.F
       /float dotNL = saturate\( dot\( geometryNormal, directLight\.direction \) \);/,
       'float dotNL = pow( saturate( ( dot( geometryNormal, directLight.direction ) + 0.45 ) / 1.45 ), 1.45 );',
     )
-    if (import.meta.env.DEV && !lights.includes('0.45')) console.warn('island clay: light chunk changed, wrap disabled')
+    if (!lights.includes('0.45')) console.warn('island clay: three.js light chunk changed, wrap disabled')
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -100,7 +113,7 @@ export function islandClay({ map, foliage = false, yields = true, side = THREE.F
       )
       .replace(
         '#include <clipping_planes_fragment>',
-        yields
+        fxYields
           ? /* glsl */ `
         {
           vec3 ray = uMochi.xyz + vec3( 0.0, 0.6, 0.0 ) - cameraPosition;
@@ -126,13 +139,13 @@ export function islandClay({ map, foliage = false, yields = true, side = THREE.F
         outgoingLight = clamp( diffuseColor.rgb * pow( lit, 1.0 + 0.7 * ( 1.0 - min( diffuseColor.rgb, vec3( 1.0 ) ) ) ), 0.0, 1.0 );
         #include <opaque_fragment>`,
       )
-    if (foliage)
+    if (foliage && !webgl1)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <normal_fragment_begin>',
         THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'),
       )
   }
-  mat.customProgramCacheKey = () => `island-${!!map}-${foliage}-${yields}`
+  mat.customProgramCacheKey = () => `island-${!!map}-${foliage}-${fxYields}-${webgl1}`
   return mat
 }
 

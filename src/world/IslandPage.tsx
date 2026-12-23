@@ -180,6 +180,19 @@ export default function IslandPage() {
   const [bypassTried, setBypassTried] = useState(false)
   const fail = useCallback((error?: unknown, missingWebgl = false) => {
     const message = describeError(error) || 'WebGL context lost and could not be restored.'
+    // A lost context often means a wedged GPU process; one clean reload usually
+    // revives it (loop-guarded via sessionStorage, cleared on successful mount).
+    if (/context lost/i.test(message)) {
+      try {
+        if (!window.sessionStorage.getItem('mochi-ctx-reloaded')) {
+          window.sessionStorage.setItem('mochi-ctx-reloaded', '1')
+          window.location.reload()
+          return
+        }
+      } catch {
+        /* storage unavailable — fall through to the fallback screen */
+      }
+    }
     setFailDetail(message)
     setWebglMissing(missingWebgl || /Error creating WebGL context|no WebGL|WebGL is unavailable|needs WebGL/i.test(message))
     setFailed(true)
@@ -198,6 +211,11 @@ export default function IslandPage() {
       return
     }
     setGrown(true)
+    try {
+      window.sessionStorage.removeItem('mochi-ctx-reloaded')
+    } catch {
+      /* ignore */
+    }
   }, [fail])
   useEffect(() => {
     let live = true
@@ -229,6 +247,11 @@ export default function IslandPage() {
       }
       if (!live) return
       setGrown(true)
+      try {
+        window.sessionStorage.removeItem('mochi-ctx-reloaded')
+      } catch {
+        /* ignore */
+      }
     })()
     return () => {
       live = false

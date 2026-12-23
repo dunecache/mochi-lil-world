@@ -60,7 +60,9 @@ in an environment where that download works.
    console/page errors, and a screenshot (`obscura-diagnose.png`).
 
    Useful env overrides: `OBSCURA_CDP_URL`, `MOCHI_URL`, `OBSCURA_WAIT_MS`,
-   `OBSCURA_SHOT=""` (skip screenshot).
+   `OBSCURA_SHOT=""` (skip screenshot). For the preview build’s small CPU
+   budget, point `MOCHI_URL` at `http://127.0.0.1:5173/?static=1` (renders on
+   demand instead of continuously) or add `&lite=1` to force the light pipeline.
 
    Exit codes: `0` scene mounted · `2` fallback shown / not mounted ·
    `3` Obscura server unreachable.

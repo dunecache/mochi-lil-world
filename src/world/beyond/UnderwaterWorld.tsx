@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useBeyondStore } from './store'
@@ -148,8 +148,15 @@ function CreatureShape({ kind, bodyMat, glowMat }: { kind: CreatureKind; bodyMat
 
 export default function UnderwaterWorld() {
   const underwater = useBeyondStore((s) => s.environment === 'underwater')
+  // Build the Hidden Blue lazily on the first dive: while Mochi is on land it
+  // is invisible, so low-memory/WebGL 1 devices shouldn't pay its GPU cost at startup.
+  const [built, setBuilt] = useState(false)
+  useEffect(() => {
+    if (underwater) setBuilt(true)
+  }, [underwater])
 
   const creatures = useMemo<Creature[]>(() => {
+    if (!built) return []
     const rng = mulberry32(0xbe7a)
     const kinds: CreatureKind[] = [
       'bubblefish', 'bubblefish', 'bubblefish', 'bubblefish',
@@ -165,7 +172,7 @@ export default function UnderwaterWorld() {
       const y = SURFACE_Y - 3 - rng() * 26
       return createCreature(kind, x, y, z, Math.floor(rng() * 1e6))
     })
-  }, [])
+  }, [built])
 
   const groupRefs = useRef<(THREE.Group | null)[]>([])
   const bodyMats = useMemo(
@@ -184,6 +191,7 @@ export default function UnderwaterWorld() {
   )
 
   const staticGeo = useMemo(() => {
+    if (!built) return null
     const plantMat = new THREE.MeshLambertMaterial({ color: '#3FB58C' })
     const bloomMat = glowMaterial('#7CFFD6', 1.1)
     const crystalMat = glowMaterial('#7FE0FF', 1.2)
@@ -231,9 +239,10 @@ export default function UnderwaterWorld() {
     teacup.rotation.y = 0.6
 
     return { stems, blooms, crystals, rocks, floor, surface, shell, teacup }
-  }, [])
+  }, [built])
 
   const bubbles = useMemo(() => {
+    if (!built) return null
     const N = 120
     const positions = new Float32Array(N * 3)
     const rng = mulberry32(99)
@@ -247,10 +256,10 @@ export default function UnderwaterWorld() {
     const mat = new THREE.PointsMaterial({ size: 0.28, map: halo(), transparent: true, depthWrite: false, color: '#DFFAFF', sizeAttenuation: true, opacity: 0.8 })
     const pts = new THREE.Points(geo, mat)
     return { geo, mat, pts, N }
-  }, [])
+  }, [built])
 
   useFrame((_, raw) => {
-    if (!underwater) return
+    if (!underwater || !bubbles) return
     const dt = Math.min(raw, 1 / 20)
     const st = useBeyondStore.getState()
     const t01 = st.time01
@@ -317,15 +326,19 @@ export default function UnderwaterWorld() {
     <group visible={underwater}>
       <ambientLight intensity={0.65} color="#bfe9ff" />
       <directionalLight position={[6, 30, 8]} intensity={0.55} color="#cdeeff" />
-      <primitive object={staticGeo.floor} />
-      <primitive object={staticGeo.shell} />
-      <primitive object={staticGeo.surface} />
-      <primitive object={staticGeo.stems} />
-      <primitive object={staticGeo.blooms} />
-      <primitive object={staticGeo.crystals} />
-      <primitive object={staticGeo.rocks} />
-      <primitive object={staticGeo.teacup} />
-      <primitive object={bubbles.pts} />
+      {built && staticGeo && bubbles && (
+        <>
+          <primitive object={staticGeo.floor} />
+          <primitive object={staticGeo.shell} />
+          <primitive object={staticGeo.surface} />
+          <primitive object={staticGeo.stems} />
+          <primitive object={staticGeo.blooms} />
+          <primitive object={staticGeo.crystals} />
+          <primitive object={staticGeo.rocks} />
+          <primitive object={staticGeo.teacup} />
+          <primitive object={bubbles.pts} />
+        </>
+      )}
       {creatures.map((c, i) => (
         <group key={i} ref={(el) => { groupRefs.current[i] = el }}>
           <CreatureShape kind={c.kind} bodyMat={bodyMats[i]} glowMat={glowMats[i]} />

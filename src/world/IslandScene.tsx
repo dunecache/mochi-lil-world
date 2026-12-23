@@ -259,7 +259,15 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
   const caps = useMemo(() => glCaps(), [])
   const weak = useMemo(() => isWeakDevice(), [])
   // Phones, software renderers, weak devices and WebGL 1-only setups share the light pipeline.
-  const light = phone || caps.webgl1Only || caps.software || weak
+  // ?static / ?obscura: render on demand only (keeps the helper's CPU budget);
+  // ?lite: force the light pipeline (useful for headless diagnostics).
+  const urlParams = useMemo(() => new URLSearchParams(window.location.search), [])
+  const demandFrames = urlParams.has('static') || urlParams.has('obscura')
+  const forceLite = urlParams.has('lite')
+  const light = phone || caps.webgl1Only || caps.software || weak || forceLite
+  // Subset software WebGL 1 stacks (Obscura preview helper et al.) may not carry
+  // shadow-map samplers at all — rendering with shadows off beats rendering black.
+  const shadowless = caps.webgl1Only && caps.software
   // Sharp by default; steps down on machines that cannot keep up.
   const [sharp, setSharp] = useState(light ? 1.15 : 1.75)
   useEffect(() => {
@@ -273,8 +281,9 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
   return (
     <Canvas
       flat
-      dpr={[light ? 0.75 : 1, sharp]}
-      shadows={light ? { type: THREE.PCFSoftShadowMap } : { type: THREE.VSMShadowMap }}
+      frameloop={demandFrames ? 'demand' : 'always'}
+      dpr={[light ? 0.6 : 1, sharp]}
+      shadows={shadowless ? false : light ? { type: THREE.PCFSoftShadowMap } : { type: THREE.VSMShadowMap }}
       gl={{
         // No MSAA composer in the light pipeline — drawing-buffer AA there
         // (WebGL 1 / software renderers) avoids severe aliasing shimmer.
@@ -318,7 +327,7 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <PerformanceMonitor
         flipflops={3}
         onChange={({ factor }) => setSharp(light ? Math.min(1.15, 0.7 + 0.45 * factor) : 1 + 0.75 * factor)}
-        onFallback={() => setSharp(light ? 0.75 : 1)}
+        onFallback={() => setSharp(light ? 0.6 : 1)}
         factor={1}
       />
       {!light && (

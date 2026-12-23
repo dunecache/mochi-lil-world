@@ -109,8 +109,22 @@ export const useBeyondStore = create<BeyondState>()(
     }),
     {
       name: BEYOND_KEY,
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => safeStorage),
+      // Normalize older/corrupt saves instead of trusting their shape blindly.
+      migrate: (persisted) => {
+        const p = (persisted ?? {}) as Record<string, unknown>
+        const regions = Array.isArray(p.discoveredRegions)
+          ? p.discoveredRegions.filter((r): r is RegionId => typeof r === 'string' && r in REGIONS)
+          : []
+        const j = p.journal as Journal | undefined
+        return {
+          time01: typeof p.time01 === 'number' && Number.isFinite(p.time01) ? (((p.time01 % 1) + 1) % 1) : 0.3,
+          weather: p.weather === 'rain' ? 'rain' : 'clear',
+          journal: j && typeof j === 'object' && j.entries && typeof j.entries === 'object' ? j : createJournal(),
+          discoveredRegions: regions.length ? regions : (['garden'] as RegionId[]),
+        }
+      },
       partialize: (s) => ({
         time01: s.time01,
         weather: s.weather,

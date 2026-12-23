@@ -69,7 +69,7 @@ export function createClay({ hex, wrap = 0.45, gloss = 0.05, ...params }: ClayOp
 
 	vec3 irradiance`,
     )
-    if (import.meta.env.DEV && !lights.includes('uWrap')) console.warn('clay: three.js light chunk changed, wrap disabled')
+    if (!lights.includes('uWrap')) console.warn('clay: three.js light chunk changed, wrap disabled')
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uFlat, uFill, uFade, uWrap, uSpecMax;\nuniform vec3 uGhost;')
