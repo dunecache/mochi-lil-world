@@ -36,6 +36,13 @@ export const POI_DEFS: PoiDef[] = [
 
 export const journalIdForCreature = (kind: string) => `creature-${kind}`
 
+/** Milestones recorded automatically from the main save (berries, stars). */
+export const COLLECTIBLE_ENTRIES: JournalEntry[] = [
+  { id: 'collect-first-berry', title: 'First strawberry', blurb: 'Picked from the garden beds and carried home in the bag. Mochi approved.' },
+  { id: 'collect-ten-berries', title: 'Ten strawberries picked', blurb: 'A proper little harvest. The wardrobe thanks you.' },
+  { id: 'collect-all-stars', title: 'Every keepsake star', blurb: 'All six small wonders gathered — and the cottage door stands open.' },
+]
+
 /** How many of `ids` are present in the discovered set. */
 export const countDiscovered = (discovered: readonly string[], ids: readonly string[]) =>
   ids.filter((id) => discovered.includes(id)).length
