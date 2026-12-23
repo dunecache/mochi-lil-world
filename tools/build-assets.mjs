@@ -1,6 +1,6 @@
 // tools/build-assets.mjs — rebuilds every GLB and preview from art/*.sculta
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, statSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const bin = join("node_modules", "sculta-3d", "bin", "sculta.mjs");
@@ -22,5 +22,15 @@ for (const file of readdirSync("art").filter((f) => f.endsWith(".sculta"))) {
   console.log(`${name}: ${(statSync(glb).size / 1024).toFixed(0)} KB`);
 }
 
-// Mochi uses the owner-supplied GLB (art/owner/mochi.glb) instead of Sculta.
-execFileSync(process.execPath, ["tools/import-owner-mochi.mjs"], { stdio: "inherit" });
+// Mochi and the fitted wardrobe accessories come from the owner-supplied
+// "Mochi showcase" Blender workspace (art/owner/mochi-showcase) instead of Sculta.
+const ownerModels = [
+  ["hamster_character.glb", "mochi.glb"],
+  ["hamster_accessories.glb", "mochi_accessories.glb"],
+];
+for (const [from, to] of ownerModels) {
+  const src = join("art", "owner", "mochi-showcase", "models", from);
+  const dst = join("public", "models", to);
+  copyFileSync(src, dst);
+  console.log(`${to} (owner showcase): ${(statSync(dst).size / 1024).toFixed(0)} KB`);
+}

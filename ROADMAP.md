@@ -22,7 +22,7 @@ Source of truth: build specification v2 (the project brief). This roadmap turns 
 - Build in milestone order; commit after each.
 - Keep `pnpm dev` working at the end of every session.
 - v1 scope only; section 15 is backlog.
-- All 3D models come from `art/*.sculta` via `pnpm assets`. Never hand-edit `.glb`. (Exception: Mochi uses the owner-supplied `art/owner/mochi.glb` through `tools/import-owner-mochi.mjs`, see `DECISIONS.md`.)
+- All 3D models come from `art/*.sculta` via `pnpm assets`. Never hand-edit `.glb`. (Exception: Mochi and the fitted wardrobe accessories come from the owner-supplied `art/owner/mochi-showcase/` workspace, copied by `pnpm assets`, see `DECISIONS.md`.)
 - Look at what you make: take a screenshot after every visual change.
 - Verify library APIs against installed types/docs, not memory.
 - If something fails twice, simplify and record it in `DECISIONS.md`.
@@ -35,13 +35,13 @@ Delivered:
 - Vite 8 + React 19 + TypeScript (strict) with pnpm lockfile.
 - three 0.188, @react-three/fiber 9.8, @react-three/drei 10.7, @react-three/rapier 2.2, zustand 5.1.
 - `sculta-3d@0.4.7` pinned exact, `pnpm assets` builds every GLB + preview.
-- Starter scripts in `art/`: mochi, strawberry, mushroom, tree, flower, house, props, hat_wizard, flower_crown, glasses.
+- Starter scripts in `art/`: strawberry, mushroom, tree, flower, house, props, hat_wizard, flower_crown, glasses. Mochi comes from the owner-supplied `art/owner/mochi-showcase/` Blender workspace.
 - Skeleton modules: `src/content/gift.ts`, `src/game/{rng,progression,save,mochiMachine}.ts`, `src/input/types.ts`, `src/audio/synth.ts`, `src/world/{palette,layout}.ts`, `src/store.ts`, `src/scene/{GameCanvas,Mochi}.tsx`.
 - Vitest unit tests for rng, progression, save migration, layout bounds, gift shape.
 - Playwright config (desktop + Pixel 7 projects) ready for M9.
 - Lighting rig from spec 4.3 renders Mochi on a grass disc at `/`.
 
-Checks passed: `pnpm assets`, `pnpm build` (strict tsc), `pnpm test` (16 tests), screenshot of `/` shows Mochi facing camera with glints and shadow.
+Checks passed: `pnpm assets`, `pnpm build` (strict tsc), `pnpm test` (17 tests), screenshot of `/` shows Mochi facing camera with glints and shadow.
 
 ## Milestone 1 — Main island, sky, lighting, Mochi on screen
 
@@ -54,7 +54,7 @@ Tasks:
 - [ ] Place cottage at `(0, -7)` on the hill from `art/house.sculta`; verify visible from spawn.
 - [ ] Scatter instanced trees (`art/tree.sculta`) as a boundary ring, flowers as a small test patch, mushroom, strawberry, props.
 - [ ] Add simple sky dome/background + drifting cloud puffs (code geometry or `art/cloud.sculta`).
-- [x] Mochi model finalised from the owner-supplied `art/owner/mochi.glb` via `tools/import-owner-mochi.mjs` (Cozy Storybook Diorama look: soft sculpted body, oversized cream cheeks + blush, glossy dark eyes with upper-right glint, pink ears/nose/paws/feet, cream tail; spec palette; 24 named parts, 202k tris — owner approved exceeding the old 2.5k–5k budget). Previous Sculta builds kept at `art/reference/mochi-procedural.sculta`.
+- [x] Mochi model finalised from the owner-supplied `art/owner/mochi-showcase/` Blender workspace (Cozy Storybook Diorama look: soft sculpted clay body, oversized cream cheeks + blush, glossy dark eyes with upper-right glint, pink ears/nose/paws/feet, cream tail; exact palette; 17 named meshes, 42,592 tris, 7 morph targets, 6 clips, Draco 3.9 MB; fitted FlowerCrown/Glasses/WizardHat in `mochi_accessories.glb`). Soft-clay material in `src/scene/clay.ts`; idle blink/breath/ear-twitch and expression reactions in `src/scene/Mochi.tsx`; dev-only preview bar in `src/ui/MochiPreview.tsx`.
 - [ ] Screenshot spawn view, compare silhouette/proportion/color to concept art.
 
 Done when: screenshot reads pastel and storybook; eyes and glints visible; Mochi faces camera; draw calls and triangles within M1 budget; `pnpm build` and `pnpm test` pass.
@@ -66,7 +66,7 @@ Tasks:
 - [ ] Rapier kinematic character controller (capsule r=0.4, half-height 0.1) against hand-written colliders from layout.
 - [ ] Movement: walk 3 m/s, run 5.5 m/s, jump apex 1.1 m, gravity 18 m/s², coyote 120 ms, jump buffer 120 ms, turn damp ~12/s.
 - [ ] Third-person camera: distance 6, pitch ~25°, damped follow, auto-recenter after 3 s, obstruction pull-in.
-- [ ] Procedural idle/walk/jump/land poses using named Mochi parts.
+- [ ] Procedural idle/walk/jump/land poses using Mochi root/ears and morph targets (`Squash`/`Stretch`/expressions).
 - [ ] Debug overlays in dev; remove or gate behind dev flag.
 
 Done when: keyboard walk/run/jump feel good; nothing falls through terrain; M2 screenshot shows the island from behind Mochi.
@@ -88,9 +88,9 @@ Done when: every zone reachable and visually distinct; cottage identifiable from
 Tasks:
 - [ ] Implement pure-TS `mochiMachine.ts` covering every row of spec 5.2 (idle, walk/run, jump/fall/land, eat, busy_eating, excited, distracted, look_camera, sleep, tumble).
 - [ ] Unit tests for transitions, timers, cancellation rules (jump cancels distracted/sleep/busy_eating), 15% busy_eating once per minute.
-- [ ] Blink every 2–5 s, breathing ±2%, ear twitch, squash/stretch.
+- [x] Blink every 2–5 s, breathing ±2%, ear twitch, squash/stretch (ported from the showcase workspace into `Mochi.tsx`; morph targets + `Idle` clip available).
 - [ ] New-visit spawn: asleep in one of 3 random spots/poses.
-- [ ] Hook state machine to Mochi's named parts.
+- [ ] Hook state machine to Mochi's named parts (`Mochi`, `Ear_L/R`, `Ears_Inner_L/R`, `Eyes`, `Eyes_Highlight`, `Mouth*`, `Nose`, `Paws_Feet`, `Tail`, `Teeth`, `Tongue`, `Belly_LightFur`, `Body_MainFur`, `Cheek_Blush`, `Muzzle_LightFur`).
 - [ ] Screenshot/record representative states.
 
 Done when: every state triggerable; unit tests pass; animations look charming in browser.
@@ -101,7 +101,7 @@ Tasks:
 - [ ] Implement collectible spawn logic (10 spots, 3 regrow every 60 s), pickup pop particles (8–12), counter HUD.
 - [ ] Persist `inventory`, `lifetimeBerries`, `fedCount`, `unlocked` via `src/store.ts`.
 - [ ] Feeding interaction (E/context button), eat animation, unlock thresholds 3/6/10.
-- [ ] Wardrobe UI (cream cards, cocoa text, coral buttons) + accessories mounted as Mochi children.
+- [ ] Wardrobe UI (cream cards, cocoa text, coral buttons) + accessories mounted as Mochi children (`Mochi` already accepts `accessory`; fitted `FlowerCrown`/`Glasses`/`WizardHat` live in `mochi_accessories.glb`).
 - [ ] Unit tests for progression + persistence round trip.
 - [ ] Screenshot wardrobe and equip states; verify survive reload.
 

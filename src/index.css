@@ -36,3 +36,43 @@ body,
   font-size: 13px;
   opacity: 0.8;
 }
+
+.mochi-preview {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 10px 12px;
+  border-radius: 22px;
+  background: rgba(255, 248, 238, 0.92);
+  box-shadow: 0 8px 24px rgba(90, 62, 54, 0.12);
+}
+
+.mochi-preview__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.mochi-preview__button {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 12px;
+  background: #f6e7d5;
+  color: #5a3e36;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.mochi-preview__button[aria-pressed="true"] {
+  background: #f18d8c;
+  color: #fff8ee;
+}

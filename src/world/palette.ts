@@ -17,7 +17,7 @@ export const palette = {
 export const mochiColors = {
   fur: "#F2B878",
   lightFur: "#FFF0D9",
-  innerEar: "#F59BA5",
+  innerEar: "#F598A5",
   nose: "#F58C9C",
   eyes: "#392522",
   paws: "#F3A5A8",
