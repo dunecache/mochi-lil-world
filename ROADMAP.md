@@ -7,8 +7,8 @@ Source of truth: build specification v2 (the project brief). This roadmap turns 
 | # | Milestone | Status |
 |---|-----------|--------|
 | 0 | Scaffold, asset script, low-poly character and asset pipeline | Done |
-| 1 | Main island, sky, lighting and Mochi on screen | Next |
-| 2 | Character movement and camera | Planned |
+| 1 | Main island, sky, lighting and Mochi on screen | Done |
+| 2 | Character movement and camera | Next |
 | 3 | Full island and landmarks | Planned |
 | 4 | Mochi's personality and animations | Planned |
 | 5 | Strawberries, feeding and wardrobe | Planned |
@@ -49,13 +49,15 @@ Goal: the opening screenshot already feels like the concept art's storybook isla
 
 Tasks:
 - [x] Put the supplied concept art at `art/reference/concept.png`; compare each screenshot against it.
-- [ ] Build terrain mesh code in `src/world/Terrain.tsx`: central hill, gentle slopes, beach rim, flat pads for cottage/pond/farm. Use palette colors, no textures.
-- [ ] Surrounding water disc (flat animated later) in `src/scene/Water.tsx`.
-- [ ] Place cottage at `(0, -7)` on the hill from `art/house.sculta`; verify visible from spawn.
-- [ ] Scatter instanced trees (`art/tree.sculta`) as a boundary ring, flowers as a small test patch, mushroom, strawberry, props.
-- [ ] Add simple sky dome/background + drifting cloud puffs (code geometry or `art/cloud.sculta`).
+- [x] Build terrain mesh code in `src/world/Terrain.tsx`: central hill, gentle slopes, beach rim, flat pads for cottage/pond/farm. Use palette colors, no textures. Height field in `src/world/terrain.ts` (shared with M2) + clay-shaded, vertex-colored polar mesh + merged winding path ribbons.
+- [x] Surrounding water disc (flat animated later) in `src/scene/Water.tsx` (one plane at y=-0.18 also fills the pond basin).
+- [x] Place cottage at `(0, -7)` on the hill from `art/house.sculta`; verify visible from spawn (scaled 1.15, faces spawn).
+- [x] Scatter instanced trees (`art/tree.sculta`) as a boundary ring, flowers as a small test patch, mushroom, strawberry, props (all clay-shaded, deterministic placements in `src/scene/Island.tsx`).
+- [x] Add simple sky dome/background + drifting cloud puffs (gradient dome + one instanced cloud-puff batch in `src/scene/Sky.tsx`).
 - [x] Mochi model finalised from the owner-supplied `art/owner/mochi-showcase/` Blender workspace (Cozy Storybook Diorama look: soft sculpted clay body, oversized cream cheeks + blush, glossy dark eyes with upper-right glint, pink ears/nose/paws/feet, cream tail; exact palette; 17 named meshes, 42,592 tris, 7 morph targets, 6 clips, Draco 3.9 MB; fitted FlowerCrown/Glasses/WizardHat in `mochi_accessories.glb`). Soft-clay material in `src/scene/clay.ts`; idle blink/breath/ear-twitch and expression reactions in `src/scene/Mochi.tsx`; dev-only preview bar in `src/ui/MochiPreview.tsx`.
-- [ ] Screenshot spawn view, compare silhouette/proportion/color to concept art.
+- [x] Screenshot spawn view, compare silhouette/proportion/color to concept art.
+
+Checks passed: `pnpm build`, `pnpm test` (24 tests), spawn screenshot (`art/previews/island.png`) compared against `art/reference/concept.png` (pastel clay storybook island, cottage on hill, Mochi facing camera with visible glints and soft shadow, horizon clouds); rendered frame ~84 draw calls / ~193k triangles including shadow pass.
 
 Done when: screenshot reads pastel and storybook; eyes and glints visible; Mochi faces camera; draw calls and triangles within M1 budget; `pnpm build` and `pnpm test` pass.
 
@@ -177,7 +179,7 @@ Done when: section 14 definition of done passes; owner has URL.
 
 ## Open items for the owner
 
-- [ ] Provide the concept art image at `art/reference/concept.png` (not supplied yet).
+- [x] Provide the concept art image at `art/reference/concept.png` (supplied).
 - [ ] Fill `src/content/gift.ts` values (herName, fromName, language, 6 memories). Placeholders are in place.
 - [ ] Approve personal text before deploy.
 - [ ] Test on real phones at milestones 7 and 9.
