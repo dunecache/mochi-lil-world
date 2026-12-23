@@ -6,6 +6,8 @@ import { Kit, ball, box } from './kit'
 import { COTTAGE, LIGHTHOUSE, STARS, ZONES, terrain, type ZoneId } from './layout'
 import { BEDS, paintIsland } from './paint'
 import { FIELD_FENCE, PROPS, SIGNS, YARD_FENCE, furnitureSolids, plantIsland } from './scatter'
+import { STAR_SIGNS } from './starSpots'
+import { STAR_BY_ID } from '../game/stars'
 
 export const COTTAGE_Y = terrain(...COTTAGE)
 export const LIGHTHOUSE_Y = terrain(...LIGHTHOUSE)
@@ -79,6 +81,7 @@ function furnish() {
   }
   for (const p of PROPS) lot(...p.at).put(models[p.kind](), { at: [p.at[0], terrain(...p.at) - 0.02 + (p.lift ?? 0), p.at[1]], rot: [0, p.ry, 0], scale: p.s ?? 1 })
   for (const s of SIGNS) lot(...s.at).put(B.signpost(s.w, s.h, s.y), { at: [s.at[0], terrain(...s.at), s.at[1]], rot: [0, s.ry, 0] })
+  for (const s of STAR_SIGNS) lot(...s.at).put(B.signpost(s.w, s.h, s.y), { at: [s.at[0], terrain(...s.at), s.at[1]], rot: [0, s.ry, 0] })
   for (const line of YARD_FENCE) lots.get('cottage')!.put(B.fence(line, { picket: true, height: 0.78 }))
   for (const line of FIELD_FENCE) lots.get('strawberry')!.put(B.fence(line, { tone: ['#D3A274', '#EBC497'], height: 0.95 }))
 
@@ -104,9 +107,13 @@ function signFaces() {
   canvas.width = 1024
   canvas.height = 1024
   const g = canvas.getContext('2d')!
-  const row = canvas.height / SIGNS.length
+  const allSigns = [
+    ...SIGNS,
+    ...STAR_SIGNS.map((s) => ({ text: STAR_BY_ID[s.id].signHint, at: s.at, ry: s.ry, w: s.w, h: s.h, y: s.y })),
+  ]
+  const row = canvas.height / allSigns.length
   const parts: THREE.BufferGeometry[] = []
-  SIGNS.forEach((s, i) => {
+  allSigns.forEach((s, i) => {
     const mid = (i + 0.5) * row
     const width = Math.min(row * 0.92 * (s.w / s.h), 1000)
     g.fillStyle = '#6B4431'
@@ -134,7 +141,7 @@ function signFaces() {
     } else g.fillText(s.text, 512, mid + 4)
     const face = new THREE.PlaneGeometry(s.w * 0.94, s.h * 0.92)
     const uv = face.attributes.uv
-    for (let k = 0; k < 4; k++) uv.setXY(k, 0.5 + ((uv.getX(k) - 0.5) * width) / 1024, 1 - (i + 1 - uv.getY(k)) / SIGNS.length)
+    for (let k = 0; k < 4; k++) uv.setXY(k, 0.5 + ((uv.getX(k) - 0.5) * width) / 1024, 1 - (i + 1 - uv.getY(k)) / allSigns.length)
     face.translate(0, s.y, 0.086).rotateY(s.ry).translate(s.at[0], terrain(...s.at), s.at[1])
     parts.push(face)
   })

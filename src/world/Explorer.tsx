@@ -18,6 +18,13 @@ import { useGameStore } from '../store'
 import { useDemoStore, type Expression } from '../store/useDemoStore'
 import { pickBerry } from '../game/berries'
 import {
+  STAR_BY_ID,
+  advanceStarStand,
+  performStarAction,
+  resetStarDeed,
+  type StarId,
+} from '../game/stars'
+import {
   CAMERA_DISTANCE,
   CAMERA_PITCH,
   CAMERA_RECENTER,
@@ -31,11 +38,14 @@ import { BERRY_PICK_RADIUS, BERRY_SPOTS, berries, berryY } from './berries'
 import { hamsterBall } from './builds'
 import { strawberry } from './flora'
 import { fx } from './fx'
-import { AERIAL, STARS, ZONES, beachMask, clamp, footing, inland, mix, smooth, starsRim, terrain, terrainNormal, zoneById, type ZoneId } from './layout'
+import { AERIAL, STARS, ZONES, beachMask, clamp, footing, inland, mix, onSand, smooth, starsRim, terrain, terrainNormal, zoneById, type ZoneId } from './layout'
 import { air, halo, islandClay } from './materials'
 import { BUTTERFLY_ZONES, SNIFF_ZONES, nearestWonder, nearSitSpot, pickSleepSpot, type SleepPose } from './mochiSpots'
 import { mochiLive } from './mochiLive'
 import { pushOut, type Solid } from './scatter'
+import { PUDDLES, SKIP_TARGETS, SKIP_WATER_Y, STAR_HOVER, STAR_SPOT_BY_ID, spotForDeed } from './starSpots'
+import { starLive } from './starLive'
+import { spawnRipple, tactileLive } from './tactileLive'
 import { allFound, input, live, useIslandStore } from './useIslandStore'
 
 const { damp } = THREE.MathUtils
@@ -149,6 +159,19 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     mochiAudio.play('thump')
   }
 
+  const earnStar = (id: StarId) => {
+    const m = mochi.current
+    if (!useGameStore.getState().collectStar(id)) return
+    starLive.pickup = { id, t: 0 }
+    const at = STAR_SPOT_BY_ID[id]
+    fx.emit({ kind: 'unlock', x: at.at[0], y: at.y + STAR_HOVER, z: at.at[1], count: 20, power: 1.15 })
+    mochiAudio.play('star')
+    pendingTrigger.current = 'excited'
+    setMood('Excited', true)
+    m.cheer = Math.max(m.cheer, 1.8)
+    m.blush = 1
+  }
+
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const api = {
@@ -157,6 +180,15 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         pendingActivity.current = activity
       },
       pet,
+      teleport: (x: number, z: number) => {
+        const m = mochi.current
+        m.x = x
+        m.z = z
+        m.y = footing(x, z).y
+        m.vx = 0
+        m.vz = 0
+        m.hop = createHop()
+      },
       snapshot: () => machine.current,
     }
     Object.assign(window, { __mochi: api })
@@ -233,7 +265,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         input.hop = true
         ev.preventDefault()
       } else if (ev.code === 'KeyE' && walking && !(ev.target instanceof HTMLButtonElement)) {
-        input.feed = true
+        input.act = true
         ev.preventDefault()
       }
     }
@@ -398,6 +430,67 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     const wonder = nearestWonder(m.x, m.z, s.found)
     mochiLive.wonderYaw = wonder ? turn(m.heading, wonder.yaw) : Number.NaN
 
+    // --- keepsake deeds ----------------------------------------------------------------------
+    const deedStars = useGameStore.getState().stars
+    const starSpot = walking && !m.carried && f.t < 0 ? spotForDeed(m.x, m.z, m.y, deedStars) : null
+    if (starSpot && starSpot.id === 'meadow') {
+      if (grounded && Math.hypot(m.vx, m.vz) < 0.2) {
+        const res = advanceStarStand(starLive.run, 'meadow', dt)
+        if (res.progressed) starLive.run = res.state
+        if (res.earned) earnStar(res.earned)
+      } else {
+        starLive.run = resetStarDeed(starLive.run, 'meadow')
+      }
+    } else {
+      starLive.run = resetStarDeed(starLive.run, 'meadow')
+    }
+    if (jumped && starSpot && starSpot.id === 'grove') {
+      const res = performStarAction(starLive.run, 'grove')
+      starLive.run = res.state
+      if (res.progressed) {
+        starLive.pulse.grove = 1
+        fx.emit({ kind: 'sparkle', x: m.x, y: m.y + 0.2, z: m.z, count: 4, power: 0.8 })
+      }
+      if (res.earned) earnStar(res.earned)
+    }
+    if (input.act) {
+      input.act = false
+      const kind = starSpot ? STAR_BY_ID[starSpot.id].deed.kind : null
+      if (starSpot && (kind === 'water' || kind === 'skip' || kind === 'pat' || kind === 'light')) {
+        const res = performStarAction(starLive.run, starSpot.id)
+        starLive.run = res.state
+        if (res.progressed) {
+          starLive.pulse[starSpot.id] = 1
+          m.blush = Math.max(m.blush, 0.6)
+          if (starSpot.id === 'garden') {
+            fx.emit({ kind: 'petal', x: starSpot.at[0], y: starSpot.y + 0.5, z: starSpot.at[1], count: 8, power: 1.15 })
+            mochiAudio.play('splash')
+          } else if (starSpot.id === 'pond') {
+            const target = SKIP_TARGETS[(Math.max(1, Math.ceil(res.progress)) - 1) % SKIP_TARGETS.length]
+            const dx = target[0] - m.x
+            const dz = target[1] - m.z
+            const d = Math.hypot(dx, dz) || 1
+            starLive.skips.push({
+              from: [m.x + (dx / d) * 0.9, m.y + 0.72, m.z + (dz / d) * 0.9],
+              to: [target[0], SKIP_WATER_Y, target[1]],
+              t: 0,
+              landed: false,
+            })
+            mochiAudio.play('boing')
+          } else if (starSpot.id === 'beach') {
+            fx.emit({ kind: 'splash', x: starSpot.at[0], y: starSpot.y + 0.12, z: starSpot.at[1], count: 6, power: 0.75 })
+            mochiAudio.play('thump')
+          } else if (starSpot.id === 'stars') {
+            fx.emit({ kind: 'sparkle', x: starSpot.at[0], y: starSpot.y + 1.6, z: starSpot.at[1], count: 4, power: 0.8 })
+            mochiAudio.play('chirp')
+          }
+        }
+        if (res.earned) earnStar(res.earned)
+      } else {
+        input.feed = true
+      }
+    }
+
     // --- feeding -----------------------------------------------------------------------------
     if (input.feed) {
       input.feed = false
@@ -436,7 +529,29 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     const stepIndex = Math.floor(m.stride / Math.PI)
     if (stepIndex !== m.stepIndex) {
       m.stepIndex = stepIndex
-      if (grounded && v > 0.8 && !m.carried) mochiAudio.play('footstep')
+      if (grounded && v > 0.8 && !m.carried) {
+        mochiAudio.play('footstep')
+        for (let i = 0; i < PUDDLES.length; i++) {
+          const p = PUDDLES[i]
+          if (Math.hypot(m.x - p.x, m.z - p.z) > p.r * 0.82) continue
+          if (now - (tactileLive.puddleAt[i] ?? -9) < 0.5) continue
+          tactileLive.puddleAt[i] = now
+          spawnRipple(m.x, p.y + 0.01, m.z, 0.72, 0.95)
+          fx.emit({ kind: 'splash', x: m.x, y: p.y + 0.05, z: m.z, count: 5, power: 0.75 })
+          mochiAudio.play('splash')
+        }
+        if (onSand(m.x, m.z)) {
+          tactileLive.footprints.push({ x: m.x, y: floor + 0.025, z: m.z, heading: m.heading + Math.PI / 2, age: 0, life: 5.5 })
+          if (tactileLive.footprints.length > 36) tactileLive.footprints.shift()
+        }
+      }
+    }
+    if (grounded && v > RUN_SPEED * 0.72 && !m.carried && now > tactileLive.nextPetal) {
+      const az = zoneAt(m.x, m.y, m.z)
+      if (az === 'garden' || az === 'meadow' || az === 'strawberry') {
+        tactileLive.nextPetal = now + 0.15
+        fx.emit({ kind: 'petal', x: m.x, y: m.y + 0.14, z: m.z, count: 2, power: 0.85 })
+      }
     }
     const gait = Math.min(v / WALK_SPEED, 1.25)
     if (body.current && lean.current) {

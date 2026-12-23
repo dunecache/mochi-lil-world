@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { newlyUnlocked, type AccessoryId } from "./game/progression";
+import { isStarId, type StarId } from "./game/stars";
 import {
   SAVE_KEY,
   SAVE_VERSION,
@@ -44,6 +45,8 @@ interface GameStore extends SaveData {
   feedBerry: () => boolean;
   /** Put an unlocked outfit on or take it off. */
   toggleEquipped: (id: AccessoryId) => void;
+  /** Keep a newly found star. Returns true the first time it is collected. */
+  collectStar: (id: StarId) => boolean;
 }
 
 export const useGameStore = create<GameStore>()(
@@ -85,6 +88,11 @@ export const useGameStore = create<GameStore>()(
               : [...state.equipped, id],
           };
         }),
+      collectStar: (id) => {
+        if (!isStarId(id) || get().stars.includes(id)) return false;
+        set((state) => ({ stars: [...state.stars, id] }));
+        return true;
+      },
     }),
     {
       name: SAVE_KEY,

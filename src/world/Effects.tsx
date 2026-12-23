@@ -49,6 +49,8 @@ const crumbTones = ['#E9B877', '#C98A58', '#FFF1D6', '#EE5F67']
 const magicTones = ['#FFF1B8', '#FFD978', '#D9C4FF', '#FFC7D4']
 const heartTones = ['#F598A5', '#F7B0B9', '#FFD3D8']
 const unlockTones = ['#FFD978', '#F598A5', '#D9C4FF', '#BDEBD8', '#FFF1B8']
+const petalTones = ['#F9B6C8', '#FFF4E2', '#FFD978', '#F48FA2', '#D9C6F6']
+const splashTones = ['#C6EFE8', '#FFFFFF', '#9FD8E8', '#E6F3EE']
 
 const pick = (tones: readonly string[]) => new THREE.Color(tones[(Math.random() * tones.length) | 0])
 
@@ -116,7 +118,7 @@ export function Effects() {
       }
       return
     }
-    const count = burst.count ?? (burst.kind === 'berry' ? 10 : burst.kind === 'crumb' ? 5 : burst.kind === 'unlock' ? 18 : 1)
+    const count = burst.count ?? (burst.kind === 'berry' ? 10 : burst.kind === 'crumb' ? 5 : burst.kind === 'unlock' ? 18 : burst.kind === 'petal' ? 4 : burst.kind === 'splash' ? 7 : 1)
     for (let i = 0; i < count; i++) {
       const a = rand(0, TAU)
       if (burst.kind === 'berry') {
@@ -145,6 +147,24 @@ export function Effects() {
           age: 0, life: rand(0.95, 1.55), size: rand(0.06, 0.12) * power,
           gravity: 2.1, drag: 1.2, twinkle: true, phase: rand(0, TAU),
           color: pick(burst.color ? [burst.color] : unlockTones),
+        })
+      } else if (burst.kind === 'petal') {
+        const speed = rand(0.35, 1.0) * power
+        spawnBit({
+          x: x + rand(-0.18, 0.18), y: y + rand(0, 0.18), z: z + rand(-0.18, 0.18),
+          vx: Math.cos(a) * speed * 0.65, vy: rand(0.4, 1.0) * power, vz: Math.sin(a) * speed * 0.65,
+          age: 0, life: rand(1.1, 1.9), size: rand(0.045, 0.08) * power,
+          gravity: 0.7, drag: 2.2, twinkle: false, phase: rand(0, TAU),
+          color: pick(burst.color ? [burst.color] : petalTones),
+        })
+      } else if (burst.kind === 'splash') {
+        const speed = rand(0.5, 1.4) * power
+        spawnBit({
+          x: x + rand(-0.15, 0.15), y: y + rand(0, 0.08), z: z + rand(-0.15, 0.15),
+          vx: Math.cos(a) * speed * 0.7, vy: rand(0.75, 1.75) * power, vz: Math.sin(a) * speed * 0.7,
+          age: 0, life: rand(0.35, 0.65), size: rand(0.035, 0.07) * power,
+          gravity: 6, drag: 1.2, twinkle: false, phase: 0,
+          color: pick(burst.color ? [burst.color] : splashTones),
         })
       } else {
         spawnBit({

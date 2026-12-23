@@ -3,6 +3,7 @@ import {
   COTTAGE, LIGHTHOUSE, MAIN_PATH, POND_LEVEL, STAIR, STARS, ZONES, beachMask, clearance, inland, onSand, pathEdge, pondDist, pondEdge, rim, stairY, starsGround, starsRim, terrain, zoneById, type XZ,
 } from './layout'
 import { seeded } from './random'
+import { STAR_SIGNS } from './starSpots'
 
 const TAU = Math.PI * 2
 const { hypot, atan2, sin, cos } = Math
@@ -64,6 +65,7 @@ export function plantIsland(density = 1) {
 
   for (const p of PROPS) claim(...p.at, (p.r ?? 0.3) + 0.15)
   for (const s of SIGNS) claim(...s.at, 0.5)
+  for (const s of STAR_SIGNS) claim(...s.at, 0.5)
 
   // --- trees -----------------------------------------------------------------
   const tree = (kind: string, x: number, z: number, s: number) => {
@@ -358,7 +360,7 @@ export function furnitureSolids(): Solid[] {
   const out: Solid[] = []
   for (const line of [...YARD_FENCE, ...FIELD_FENCE]) for (let i = 0; i < line.length - 1; i++) out.push({ a: line[i], b: line[i + 1], r: 0.12 })
   for (const p of PROPS) if (p.r) out.push({ a: p.at, b: p.at, r: p.r })
-  for (const s of SIGNS) {
+  for (const s of [...SIGNS, ...STAR_SIGNS]) {
     const half = s.w > 1.8 ? s.w * 0.34 : 0
     out.push({ a: [s.at[0] - cos(s.ry) * half, s.at[1] + sin(s.ry) * half], b: [s.at[0] + cos(s.ry) * half, s.at[1] - sin(s.ry) * half], r: 0.14 })
   }

@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { srgb } from '../lib/clay'
+import { useGameStore } from '../store'
 import * as B from './builds'
 import { Kit, ball } from './kit'
 import { COTTAGE, DOCK, STAIR, STARS, footing, stairY, starsGround, zoneById, type ZoneId } from './layout'
@@ -136,11 +137,11 @@ export function Pollen() {
 // ---------------------------------------------------------------------------
 // Clouds, smoke, splash, boat, stars
 // ---------------------------------------------------------------------------
-export function Clouds() {
+export function Clouds({ material }: { material?: THREE.Material } = {}) {
   const ref = useRef<THREE.Group>(null)
   const meshes = useMemo(() => {
     const rng = seeded(33)
-    const mat = cloudMaterial()
+    const mat = material ?? cloudMaterial()
     const all = Array.from({ length: 34 }, (_, i) => ({ v: i % 3, a: (i / 34) * TAU + rng.range(-0.12, 0.12), r: rng.range(150, 230), y: i % 2 ? rng.range(9, 30) : rng.range(34, 78), s: rng.range(5.5, 11) }))
     return [0, 1, 2].map((v) => {
       const mine = all.filter((c) => c.v === v)
@@ -257,14 +258,31 @@ export function Stars() {
 
 export function Glow({ at, size, colour, strength = 0.5 }: { at: readonly [number, number, number]; size: number; colour: string; strength?: number }) {
   const material = useMemo(() => new THREE.SpriteMaterial({ map: halo(), color: srgb(colour), opacity: strength, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), [colour, strength])
-  return <sprite position={[at[0], at[1], at[2]]} scale={size} material={material} />
+  return <sprite position={[at[0], at[1], at[2]]} scale={size} material={material} userData={{ baseOpacity: strength }} />
 }
 
-/** Every warm light on the island. */
+/** Every warm light on the island; brightens gently as keepsake stars are found. */
 export function Lights({ world, phone = false }: { world: World; phone?: boolean }) {
   const front = COTTAGE[1] + 3
+  const group = useRef<THREE.Group>(null)
+  const warm = useRef(1)
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 1 / 20)
+    const stars = useGameStore.getState().stars.length
+    warm.current = THREE.MathUtils.damp(warm.current, 1 + (stars / 6) * 0.9, 1.2, dt)
+    const g = group.current
+    if (!g) return
+    g.traverse((o) => {
+      const base = o.userData.baseOpacity as number | undefined
+      if (o instanceof THREE.Sprite && base !== undefined) {
+        ;(o.material as THREE.SpriteMaterial).opacity = Math.min(1, base * warm.current)
+      }
+      const baseI = o.userData.baseIntensity as number | undefined
+      if (o instanceof THREE.PointLight && baseI !== undefined) o.intensity = baseI * warm.current
+    })
+  })
   return (
-    <>
+    <group ref={group}>
       {[-1.87, 1.87].map((x) => (
         <Glow key={x} at={[x, COTTAGE_Y + 1.95, front]} size={3.4} colour="#FFC36B" strength={0.5} />
       ))}
@@ -274,9 +292,9 @@ export function Lights({ world, phone = false }: { world: World; phone?: boolean
         <Glow key={i} at={[l.x + Math.cos(l.ry) * 0.5, l.y + 1.66, l.z - Math.sin(l.ry) * 0.5]} size={1.7} colour="#FFD08A" strength={0.42} />
       ))}
       <Glow at={[STARS.x + 1.2, STARS.y + 5, STARS.z - 1.6]} size={11} colour="#D9B8FF" strength={0.22} />
-      {!phone && <pointLight position={[0, COTTAGE_Y + 1.8, front + 1]} color="#FFC57A" intensity={5} distance={6} decay={1.6} />}
-      {!phone && <pointLight position={[STARS.x, STARS.y + 4, STARS.z + 1]} color="#D3B2FF" intensity={3.2} distance={9} decay={1.4} />}
-    </>
+      {!phone && <pointLight position={[0, COTTAGE_Y + 1.8, front + 1]} color="#FFC57A" intensity={5} distance={6} decay={1.6} userData={{ baseIntensity: 5 }} />}
+      {!phone && <pointLight position={[STARS.x, STARS.y + 4, STARS.z + 1]} color="#D3B2FF" intensity={3.2} distance={9} decay={1.4} userData={{ baseIntensity: 3.2 }} />}
+    </group>
   )
 }
 

@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState, type PointerEvent as Press, type ReactNode } from 'react'
 import { FaceIcon } from '../components/icons'
 import { ACCESSORY_ORDER, UNLOCK_THRESHOLDS, type AccessoryId } from '../game/progression'
+import {
+  STAR_BOOK_ENTRIES,
+  STAR_BY_ID,
+  STAR_DEFS,
+  idleHintDue,
+  nextStarDef,
+  starCount,
+  warmthFor,
+  type StarId,
+} from '../game/stars'
 import { useGameStore } from '../store'
 import { ZONES, zoneById, type ZoneId } from './layout'
 import { drawMap, onMap } from './paint'
+import { spotForDeed } from './starSpots'
 import { input, live, useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
 
@@ -381,9 +392,287 @@ function Wardrobe({ onClose }: { onClose: () => void }) {
   )
 }
 
+
+// ---------------------------------------------------------------------------
+// Keepsake stars, card, Star Book, gentle hints and spot action
+// ---------------------------------------------------------------------------
+const STAR_ZONE: Record<StarId, ZoneId> = {
+  garden: 'garden',
+  meadow: 'meadow',
+  grove: 'grove',
+  pond: 'pond',
+  beach: 'beach',
+  stars: 'stars',
+}
+
+function StarIcon({ className = '', filled = true }: { className?: string; filled?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        d="M12 2.600l2.900 5.900 6.500.950-4.700 4.580 1.110 6.470L12 17.450 6.190 20.5 7.3 14.03 2.6 9.45l6.5-.95z"
+        fill={filled ? '#FFD56E' : '#E7DCCB'}
+        stroke={filled ? '#E3A94A' : '#CBBBA4'}
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      {filled && <path d="M12 6.4l1.3 2.7 2.9.4-2.1 2.1.5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2.1 2.9-.4z" fill="#FFF4C8" />}
+    </svg>
+  )
+}
+
+function StarArt({ id, locked = false, className = '' }: { id: StarId; locked?: boolean; className?: string }) {
+  return (
+    <div className={`relative grid place-items-center overflow-hidden rounded-[28px] ${locked ? 'bg-[#EFE6D8]' : 'bg-gradient-to-br from-[#FFF4D8] via-[#FFE9D6] to-[#E7EFF8]'} ${className}`}>
+      {!locked && (
+        <>
+          <span className="absolute left-3 top-3 size-2 rounded-full bg-white/80" />
+          <span className="absolute right-5 top-5 size-1.5 rounded-full bg-white/80" />
+          <span className="absolute bottom-4 left-7 size-1.5 rounded-full bg-white/70" />
+        </>
+      )}
+      {locked ? (
+        <div className="grid size-[72px] place-items-center rounded-full border-[1.5px] border-dashed border-[#CEBFA9] bg-[#F6EFE3]">
+          <StarIcon className="size-11 opacity-45 grayscale" filled={false} />
+        </div>
+      ) : (
+        <>
+          <ZoneIcon id={STAR_ZONE[id]} className="w-[62%] drop-shadow-[0_4px_0_rgba(180,140,90,0.12)]" />
+          <span className="absolute bottom-2.5 right-2.5 grid size-9 place-items-center rounded-full border-[1.5px] border-[#F1D9A8] bg-card/90">
+            <StarIcon className="size-6" />
+          </span>
+        </>
+      )}
+    </div>
+  )
+}
+
+function StarCard({ id, onClose }: { id: StarId; onClose: () => void }) {
+  const def = STAR_BY_ID[id]
+  const count = useGameStore((s) => starCount(s.stars))
+  const openBook = useIslandStore((s) => s.openStarBook)
+  const close = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    close.current?.focus()
+  }, [])
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-40 grid place-items-center bg-[#4a2a2540] p-4 backdrop-blur-[3px]" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="star-card-title"
+        className="panel star-card w-full max-w-[430px] p-5 sm:p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-cocoa-soft">Keepsake star {count} of {STAR_DEFS.length}</span>
+          <StarIcon className="size-7" />
+        </div>
+        <StarArt id={id} className="mt-3 aspect-[16/10] w-full" />
+        <p className="pt-4 text-[13px] font-semibold uppercase tracking-wide text-[#C27B5E]">{def.place}</p>
+        <h2 id="star-card-title" className="font-display text-[27px] font-semibold leading-tight">{def.title}</h2>
+        <p className="pt-1.5 text-[15px] leading-snug text-cocoa-soft">{def.caption}</p>
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={openBook}
+            className="key px-4 py-2.5 font-display text-[15px] font-semibold"
+          >
+            Open Star Book
+          </button>
+          <button ref={close} type="button" onClick={onClose} className="coral-btn px-5 py-2.5 font-display text-[15px] font-semibold">
+            Keep it close
+          </button>
+        </div>
+        <p className="pt-3 text-center text-[12px] text-cocoa-soft">Press Enter or Escape to close</p>
+      </div>
+    </div>
+  )
+}
+
+function StarBook({ onClose }: { onClose: () => void }) {
+  const stars = useGameStore((s) => s.stars)
+  const count = starCount(stars)
+  const warm = warmthFor(stars)
+  const close = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    close.current?.focus()
+  }, [])
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-30 grid place-items-center bg-[#4a2a2533] p-3 backdrop-blur-[2px] sm:p-5" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="star-book-title"
+        className="panel max-h-[calc(100dvh-24px)] w-full max-w-[860px] overflow-y-auto p-4 sm:p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-cocoa-soft">Keepsake moments</p>
+            <h2 id="star-book-title" className="font-display text-[26px] font-semibold leading-tight">Star Book</h2>
+            <p className="pt-1 text-[14px] leading-snug text-cocoa-soft">
+              Six small wonders from around the island. {count} of {STAR_DEFS.length} gathered{warm.doorUnlocked ? ' — the cottage door is open.' : '.'}
+            </p>
+          </div>
+          <button ref={close} type="button" onClick={onClose} aria-label="Close Star Book" className="key grid size-10 shrink-0 place-items-center">
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {STAR_BOOK_ENTRIES.map((def, i) => {
+            const known = stars.includes(def.id)
+            return (
+              <article
+                key={def.id}
+                className={`rounded-3xl border-[1.5px] p-3 ${known ? 'border-line bg-card' : 'border-dashed border-[#D8CBB8] bg-[#FBF5EA]'}`}
+              >
+                <StarArt id={def.id} locked={!known} className="aspect-[16/10] w-full" />
+                {known ? (
+                  <>
+                    <p className="pt-3 text-[11px] font-semibold uppercase tracking-wide text-[#C27B5E]">{def.place}</p>
+                    <h3 className="font-display text-[18px] font-semibold leading-tight">{def.title}</h3>
+                    <p className="pt-1 text-[13px] leading-snug text-cocoa-soft">{def.caption}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="pt-3 text-[11px] font-semibold uppercase tracking-wide text-cocoa-soft">Page {i + 1} of {STAR_DEFS.length}</p>
+                    <h3 className="font-display text-[18px] font-semibold leading-tight text-cocoa-soft">Still undiscovered</h3>
+                    <p className="pt-1 text-[13px] leading-snug text-cocoa-soft">A keepsake star is waiting somewhere quiet on the island.</p>
+                  </>
+                )}
+              </article>
+            )
+          })}
+        </div>
+        {warm.doorUnlocked && (
+          <p className="mt-4 rounded-2xl border-[1.5px] border-[#F1D9A8] bg-[#FFF6E4] px-4 py-3 text-center font-display text-[16px] font-semibold text-[#8A5B3B]">
+            The cottage door is open.
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SpotAction() {
+  const [id, setId] = useState<StarId | null>(null)
+  const mode = useIslandStore((s) => s.mode)
+  useEffect(() => {
+    let current: StarId | null = null
+    const check = () => {
+      const spot = useIslandStore.getState().mode === 'walk' ? spotForDeed(live.x, live.z, live.y, useGameStore.getState().stars) : null
+      const next = spot?.id ?? null
+      if (next !== current) {
+        current = next
+        setId(next)
+      }
+    }
+    check()
+    live.listeners.add(check)
+    return () => {
+      live.listeners.delete(check)
+    }
+  }, [mode])
+  if (!id || mode !== 'walk') return null
+  const def = STAR_BY_ID[id]
+  const k = def.deed.kind
+  const interactive = k === 'water' || k === 'skip' || k === 'pat' || k === 'light'
+  return (
+    <div className="panel pointer-events-auto flex items-center gap-2 py-2 pl-3 pr-2">
+      <span className="text-[13px] leading-tight">
+        <span className="block font-display text-[15px] font-semibold">{def.deed.verb}</span>
+        <span className="block text-[12px] text-cocoa-soft">{interactive ? def.deed.note : k === 'stand' ? 'Stand still and let the meadow settle' : 'Hop on the mossy floor'}</span>
+      </span>
+      {interactive ? (
+        <button type="button" onClick={() => (input.act = true)} className="coral-btn shrink-0 px-3.5 py-2 font-display text-[14px] font-semibold">
+          Do it
+        </button>
+      ) : k === 'bounce' ? (
+        <button type="button" onPointerDown={() => (input.hop = true)} className="key shrink-0 px-3.5 py-2 font-display text-[14px] font-semibold">
+          Hop
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+function IdleHint() {
+  const mode = useIslandStore((s) => s.mode)
+  const stars = useGameStore((s) => s.stars)
+  const lifetime = useGameStore((s) => s.lifetimeBerries)
+  const fed = useGameStore((s) => s.fedCount)
+  const found = useIslandStore((s) => s.found)
+  const here = useIslandStore((s) => s.here)
+  const [hint, setHint] = useState<string | null>(null)
+  const since = useRef<number | null>(null)
+  const key = `${stars.join(',')}|${lifetime}|${fed}|${found.length}|${here}`
+  useEffect(() => {
+    since.current = null
+    setHint(null)
+  }, [key])
+  useEffect(() => {
+    const tick = () => {
+      const st = useIslandStore.getState()
+      if (since.current === null) since.current = performance.now()
+      if (st.mode !== 'walk' || st.starCard || st.starBookOpen) {
+        since.current = performance.now()
+        return
+      }
+      const have = useGameStore.getState().stars
+      if (have.length >= STAR_DEFS.length) {
+        setHint(null)
+        return
+      }
+      if (idleHintDue((performance.now() - since.current) / 1000)) {
+        setHint(nextStarDef(have)?.hint ?? null)
+      }
+    }
+    const t = setInterval(tick, 1000)
+    return () => clearInterval(t)
+  }, [mode, key])
+  useEffect(() => {
+    if (!hint) return
+    const t = setTimeout(() => {
+      setHint(null)
+      since.current = performance.now()
+    }, 14000)
+    return () => clearTimeout(t)
+  }, [hint])
+  if (!hint || mode !== 'walk') return null
+  return (
+    <div aria-live="polite" className="pointer-events-none absolute inset-x-3 bottom-[170px] flex justify-center sm:bottom-[116px]">
+      <div className="panel arrive flex max-w-[440px] items-start gap-2.5 px-4 py-2.5">
+        <StarIcon className="mt-0.5 size-5 shrink-0" />
+        <p className="text-[13.5px] leading-snug">
+          <span className="font-display font-semibold">A little hint</span>
+          <span className="block text-cocoa-soft">{hint}</span>
+        </p>
+        <button
+          type="button"
+          aria-label="Dismiss hint"
+          onClick={() => {
+            setHint(null)
+            since.current = performance.now()
+          }}
+          className="pointer-events-auto ml-1 grid size-6 shrink-0 place-items-center rounded-full text-cocoa-soft hover:bg-cream"
+        >
+          <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function IslandUI({ grown }: { grown: boolean }) {
-  const { mode, place, ready, found, moved, visit, walk } = useIslandStore()
+  const { mode, place, ready, found, moved, visit, walk, starCard, starBookOpen } = useIslandStore()
   const inventory = useGameStore((s) => s.inventory)
+  const stars = useGameStore((s) => s.stars)
+  const starTotal = starCount(stars)
+  const warm = warmthFor(stars)
   const [mapOpen, setMapOpen] = useState(false)
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
   const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
@@ -391,13 +680,28 @@ export function IslandUI({ grown }: { grown: boolean }) {
   const rail = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (!starCard) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') return
+      if (e.target instanceof HTMLButtonElement && e.key !== 'Escape') return
+      e.preventDefault()
+      useIslandStore.getState().dismissStarCard()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [starCard])
+
+  useEffect(() => {
     rail.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
   }, [place])
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (wardrobeOpen) setWardrobeOpen(false)
-      else if (useIslandStore.getState().mode === 'walk') visit(null)
+      const st = useIslandStore.getState()
+      if (st.starCard) st.dismissStarCard()
+      else if (st.starBookOpen) st.closeStarBook()
+      else if (wardrobeOpen) setWardrobeOpen(false)
+      else if (st.mode === 'walk') visit(null)
     }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
@@ -434,12 +738,28 @@ export function IslandUI({ grown }: { grown: boolean }) {
           </div>
           <button
             type="button"
+            onClick={() => useIslandStore.getState().openStarBook()}
+            aria-label={`${starTotal} of ${STAR_DEFS.length} keepsake stars, open Star Book`}
+            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
+          >
+            <StarIcon className="size-5" />
+            <span>{starTotal}/{STAR_DEFS.length}</span>
+            <span className="hidden sm:inline">stars</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setWardrobeOpen(true)}
             className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
           >
             <OutfitIcon id="flower_crown" className="size-5" />
             Wardrobe
           </button>
+          {warm.doorUnlocked && (
+            <div className="panel flex items-center gap-1.5 py-1.5 pl-2.5 pr-3.5 text-[13px] font-semibold text-[#8A5B3B]">
+              <span className="size-2 rounded-full bg-[#FFD56E] shadow-[0_0_0_3px_#FFE9B0]" />
+              Cottage door open
+            </div>
+          )}
         </div>
       </header>
 
@@ -495,6 +815,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
               </div>
             )}
             <div className="pointer-events-auto flex flex-col items-end gap-3">
+              <SpotAction />
               {inventory > 0 && (
                 <button
                   type="button"
@@ -551,7 +872,10 @@ export function IslandUI({ grown }: { grown: boolean }) {
           </div>
         )}
       </div>
+      <IdleHint />
       {wardrobeOpen && <Wardrobe onClose={() => setWardrobeOpen(false)} />}
+      {starBookOpen && <StarBook onClose={() => useIslandStore.getState().closeStarBook()} />}
+      {starCard && <StarCard id={starCard} onClose={() => useIslandStore.getState().dismissStarCard()} />}
     </div>
   )
 }

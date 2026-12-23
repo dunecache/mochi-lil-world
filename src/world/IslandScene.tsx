@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor, PerspectiveCamera } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
@@ -13,27 +13,39 @@ import { Outfits } from './Outfits'
 import { PALETTE, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
 import { useIslandStore } from './useIslandStore'
 import { getWorld, type World } from './world'
+import { StarWorld, Tactile } from './StarWorld'
+import { starCount } from '../game/stars'
+import { atmosphereFor } from './lighting'
+import { useGameStore } from '../store'
 
-function Island({ world }: { world: World }) {
-  const m = useMemo(() => {
-    const solid = islandClay({ side: THREE.DoubleSide })
-    const plain = islandClay()
-    const foliage = islandClay({ foliage: true })
-    const fluff = cloudMaterial(0.2)
-    for (const { kind, mesh } of world.flocks) mesh.material = kind === 'cloudStep' ? fluff : mesh.userData.foliage ? foliage : plain
-    world.lampSolid.material = plain
-    world.lampGlow.material = glowMaterial('#FFD488', 1.2)
-    return {
-      solid,
-      top: islandClay({ map: world.painted.texture, yields: false }),
-      edge: islandClay({ yields: false }),
-      glow: glowMaterial('#FFCF7D', 1.22),
-      sea: seaMaterial(),
-      pond: pondMaterial(),
-      sky: skyMaterial(),
-      signs: new THREE.MeshLambertMaterial({ map: world.signs.texture, transparent: true, polygonOffset: true, polygonOffsetFactor: -1 }),
-    }
-  }, [world])
+function createView(world: World) {
+  const solid = islandClay({ side: THREE.DoubleSide })
+  const plain = islandClay()
+  const foliage = islandClay({ foliage: true })
+  const view = {
+    solid,
+    plain,
+    foliage,
+    top: islandClay({ map: world.painted.texture, yields: false }),
+    edge: islandClay({ yields: false }),
+    glow: glowMaterial('#FFCF7D', 1.22),
+    lampGlow: glowMaterial('#FFD488', 1.25),
+    sea: seaMaterial(),
+    pond: pondMaterial(),
+    sky: skyMaterial(),
+    cloud: cloudMaterial(0.4),
+    signs: new THREE.MeshLambertMaterial({ map: world.signs.texture, transparent: true, polygonOffset: true, polygonOffsetFactor: -1 }),
+  }
+  for (const { kind, mesh } of world.flocks) mesh.material = kind === 'cloudStep' ? view.cloud : mesh.userData.foliage ? foliage : plain
+  world.lampSolid.material = plain
+  world.lampGlow.material = view.lampGlow
+  return view
+}
+
+type View = ReturnType<typeof createView>
+
+function Island({ world, view }: { world: World; view: View }) {
+  const m = view
   // Grass and clover are thinner than a pixel from across the island, so only the near patches are drawn.
   const tufts = useMemo(() => {
     const list = world.flocks.filter(({ kind }) => /^(grass|clover|dune)/.test(kind)).map(({ mesh }) => mesh)
@@ -73,25 +85,73 @@ function Island({ world }: { world: World }) {
   )
 }
 
+/** Smoothly warms the whole palette from morning through golden hour to dusk. */
+function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.DirectionalLight | null>; hemi: RefObject<THREE.HemisphereLight | null> }) {
+  const scene = useThree((s) => s.scene)
+  const warm = useRef(0)
+  const applied = useRef(-1)
+  const c = useMemo(() => new THREE.Color(), [])
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 1 / 20)
+    const target = starCount(useGameStore.getState().stars)
+    warm.current = THREE.MathUtils.damp(warm.current, target, 0.45, dt)
+    if (applied.current >= 0 && Math.abs(warm.current - applied.current) < 0.002) return
+    applied.current = warm.current
+    const a = atmosphereFor(warm.current)
+    const sky = view.sky as THREE.ShaderMaterial
+    sky.uniforms.uTop.value.setStyle(a.top, THREE.SRGBColorSpace)
+    sky.uniforms.uMid.value.setStyle(a.mid, THREE.SRGBColorSpace)
+    sky.uniforms.uLow.value.setStyle(a.low, THREE.SRGBColorSpace)
+    sky.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
+    const sea = view.sea as THREE.ShaderMaterial
+    sea.uniforms.uDeep.value.setStyle(a.deep, THREE.SRGBColorSpace)
+    sea.uniforms.uMid.value.setStyle(a.water, THREE.SRGBColorSpace)
+    sea.uniforms.uShallow.value.setStyle(a.shallow, THREE.SRGBColorSpace)
+    sea.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
+    const pond = view.pond as THREE.ShaderMaterial
+    pond.uniforms.uMid.value.setStyle(a.pond, THREE.SRGBColorSpace)
+    pond.uniforms.uLight.value.setStyle(a.pondLight, THREE.SRGBColorSpace)
+    pond.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
+    const cloud = view.cloud as THREE.ShaderMaterial
+    cloud.uniforms.uSun.value.setStyle(a.cloudSun, THREE.SRGBColorSpace)
+    cloud.uniforms.uShade.value.setStyle(a.cloudShade, THREE.SRGBColorSpace)
+    cloud.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
+    if (scene.fog instanceof THREE.Fog) scene.fog.color.setStyle(a.fog, THREE.SRGBColorSpace)
+    c.setStyle(a.glow, THREE.SRGBColorSpace).multiplyScalar(1.22 + 0.28 * (warm.current / 6))
+    view.glow.color.copy(c)
+    c.setStyle(a.lamp, THREE.SRGBColorSpace).multiplyScalar(a.lampPower)
+    view.lampGlow.color.copy(c)
+    if (sun.current) {
+      sun.current.color.setStyle(a.sun, THREE.SRGBColorSpace)
+      sun.current.intensity = a.sunIntensity
+    }
+    if (hemi.current) {
+      hemi.current.color.setStyle(a.hemiSky, THREE.SRGBColorSpace)
+      hemi.current.groundColor.setStyle(a.hemiGround, THREE.SRGBColorSpace)
+      hemi.current.intensity = a.hemiIntensity
+    }
+  })
+  return null
+}
+
 /** Low-end touch devices need a much lighter renderer: no MSAA bloom, PCF instead of VSM. */
 const isPhone = () => window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
 
 /** Low, warm sun. The island never moves, so its shadow map is drawn once and kept. */
-function Sun({ phone }: { phone: boolean }) {
-  const light = useRef<THREE.DirectionalLight>(null)
+function Sun({ phone, sun, hemi }: { phone: boolean; sun: RefObject<THREE.DirectionalLight | null>; hemi: RefObject<THREE.HemisphereLight | null> }) {
   const small = useThree((s) => s.size.width < 900)
   const mapSize: [number, number] = phone ? [1024, 1024] : small ? [2048, 2048] : [4096, 4096]
   useEffect(() => {
-    const s = light.current?.shadow
+    const s = sun.current?.shadow
     if (!s) return
     s.autoUpdate = false
     s.needsUpdate = true
-  }, [])
+  }, [sun])
   return (
     <>
-      <hemisphereLight args={['#EAF3FF', '#F6E2C4', 1.86]} />
+      <hemisphereLight ref={hemi} args={['#EAF3FF', '#F6E2C4', 1.86]} />
       <directionalLight
-        ref={light}
+        ref={sun}
         position={[-46, 62, 50]}
         color="#FFF0D0"
         intensity={1.85}
@@ -129,6 +189,9 @@ function Handle({ onLost }: { onLost?: () => void }) {
 
 export default function IslandScene({ onLost }: { onLost?: () => void }) {
   const world = getWorld()
+  const view = useMemo(() => createView(world), [world])
+  const sun = useRef<THREE.DirectionalLight>(null)
+  const hemi = useRef<THREE.HemisphereLight>(null)
   const phone = useMemo(isPhone, [])
   // Sharp by default; steps down on machines that cannot keep up.
   const [sharp, setSharp] = useState(phone ? 1.15 : 1.75)
@@ -159,10 +222,11 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <fog attach="fog" args={[srgb(PALETTE.haze), 95, 360]} />
       <PerspectiveCamera makeDefault fov={36} near={0.3} far={900} />
       <Handle onLost={onLost} />
-      <Sun phone={phone} />
-      <Island world={world} />
+      <Sun phone={phone} sun={sun} hemi={hemi} />
+      <Climate view={view} sun={sun} hemi={hemi} />
+      <Island world={world} view={view} />
       <Lights world={world} phone={phone} />
-      <Clouds />
+      <Clouds material={view.cloud} />
       <Puffs splash={world.water.splash} />
       <Boat />
       <Stars />
@@ -172,6 +236,8 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <Berries />
       <Outfits />
       <Effects />
+      <StarWorld />
+      <Tactile />
       <Suspense fallback={null}>
         <Explorer solids={world.solids} />
       </Suspense>

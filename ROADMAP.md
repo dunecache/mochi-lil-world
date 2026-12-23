@@ -130,18 +130,20 @@ Done when: unlocks work and survive reload; wardrobe looks on-brand; berry regro
 ## Milestone 6 — Secrets, stars and star book
 
 Tasks:
-- [ ] Six keepsake stars with their obtainable conditions and visual rewards (spec 7).
-- [ ] Pickup animation + sound stub + particle burst + star card UI (keyboard dismissable).
-- [ ] Star Book screen: unlocked illustrations with neutral in-world captions, locked silhouettes.
-- [ ] Rework the six stars into place-specific "keepsake moments" earned by a small deed, not just arrival: garden water flowers → bloom; meadow stand still → butterflies land; grove bounce on mushrooms; pond skip stones / bridge bounce; beach sandcastle or puddle; stars light lanterns / trace a constellation. Cards use neutral in-world captions only; no personal text.
-- [ ] World visibly warms with each star and persists in the save: lanterns light, more blooms appear, lighting drifts morning → golden hour → dusk, fireflies at 6/6.
-- [ ] Diegetic guidance: a guide butterfly drifts toward the nearest undiscovered wonder; a distant sparkle marks each star; signposts hint without a quest marker.
-- [ ] Small tactile path life: splashable puddles, petals bursting when running through flowers, footprints in sand, grass swaying near Mochi.
-- [ ] HUD: stars 0/6, berries, gentle hint after 90 s without progress.
-- [ ] Door unlocked when 6/6 stars.
-- [ ] Tests: all 6 obtainable from fresh save; save round trip.
+- [x] Six keepsake stars with their obtainable conditions and visual rewards (spec 7).
+- [x] Pickup animation + sound stub + particle burst + star card UI (keyboard dismissable).
+- [x] Star Book screen: unlocked illustrations with neutral in-world captions, locked silhouettes.
+- [x] Rework the six stars into place-specific "keepsake moments" earned by a small deed, not just arrival: garden water flowers → bloom; meadow stand still → butterflies land; grove bounce on mushrooms; pond skip stones / bridge bounce; beach sandcastle or puddle; stars light lanterns / trace a constellation. Cards use neutral in-world captions only; no personal text.
+- [x] World visibly warms with each star and persists in the save: lanterns light, more blooms appear, lighting drifts morning → golden hour → dusk, fireflies at 6/6.
+- [x] Diegetic guidance: a guide butterfly drifts toward the nearest undiscovered wonder; a distant sparkle marks each star; signposts hint without a quest marker.
+- [x] Small tactile path life: splashable puddles, petals bursting when running through flowers, footprints in sand, grass swaying near Mochi.
+- [x] HUD: stars 0/6, berries, gentle hint after 90 s without progress.
+- [x] Door unlocked when 6/6 stars.
+- [x] Tests: all 6 obtainable from fresh save; save round trip.
 
 Done when: fresh save can collect all 6; star book matches the in-game star list; screenshots of each card.
+
+Verified in the browser (phone tier, 500×760): all six deeds earn their star and card, cards dismiss with Enter/Escape/Space, Star Book shows unlocked entries and locked silhouettes, 6/6 shows the door-open chip and survives reload, the 90 s idle hint appears, and the touch "Do it" button works. Card screenshots: `art/previews/m6-card-{garden,meadow,grove,pond,beach,stars}.png`; extras: `m6-star-book.png`, `m6-warm-6.png`, `m6-hint.png`. `pnpm build` and `pnpm test` (90 tests / 15 files) pass.
 
 ## Milestone 7 — Beach hamster-ball course
 
