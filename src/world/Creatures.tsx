@@ -1,4 +1,5 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useQualityStore } from '../quality/store'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CREATURE_DEFS, createCreatureSim, reactCreature, stepCreature, type CreatureDef, type CreatureSim } from '../game/creatures'
@@ -89,6 +90,13 @@ export function Creatures() {
     return entries
   }, [material])
   const simAcc = useRef(new Float32Array(CREATURE_DEFS.length))
+  // Low quality draws fewer creatures per species (the sim still ticks all
+  // of them cheaply, so raising quality later just reveals the rest).
+  const level = useQualityStore((s) => s.level)
+  useEffect(() => {
+    const share = level === 'low' ? 0.6 : 1
+    for (const entry of species) entry.mesh.count = Math.max(1, Math.ceil(entry.defs.length * share))
+  }, [level, species])
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3() }), [])
 
   const poke = (entry: (typeof species)[number], index: number) => {

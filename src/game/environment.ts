@@ -116,6 +116,11 @@ export const REGION_TINTS: Record<string, string> = {
   garden: '#DFF3C8',
   strawberry: '#FFC9C9',
   cottage: '#FFE4C4',
+  'whispering-meadow': '#E4E8A8',
+  'mushroom-forest': '#6FA98B',
+  'crystal-creek': '#A8DCF0',
+  'hidden-blue': '#7FB8E8',
+  'ancient-hollow': '#A9B8C8',
 }
 
 export const tintForRegion = (regionId: string | null | undefined): string | null =>

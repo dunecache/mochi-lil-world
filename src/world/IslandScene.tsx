@@ -55,6 +55,28 @@ function createView(world: World) {
 
 type View = ReturnType<typeof createView>
 
+/**
+ * The Whispering Meadow windmill sails: one small mesh turning with the
+ * live wind (Phase 6 sim). Calm/reduced-motion settings slow it to a drift.
+ */
+function WindmillRotor({ world, material }: { world: World; material: THREE.Material }) {
+  const ref = useRef<THREE.Mesh>(null)
+  const spin = useRef(0)
+  const calm = useMemo(() => calmMotion(), [])
+  useFrame((_, delta) => {
+    const mesh = ref.current
+    if (!mesh) return
+    const dt = Math.min(delta, 0.05)
+    spin.current -= dt * (0.35 + envLive.state.wind * 1.5) * (calm ? 0.12 : 1)
+    mesh.rotation.z = spin.current
+  })
+  return (
+    <group position={world.windmillHub} rotation-y={world.windmillYaw}>
+      <mesh ref={ref} geometry={world.windmillRotor} material={material} castShadow />
+    </group>
+  )
+}
+
 function Island({ world, view, tuftDistance }: { world: World; view: View; tuftDistance: number }) {
   const m = view
   const furnitureRefs = useRef(new Map<string, THREE.Mesh>())
@@ -74,16 +96,23 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       const limit = /^(grass|clover|dune)/.test(kind) ? tuftDistance : 115
       mesh.visible = look || camera.position.distanceTo(s.center) - s.radius < limit
     }
-    for (const { zone } of world.furniture.solids) {
+    for (const { zone, geometry } of world.furniture.solids) {
       const mesh = furnitureRefs.current.get(zone)
       if (!mesh) continue
       const at = zoneById[zone].view.look
       const d = Math.hypot(camera.position.x - at[0], camera.position.z - at[2])
       // Hysteresis: loads inside 90, unloads beyond 125, steady between —
       // no popping when the camera hovers at the boundary.
-      const state = nextStreamState(streamStates.current.get(zone) ?? 'loaded', d)
+      const prev = streamStates.current.get(zone) ?? 'loaded'
+      const state = nextStreamState(prev, d)
       streamStates.current.set(zone, state)
       mesh.visible = look || state === 'loaded'
+      // GPU disposal on unload: furniture geometries are unique per zone,
+      // so releasing their GL buffers while far frees real GPU memory.
+      // Three re-uploads automatically from the retained CPU attributes
+      // when the zone loads again — no rebuild hitch. (Flock geometries
+      // are shared across chunks and are never disposed.)
+      if (state === 'far' && prev === 'loaded' && !look) geometry.dispose()
     }
   })
   return (
@@ -97,6 +126,9 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       <mesh geometry={world.top} material={m.top} receiveShadow castShadow />
       <mesh geometry={world.edge} material={m.edge} receiveShadow />
       <mesh geometry={world.water.geometry} material={m.pond} />
+      <mesh geometry={world.creekWater} material={m.pond} />
+      <mesh geometry={world.hiddenWater} material={m.pond} />
+      <WindmillRotor world={world} material={m.solid} />
       {world.furniture.solids.map(({ zone, geometry }) => (
         <mesh
           key={zone}

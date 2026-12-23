@@ -124,11 +124,73 @@ straight to the error screen.
   with the lazy bloom chunk confirmed in output. Browser/e2e execution
   remains impossible in this sandbox; no real-device testing done.
 
+## Started phases completed · 2026-12-23 (follow-up 2)
+
+- **#2 complete for the island**: hysteresis streaming lifecycle drives
+  culling, and unload now also disposes the zone's furniture GPU buffers
+  (Three re-uploads from CPU attributes on return). Remaining-by-design:
+  per-biome asset disposal arrives with Phase 4's separate regions.
+- **#3 complete for the island roster**: 4 species (rabbit/bird/duck/frog)
+  on the shared FSM, distance-tiered tick rates, quality-scaled instance
+  counts. Fish arrive with Phase 5.
+- **#6 complete for the island**: day/night cycle, clear/breeze/rain
+  weather, wind-driven foliage, per-region tints. New-biome atmospheres
+  arrive with Phase 4.
+- **#7 complete for the island**: creatures, places, collectibles, POIs
+  and weather entries (25 total), persisted. Biome/underwater entries
+  arrive with Phases 4/5.
+- **#8 budgets, measured from the production build**: initial download
+  ≈ 480 KB gzipped JS/CSS/fonts + 3.9 MB model GLBs ≈ **4.4 MB < 5 MB
+  target** (unused Sculta GLBs in `public/models` are never fetched, so
+  the 6.8 MB `dist` size is not the download size). Draw calls in walk
+  mode are bounded by region culling; whole-island overview remains
+  above the 100-call aspiration (owner-approved for triangle count in
+  DECISIONS.md). Still unverifiable here: Playwright execution and
+  real-device thermals — needs a machine with a browser.
+
+## Phase 4a foundation — five biome discs (2026-12-23)
+
+- Five new zones/discs beyond the rim: Whispering Meadow, Mushroom Forest,
+  Crystal Creek, Hidden Blue, Ancient Hollow (`BIOMES` in `layout.ts`),
+  each with its own `biomeGround` profile, reached by stone causeways
+  (`GATEWAYS`; cloud steps for Ancient Hollow from Mushroom Forest).
+- `terrain()` blends discs via `biomeGround` (single height source);
+  `footing()` gains gateway + disc branches. Hidden Blue is a crater
+  lagoon: dry lip shore + centre islet, moat between them is deep water
+  (blocked on foot until Phase 5 swimming — not faked).
+- Disc meshes, causeway stones, creek ribbon + lagoon water, crystal
+  flora species, per-disc scatter planting, gateway signs/props,
+  residents (creatures), region atmosphere tints, and journal POIs wired.
+- Regions/UI: 13 regions, biome colours/icons, island map pins for biomes
+  filtered off-chart. Tests updated to the 13-zone world (118 passing,
+  incl. new gateway-landing test). tsc clean, lint 0 errors, build OK.
+- Still pending in Phase 4: per-biome signature content passes (hero
+  trees/shrines), Playwright + real-device verification (no browser in
+  sandbox), and Phase 5 swimming for the lagoon moat.
+
+## Phase 4 — Whispering Meadow signature pass (2026-12-23)
+
+- Landmarks on the gusty ridge: a cream stone windmill (merged into the
+  whispering-meadow lot, fantail vane, stone skirt) whose four sails are a
+  single mesh spun in `IslandScene` at a speed following the live Phase 6
+  wind (`envLive.state.wind`); reduced-motion slows it to a drift.
+- The leaning hero tree (scaled shade tree) above a picnic spot, a stone
+  path (`MEADOW_PATH`) from the causeway landing to the windmill, and five
+  ribbon poles whose strips sway via per-vertex `aSway` in the shared clay
+  shader — no per-frame CPU cost.
+- Planting enriched (more wildflowers/tall swaying grass), scatter keeps
+  clear of the landmarks, windmill/hero tree registered as movement solids.
+  Journal POI blurb now names the windmill. Tests: 119 passing (new
+  landmark-footing test); tsc/build/lint clean; dev server HTTP 200.
+  Visual check still pending a browser environment (sandbox has none).
+
 ## Not yet done (honest status)
 
-- Phase 3 reusable creature FSM, Phase 4 biome geometry, Phase 5 swimming,
-  Phase 6 day/night + weather, Phase 7 journal expansion beyond the Star
-  Book: not implemented. Planned biomes exist only as region data.
-- Whole-island view still exceeds the 100-call / 200k-triangle budget
-  (pre-existing, owner-approved for triangles; see DECISIONS.md).
-- Bundle is ~6.6 MB vs the 5 MB target; needs model/font diet in Phase 8.
+- Phase 4 per-biome signature content (hero landmarks, bespoke props)
+  and Phase 5 swimming: not implemented. Biome foundations (discs,
+  causeways, planting, residents, tints, POIs) shipped in 4a above.
+- Whole-island overview still exceeds the 100-call / 200k-triangle
+  aspiration (pre-existing, owner-approved for triangles; see DECISIONS.md).
+  Initial download meets the 5 MB budget (see Phase 8 note above).
+- Playwright execution and real-device testing still pending an
+  environment with a browser.

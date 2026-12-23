@@ -4,7 +4,7 @@ import * as B from './builds'
 import * as F from './flora'
 import { freshWater, islandEdge, islandTop } from './ground'
 import { Kit, ball, box } from './kit'
-import { COTTAGE, LIGHTHOUSE, STARS, ZONES, terrain, type ZoneId } from './layout'
+import { BIOMES, COTTAGE, GATEWAYS, LIGHTHOUSE, MEADOW_HERO_TREE, MEADOW_RIBBON_SPOTS, MEADOW_WINDMILL, MEADOW_WINDMILL_YAW, STARS, ZONES, terrain, type ZoneId } from './layout'
 import { BEDS, paintIsland } from './paint'
 import { FIELD_FENCE, PROPS, SIGNS, YARD_FENCE, furnitureSolids, plantIsland } from './scatter'
 import { STAR_SIGNS } from './starSpots'
@@ -65,6 +65,8 @@ const SPECIES: Record<string, { make: () => THREE.BufferGeometry; foliage?: bool
   grassStar: { make: () => F.grassTuft(['#A5DDA9', '#DFF3C4']), foliage: true },
   duneGrass: { make: () => F.grassTuft(['#A9BC6E', '#E3DFA0']), foliage: true },
   cloudStep: { make: B.cloudStep },
+  crystal: { make: F.crystal, shadow: true, chunks: 4 },
+  crystalPink: { make: () => F.crystal(['#E8A8C8', '#FFE3F1']), shadow: true, chunks: 4 },
 }
 
 /** One of everything that only stands in one place, merged into a few meshes. */
@@ -82,6 +84,32 @@ function furnish() {
   lots.get('pond')!.put(B.bridge())
   place(B.dock(), [0, 0, 0], 0, lots.get('beach'))
   place(B.starryIsland(), [0, 0, 0], 0, lots.get('stars'))
+
+  // Phase 4 biome discs and their causeways (hollow-steps are cloud steps
+  // scattered in plantIsland, like the grove stair).
+  for (const disc of BIOMES) place(B.biomeDisc(disc), [0, 0, 0], 0, lots.get(disc.id))
+  const GATEWAY_HOME: Record<string, ZoneId> = {
+    'meadow-causeway': 'whispering-meadow',
+    'forest-causeway': 'mushroom-forest',
+    'creek-causeway': 'crystal-creek',
+    'hidden-causeway': 'hidden-blue',
+  }
+  for (const g of GATEWAYS) if (g.id !== 'hollow-steps') place(B.causewayStones(g), [0, 0, 0], 0, lots.get(GATEWAY_HOME[g.id]!))
+
+  // Whispering Meadow signature pieces (Phase 4): windmill, hero tree,
+  // ribbon poles and the stone path into the whispering lot. The rotor is
+  // exported separately (bottom of grow) because it spins.
+  const WINDMILL_BASE = [MEADOW_WINDMILL[0], terrain(...MEADOW_WINDMILL) - 0.05, MEADOW_WINDMILL[1]] as const
+  place(B.windmill(), WINDMILL_BASE, MEADOW_WINDMILL_YAW, lots.get('whispering-meadow'))
+  place(B.meadowPath(), [0, 0, 0], 0, lots.get('whispering-meadow'))
+  MEADOW_RIBBON_SPOTS.forEach((spot, i) =>
+    place(B.ribbonPole(i), [spot.at[0], terrain(...spot.at) - 0.03, spot.at[1]], spot.ry, lots.get('whispering-meadow')),
+  )
+  lots.get('whispering-meadow')!.put(F.shadeTree(), {
+    at: [MEADOW_HERO_TREE[0], terrain(...MEADOW_HERO_TREE) - 0.05, MEADOW_HERO_TREE[1]],
+    rot: [0.05, 0.8, 0.13],
+    scale: 1.9,
+  })
 
   const models: Record<string, () => THREE.BufferGeometry> = {
     bench: B.bench, birdhouse: B.birdhouse, mailbox: B.mailbox, crate: B.crate, wateringCan: B.wateringCan, wheelbarrow: B.wheelbarrow, parasol: B.parasol, picnic: B.picnic, stump: B.stump,
@@ -218,6 +246,13 @@ function grow(density = initialDensity()) {
     lampSolid: lampMeshes[0],
     lampGlow: lampMeshes[1],
     starCentre: new THREE.Vector3(STARS.x, STARS.y, STARS.z),
+    creekWater: B.creekWater(),
+    hiddenWater: B.hiddenLagoon(),
+    windmillRotor: B.windmillRotor(),
+    windmillHub: new THREE.Vector3(...B.WINDMILL_HUB)
+      .applyEuler(new THREE.Euler(0, MEADOW_WINDMILL_YAW, 0))
+      .add(new THREE.Vector3(MEADOW_WINDMILL[0], terrain(...MEADOW_WINDMILL) - 0.05, MEADOW_WINDMILL[1])),
+    windmillYaw: MEADOW_WINDMILL_YAW,
   }
 }
 

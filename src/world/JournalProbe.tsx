@@ -4,6 +4,7 @@ import { CREATURE_DEFS } from '../game/creatures'
 import { POI_DEFS, journalIdForCreature } from '../game/journal'
 import { useGameStore } from '../store'
 import { useJournalStore } from '../store/useJournalStore'
+import { envLive } from './envLive'
 import { live, useIslandStore } from './useIslandStore'
 
 /**
@@ -23,6 +24,8 @@ export function JournalProbe() {
     if (save.lifetimeBerries > 0) discover('collect-first-berry')
     if (save.lifetimeBerries >= 10) discover('collect-ten-berries')
     if (save.stars.length >= 6) discover('collect-all-stars')
+    if (envLive.state.rain > 0.4) discover('weather-first-rain')
+    if (envLive.state.weather === 'breeze') discover('weather-breeze')
     if (useIslandStore.getState().mode !== 'walk') return
     for (const def of CREATURE_DEFS) {
       if (Math.hypot(live.x - def.home[0], live.z - def.home[1]) < def.range + 4) discover(journalIdForCreature(def.kind))

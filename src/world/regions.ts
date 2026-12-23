@@ -35,27 +35,21 @@ const zoneRegion = (z: (typeof ZONES)[number]): RegionDef => ({
 const NEIGHBOURS: Partial<Record<RegionId, RegionId[]>> = {
   garden: ['cottage', 'beach'],
   cottage: ['garden', 'meadow', 'strawberry'],
-  meadow: ['cottage', 'grove'],
+  meadow: ['cottage', 'grove', 'whispering-meadow'],
   strawberry: ['cottage', 'pond', 'grove'],
   grove: ['meadow', 'strawberry', 'stars'],
-  pond: ['strawberry', 'beach'],
-  beach: ['garden', 'pond'],
-  stars: ['grove'],
+  pond: ['strawberry', 'beach', 'crystal-creek'],
+  beach: ['garden', 'pond', 'hidden-blue'],
+  stars: ['grove', 'ancient-hollow'],
+  'whispering-meadow': ['meadow', 'mushroom-forest'],
+  'mushroom-forest': ['whispering-meadow', 'ancient-hollow'],
+  'crystal-creek': ['pond'],
+  'hidden-blue': ['beach'],
+  'ancient-hollow': ['mushroom-forest', 'stars'],
 }
 
-/** Planned biomes "beyond" the island (Phase 4). Data only — not yet reachable in play. */
-const PLANNED: RegionDef[] = [
-  { id: 'whispering-meadow', name: 'Whispering Meadow', center: [-90, 10], radius: 14, neighbours: ['garden'], built: false },
-  { id: 'mushroom-forest', name: 'Mushroom Forest', center: [-95, -40], radius: 14, neighbours: ['whispering-meadow'], built: false },
-  { id: 'crystal-creek', name: 'Crystal Creek', center: [95, -20], radius: 14, neighbours: ['pond'], built: false },
-  { id: 'hidden-blue', name: 'Hidden Blue', center: [80, 60], radius: 16, neighbours: ['crystal-creek', 'beach'], built: false },
-  { id: 'ancient-hollow', name: 'Ancient Hollow', center: [-70, -85], radius: 16, neighbours: ['mushroom-forest', 'stars'], built: false },
-]
-
-export const REGIONS: RegionDef[] = [
-  ...ZONES.map((z) => ({ ...zoneRegion(z), neighbours: NEIGHBOURS[z.id] ?? [] })),
-  ...PLANNED.map((r) => ({ ...r, neighbours: [...r.neighbours, ...(PLANNED.find((p) => p.neighbours.includes(r.id))?.id ? [PLANNED.find((p) => p.neighbours.includes(r.id))!.id] : [])] })),
-]
+/** All zones are built regions now (island zones + Phase 4 biome discs). */
+export const REGIONS: RegionDef[] = ZONES.map((z) => ({ ...zoneRegion(z), neighbours: NEIGHBOURS[z.id] ?? [] }))
 
 export const regionById = Object.fromEntries(REGIONS.map((r) => [r.id, r])) as Record<RegionId, RegionDef>
 
@@ -73,7 +67,7 @@ export function regionAt(x: number, z: number): RegionDef | null {
 /**
  * Built regions to keep loaded: everything within `loadRadius` of the point,
  * plus direct neighbours of the current region (so a doorway never opens onto
- * unloaded ground). Planned regions are never loaded until they are built.
+ * unloaded ground). Unbuilt regions (future content) are never loaded.
  */
 export function regionsToLoad(x: number, z: number, loadRadius = 55): RegionDef[] {
   const here = regionAt(x, z)
