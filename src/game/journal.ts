@@ -14,8 +14,13 @@ export interface JournalEntry {
 export const CREATURE_ENTRIES: JournalEntry[] = [
   { id: 'creature-rabbit', title: 'Garden rabbit', blurb: 'Grazes the lawns, naps in the shade, and bounds off if Mochi gets too close. Tap one gently to say hello.' },
   { id: 'creature-bird', title: 'Island bird', blurb: 'Circles high over the meadow and the pond. The quickest way to meet one is to stand still and wait.' },
-  { id: 'creature-duck', title: 'Pond duck', blurb: 'Paddles slow rings around the pond, dipping its beak now and then.' },
-  { id: 'creature-frog', title: 'Pond frog', blurb: 'Sits very still on the shore until a fly passes — then it is gone in a blink.' },
+  { id: 'creature-duck', title: 'Pond duck', blurb: 'Paddles slow rings around the pond, tipping tail-up to dabble below the surface.' },
+  { id: 'creature-frog', title: 'Pond frog', blurb: 'Sits very still on the shore and near its mossy nook until a fly passes — then it is gone in a blink.' },
+  { id: 'creature-koi', title: 'Pond koi', blurb: 'Warm orange-and-cream fish drifting beneath the lily pads. They scatter softly when Mochi paddles past.' },
+  { id: 'creature-lagoon-fish', title: 'Lagoon fish', blurb: 'Bright turquoise-and-gold reef swimmers darting through the swaying kelp and around the sunken rowboat.' },
+  { id: 'creature-creek-minnow', title: 'Crystal minnow', blurb: 'Quick silver-aqua darting fish that glint like sunlight along Crystal Creek’s cool bed.' },
+  { id: 'creature-deepwater-fish', title: 'Deepwater fish', blurb: 'Quiet sapphire-and-lavender swimmers gliding through Hidden Blue’s moat and mossy underwater arch.' },
+  { id: 'creature-sea-turtle', title: 'Lagoon sea turtle', blurb: 'An unhurried emerald-shelled swimmer patrolling the deep lagoon. It never panics — it simply glides alongside Mochi.' },
 ]
 
 export interface PoiDef extends JournalEntry {

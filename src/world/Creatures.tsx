@@ -2,7 +2,17 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useQualityStore } from '../quality/store'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { CREATURE_DEFS, createCreatureSim, reactCreature, stepCreature, type CreatureDef, type CreatureSim } from '../game/creatures'
+import {
+  CREATURE_DEFS,
+  createCreatureSim,
+  isAquaticCreature,
+  isFishCreature,
+  reactCreature,
+  stepCreature,
+  type CreatureDef,
+  type CreatureKind,
+  type CreatureSim,
+} from '../game/creatures'
 import { mochiAudio } from '../audio/mochi'
 import { journalIdForCreature } from '../game/journal'
 import { useJournalStore } from '../store/useJournalStore'
@@ -13,6 +23,7 @@ import { POND_LEVEL, STARS, footing, starsGround, terrain } from './layout'
 import { islandClay } from './materials'
 import { seeded } from './random'
 import { live } from './useIslandStore'
+import { waterAt } from './water'
 
 const SIM_STEP = 1 / 30
 
@@ -58,7 +69,69 @@ function frogGeometry() {
     .build()
 }
 
+function fishGeometry(bodyTone: [string, string], finColor: string, scale = 1) {
+  return new Kit()
+    .add(ball(0.16 * scale, 1), bodyTone, { at: [0, 0, 0], scale: [0.65, 0.88, 1.55] })
+    .add(box(0.035 * scale, 0.17 * scale, 0.15 * scale, 0.015 * scale), finColor, { at: [0, 0, -0.27 * scale], rot: [0, 0, 0] })
+    .add(box(0.03 * scale, 0.1 * scale, 0.16 * scale, 0.012 * scale), finColor, { at: [0, 0.14 * scale, -0.02 * scale], rot: [-0.25, 0, 0] })
+    .add(box(0.16 * scale, 0.03 * scale, 0.09 * scale, 0.012 * scale), finColor, { at: [0, -0.04 * scale, 0.04 * scale], rot: [0, 0, 0] })
+    .add(ball(0.024 * scale, 0), '#2E2A26', { at: [-0.072 * scale, 0.04 * scale, 0.16 * scale] })
+    .add(ball(0.024 * scale, 0), '#2E2A26', { at: [0.072 * scale, 0.04 * scale, 0.16 * scale] })
+    .build()
+}
+
+function seaTurtleGeometry() {
+  return new Kit()
+    // Domed emerald-olive carapace
+    .add(ball(0.46, 1, 0.04), ['#4E8E72', '#7BBF96'], { at: [0, 0.06, 0], scale: [1.05, 0.56, 1.28] })
+    // Pale cream underbelly
+    .add(ball(0.4, 1), '#EFE2BF', { at: [0, -0.05, 0], scale: [0.95, 0.35, 1.15] })
+    // Friendly head
+    .add(ball(0.16, 1), ['#72B08A', '#9ED1AE'], { at: [0, 0.04, 0.62], scale: [0.9, 0.85, 1.15] })
+    .add(ball(0.028, 0), '#2E2A26', { at: [-0.09, 0.08, 0.72] })
+    .add(ball(0.028, 0), '#2E2A26', { at: [0.09, 0.08, 0.72] })
+    // Front gliding flippers
+    .add(box(0.56, 0.06, 0.22, 0.025), ['#63A37E', '#8FC9A3'], { at: [-0.52, -0.02, 0.24], rot: [0.05, -0.35, -0.1] })
+    .add(box(0.56, 0.06, 0.22, 0.025), ['#63A37E', '#8FC9A3'], { at: [0.52, -0.02, 0.24], rot: [0.05, 0.35, 0.1] })
+    // Hind flippers
+    .add(box(0.28, 0.05, 0.16, 0.02), '#63A37E', { at: [-0.26, -0.04, -0.52], rot: [0, 0.45, 0] })
+    .add(box(0.28, 0.05, 0.16, 0.02), '#63A37E', { at: [0.26, -0.04, -0.52], rot: [0, -0.45, 0] })
+    .build()
+}
+
+function geometryForKind(kind: CreatureKind) {
+  switch (kind) {
+    case 'rabbit':
+      return rabbitGeometry()
+    case 'bird':
+      return birdGeometry()
+    case 'frog':
+      return frogGeometry()
+    case 'duck':
+      return duckGeometry()
+    case 'koi':
+      return fishGeometry(['#F28B50', '#FFF1DC'], '#F7B46E', 1.1)
+    case 'lagoon-fish':
+      return fishGeometry(['#59C9CE', '#B8F3EC'], '#F7D070', 1.0)
+    case 'creek-minnow':
+      return fishGeometry(['#7CE0F4', '#E0FAFF'], '#A8ECFA', 0.78)
+    case 'deepwater-fish':
+      return fishGeometry(['#6E9CF0', '#C4D9FF'], '#B69EF7', 1.05)
+    case 'sea-turtle':
+      return seaTurtleGeometry()
+  }
+}
+
 const groundY = (def: CreatureDef, x: number, z: number, phase: number) => {
+  if (isAquaticCreature(def.kind)) {
+    const w = waterAt(x, z)
+    const surf = w.inVolume ? w.surfaceY : 0
+    const bed = w.floorY
+    const desired = surf - (def.depth ?? 0.65) + Math.sin(phase * (def.kind === 'sea-turtle' ? 1.1 : 2.3)) * 0.12
+    const minY = bed + (def.kind === 'sea-turtle' ? 0.38 : 0.22)
+    const maxY = surf - (def.kind === 'sea-turtle' ? 0.45 : 0.24)
+    return maxY > minY ? Math.max(minY, Math.min(maxY, desired)) : (minY + maxY) * 0.5
+  }
   if (def.kind === 'duck') return POND_LEVEL + Math.sin(phase * 2.1) * 0.03
   if (def.kind === 'bird') {
     const base = Math.hypot(x - STARS.x, z - STARS.z) < 12 ? starsGround(x, z) : terrain(x, z)
@@ -72,17 +145,19 @@ export function Creatures() {
   const material = useMemo(() => islandClay({}), [])
   const species = useMemo(() => {
     const rng = seeded(77)
-    const byKind = new Map<string, CreatureDef[]>()
+    const byKind = new Map<CreatureKind, CreatureDef[]>()
     for (const def of CREATURE_DEFS) byKind.set(def.kind, [...(byKind.get(def.kind) ?? []), def])
-    const entries: { kind: string; defs: CreatureDef[]; sims: CreatureSim[]; mesh: THREE.InstancedMesh; offset: number }[] = []
+    const entries: { kind: CreatureKind; defs: CreatureDef[]; sims: CreatureSim[]; mesh: THREE.InstancedMesh; offset: number }[] = []
     for (const [kind, defs] of byKind) {
-      const geo = kind === 'rabbit' ? rabbitGeometry() : kind === 'bird' ? birdGeometry() : kind === 'frog' ? frogGeometry() : duckGeometry()
+      const geo = geometryForKind(kind)
       const mesh = new THREE.InstancedMesh(geo, material, defs.length)
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       mesh.frustumCulled = false
       mesh.castShadow = kind === 'rabbit'
       defs.forEach((_def, i) => {
         if (kind === 'rabbit') mesh.setColorAt(i, srgb(rng.pick(['#FFFFFF', '#EFE3D2', '#D8C3AE', '#CBB9A6'])))
+        else if (kind === 'koi') mesh.setColorAt(i, srgb(rng.pick(['#FFFFFF', '#FFE8D2', '#FFD6B8'])))
+        else if (kind === 'lagoon-fish') mesh.setColorAt(i, srgb(rng.pick(['#FFFFFF', '#E6FBFF', '#FFF3D4'])))
       })
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
       entries.push({ kind, defs, sims: defs.map((d) => createCreatureSim(d, rng)), mesh, offset: entries.reduce((n, e) => n + e.defs.length, 0) })
@@ -131,21 +206,34 @@ export function Creatures() {
         const moving = sim.state === 'wander' || sim.state === 'react'
         let y = groundY(def, sim.x, sim.z, sim.phase)
         let pitch = 0
+        let roll = 0
+        let yaw = sim.heading
         let scaleY = 1
         if (def.kind === 'rabbit') {
           if (moving) y += Math.abs(Math.sin(sim.phase * 9)) * 0.16
-          if (sim.state === 'eat') { pitch = 0.45; }
+          if (sim.state === 'eat') { pitch = 0.45 }
           if (sim.state === 'sleep') { scaleY = 0.75; pitch = 0.15 }
         } else if (def.kind === 'bird') {
           y += sim.state === 'react' ? 0.5 : 0
           pitch = moving ? -0.12 : 0.08
         } else if (def.kind === 'duck') {
-          pitch = sim.state === 'eat' ? 0.3 : Math.sin(sim.phase * 2.1) * 0.04
+          // Gentle dabble-dive when feeding on the surface!
+          const dabble = sim.state === 'eat' ? Math.sin(sim.phase * 4.5) * 0.5 + 0.5 : 0
+          pitch = dabble > 0.25 ? 0.85 * dabble : Math.sin(sim.phase * 2.1) * 0.04
+          y -= dabble * 0.1
         } else if (def.kind === 'frog') {
-          if (moving) y += Math.abs(Math.sin(sim.phase * 7)) * 0.10
+          if (moving) y += Math.abs(Math.sin(sim.phase * 7)) * 0.1
           if (sim.state === 'eat' || sim.state === 'react') pitch = -0.18
+        } else if (isFishCreature(def.kind)) {
+          const dart = sim.state === 'react' ? 14 : 7.5
+          yaw += Math.sin(sim.phase * dart) * 0.14
+          pitch = Math.cos(sim.phase * 2.3) * 0.09
+          roll = Math.sin(sim.phase * dart) * 0.1
+        } else if (def.kind === 'sea-turtle') {
+          pitch = Math.cos(sim.phase * 1.1) * 0.1
+          roll = Math.sin(sim.phase * 1.6) * 0.08
         }
-        tmp.e.set(pitch, sim.heading, 0, 'YXZ')
+        tmp.e.set(pitch, yaw, roll, 'YXZ')
         tmp.q.setFromEuler(tmp.e)
         tmp.m.compose(tmp.p.set(sim.x, y, sim.z), tmp.q, tmp.s.set(1, scaleY, 1))
         entry.mesh.setMatrixAt(i, tmp.m)
