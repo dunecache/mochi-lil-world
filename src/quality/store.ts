@@ -5,6 +5,7 @@ import {
   QualityGovernor,
   detectInitialLevel,
   deviceSignals,
+  readSafeMode,
   type PerfStats,
   type QualityLevel,
   type QualityProfile,
@@ -41,7 +42,10 @@ let frames = 0
 let frameMsAccum = 0
 
 export const useQualityStore = create<QualityState>((set, get) => {
-  const saved = storedMode()
+  // Safe mode (set after a startup/context failure) always wins for this load:
+  // lowest level, and the governor stays manual so it cannot climb back up.
+  const safe = readSafeMode(globalThis as unknown as Parameters<typeof readSafeMode>[0])
+  const saved = safe ? 'low' : storedMode()
   const initialLevel: QualityLevel = saved && saved !== 'auto' ? saved : governor.level
   if (saved && saved !== 'auto') governor.force(initialLevel)
   return {

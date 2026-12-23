@@ -9,9 +9,11 @@ import { quadWireframe } from '../lib/quadWire'
 import { selectFocus, useDemoStore, type Accessory, type Expression } from '../store/useDemoStore'
 import { mochiLive } from '../world/mochiLive'
 
-const CHARACTER = '/models/hamster_character.glb'
-const ACCESSORIES = '/models/hamster_accessories.glb'
-const DRACO = '/draco/'
+// BASE_URL-relative so the game also works when hosted under a sub-path
+// (a leading slash would 404 the models there and kill the scene).
+const CHARACTER = `${import.meta.env.BASE_URL}models/hamster_character.glb`
+const ACCESSORIES = `${import.meta.env.BASE_URL}models/hamster_accessories.glb`
+const DRACO = `${import.meta.env.BASE_URL}draco/`
 
 const MORPHS = ['Blink', 'Happy', 'Excited', 'Sleepy', 'Surprised'] as const
 /** Meshes that close during an idle blink; the mouth keeps whatever it was doing. */

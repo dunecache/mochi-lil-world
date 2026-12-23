@@ -46,6 +46,32 @@
   `playwright install chromium` works. SwiftShader numbers would not be
   representative of a real phone anyway; no real-device testing was done.
 
+## Fix — “Mochi’s island couldn’t start” · 2026-12-23
+
+Reported on a real device via the preview: the generic fallback fired with no
+diagnosis. Root-cause class: 3D start-up failure (GPU context loss / out of
+memory / no WebGL 2 in the frame) was unrecoverable — every failure path led
+straight to the error screen.
+
+- WebGL 2 is probed with a throwaway context before the real canvas mounts;
+  if unavailable the fallback now says so specifically.
+- First start-up failure (boundary error or context loss) now auto-reloads
+  once into **safe mode** (`?safe=1` + session flag): lowest quality profile,
+  lightest planting (0.42), 1024px ground paint. The session flag prevents
+  reload loops; the error screen (now showing the real error text, with
+  “Try lightweight mode” / “Try again”) appears only if safe mode also fails.
+- `getWorld()` retries a failed full-density grow once at light density.
+- Context-restored reloads into safe mode instead of plain-reloading.
+- Model/Draco URLs are now `BASE_URL`-relative instead of leading-slash
+  absolute (a sub-path host would 404 them and kill the scene via Suspense).
+- Verification: `tsc -b` clean, 105/105 unit tests (incl. safe-mode/probe
+  tests), production build OK, preview server serves the new bundle.
+  A real browser could not be run in the sandbox (no browser binary;
+  Playwright/Electron downloads blocked by egress; system Chromium missing
+  libnss/libnspr and no libc headers to build them) — the user retest in
+  their browser is the confirming check. If it still fails there, the
+  fallback now prints the actual error message.
+
 ## Not yet done (honest status)
 
 - Phase 3 reusable creature FSM, Phase 4 biome geometry, Phase 5 swimming,

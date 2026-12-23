@@ -2,6 +2,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject }
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerspectiveCamera } from '@react-three/drei'
 import { useQualityStore } from '../quality/store'
+import { markSafeMode } from '../quality/manager'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import { NO_CONTACT_LAYER, setFill, setFlat, srgb } from '../lib/clay'
@@ -197,7 +198,12 @@ function Handle({ onLost }: { onLost?: () => void }) {
     const restored = () => {
       if (reloading) return
       reloading = true
-      window.setTimeout(() => window.location.reload(), 300)
+      // Reload into lightweight mode: whatever killed the context the first
+      // time is likely still true, and a plain reload could loop on it.
+      markSafeMode(globalThis)
+      const url = new URL(window.location.href)
+      url.searchParams.set('safe', '1')
+      window.setTimeout(() => window.location.assign(url.toString()), 300)
     }
     el.addEventListener('webglcontextlost', lost)
     el.addEventListener('webglcontextrestored', restored)

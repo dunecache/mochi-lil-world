@@ -8,9 +8,10 @@ import { BEDS, paintIsland } from './paint'
 import { FIELD_FENCE, PROPS, SIGNS, YARD_FENCE, furnitureSolids, plantIsland } from './scatter'
 import { STAR_SIGNS } from './starSpots'
 import { STAR_BY_ID } from '../game/stars'
-import { detectInitialLevel, deviceSignals } from '../quality/manager'
+import { detectInitialLevel, deviceSignals, readSafeMode } from '../quality/manager'
 
 const initialDensity = () => {
+  if (readSafeMode(globalThis as unknown as Parameters<typeof readSafeMode>[0])) return 0.42
   const level = detectInitialLevel(deviceSignals())
   return level === 'low' ? 0.42 : level === 'medium' ? 0.7 : 1
 }
@@ -167,11 +168,10 @@ const matrixOf = (() => {
     m.compose(p.set(s.x, s.y, s.z), q.setFromEuler(e.set(s.tilt ?? 0, s.ry, 0, 'YXZ')), k.setScalar(s.s))
 })()
 
-function grow() {
+function grow(density = initialDensity()) {
   // Planting density follows the detected quality level (see src/quality);
   // the governor may lower rendering cost later, but the planted world is
   // grown once, so start from what the device signals support.
-  const density = initialDensity()
   const plan = plantIsland(density)
   const painted = paintIsland(density < 1 ? 1024 : 2048, plan.shade)
 
@@ -219,6 +219,19 @@ function grow() {
 }
 
 let cached: ReturnType<typeof grow> | null = null
-/** Grown once, kept while the page is open. */
-export const getWorld = () => (cached ??= grow())
+/**
+ * Grown once, kept while the page is open. If growing at full density runs
+ * the device out of memory, retry once with the lightest planting before
+ * giving up — a sparser island beats the error screen.
+ */
+export const getWorld = () => {
+  if (cached) return cached
+  try {
+    cached = grow()
+  } catch (error) {
+    console.error('World grow failed at full density; retrying light:', error)
+    cached = grow(0.42)
+  }
+  return cached
+}
 export type World = ReturnType<typeof grow>

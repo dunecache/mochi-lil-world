@@ -142,3 +142,59 @@ export interface PerfStats {
 }
 
 export const EMPTY_STATS: PerfStats = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, level: 'medium', loadedRegions: 0 }
+
+// ---------------------------------------------------------------------------
+// Safe mode: one-shot recovery when 3D startup fails (context loss, GPU OOM).
+// Requested via ?safe=1 (survives the reload that applies it) and remembered
+// in sessionStorage so a failing loop cannot reload forever.
+// ---------------------------------------------------------------------------
+
+export interface SafeModeEnv {
+  location?: { search: string }
+  sessionStorage?: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void; removeItem: (k: string) => void } | null
+}
+
+export const SAFE_MODE_KEY = 'mochi-safe-mode'
+
+export function readSafeMode(env: SafeModeEnv): boolean {
+  try {
+    if (env.location && new URLSearchParams(env.location.search).get('safe') === '1') return true
+  } catch {
+    /* malformed URL: fall through to storage */
+  }
+  try {
+    return env.sessionStorage?.getItem(SAFE_MODE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function markSafeMode(env: SafeModeEnv): void {
+  try {
+    env.sessionStorage?.setItem(SAFE_MODE_KEY, '1')
+  } catch {
+    /* storage blocked: the ?safe=1 parameter still carries this load */
+  }
+}
+
+export function clearSafeMode(env: SafeModeEnv): void {
+  try {
+    env.sessionStorage?.removeItem(SAFE_MODE_KEY)
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/** True when a throwaway WebGL 2 context can be created (released immediately). */
+export function probeWebGL2(makeCanvas: () => HTMLCanvasElement | null = () => (typeof document === 'undefined' ? null : document.createElement('canvas'))): boolean {
+  try {
+    const canvas = makeCanvas()
+    if (!canvas) return false
+    const gl = canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: false }) as WebGL2RenderingContext | null
+    if (!gl) return false
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return true
+  } catch {
+    return false
+  }
+}

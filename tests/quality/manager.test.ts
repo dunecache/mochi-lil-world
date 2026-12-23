@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { QualityGovernor, detectInitialLevel, type DeviceSignals } from '../../src/quality/manager'
+import { QualityGovernor, clearSafeMode, detectInitialLevel, markSafeMode, probeWebGL2, readSafeMode, type DeviceSignals, type SafeModeEnv } from '../../src/quality/manager'
 
 const sig = (p: Partial<DeviceSignals>): DeviceSignals => ({
   coarsePointer: false,
@@ -14,6 +14,52 @@ describe('detectInitialLevel', () => {
     expect(detectInitialLevel(sig({ coarsePointer: true, maxTouchPoints: 5, hardwareConcurrency: 4, deviceMemoryGb: 3 }))).toBe('low')
     expect(detectInitialLevel(sig({ coarsePointer: true, maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemoryGb: 8 }))).toBe('medium')
     expect(detectInitialLevel(sig({}))).toBe('medium')
+  })
+})
+
+describe('safe mode', () => {
+  const env = (search = '', stored: string | null = null): SafeModeEnv => {
+    const box = { v: stored }
+    return {
+      location: { search },
+      sessionStorage: {
+        getItem: () => box.v,
+        setItem: (_k, v) => { box.v = v },
+        removeItem: () => { box.v = null },
+      },
+    }
+  }
+
+  it('reads ?safe=1 and the session flag, and clears cleanly', () => {
+    expect(readSafeMode(env('?safe=1'))).toBe(true)
+    expect(readSafeMode(env('', '1'))).toBe(true)
+    expect(readSafeMode(env(''))).toBe(false)
+    const e = env()
+    markSafeMode(e)
+    expect(readSafeMode(e)).toBe(true)
+    clearSafeMode(e)
+    expect(readSafeMode(e)).toBe(false)
+  })
+
+  it('survives blocked storage', () => {
+    const blocked: SafeModeEnv = { location: { search: '' }, sessionStorage: { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') }, removeItem: () => { throw new Error('blocked') } } }
+    expect(readSafeMode(blocked)).toBe(false)
+    expect(() => markSafeMode(blocked)).not.toThrow()
+  })
+})
+
+describe('probeWebGL2', () => {
+  it('false without a canvas/context, true (and released) with one', () => {
+    expect(probeWebGL2(() => null)).toBe(false)
+    let lost = false
+    const fake = {
+      getContext: () => ({ getExtension: () => ({ loseContext: () => { lost = true } }) }),
+    } as unknown as HTMLCanvasElement
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect(probeWebGL2(() => fake)).toBe(true)
+    expect(lost).toBe(true)
+    const noGl = { getContext: () => null } as unknown as HTMLCanvasElement
+    expect(probeWebGL2(() => noGl)).toBe(false)
   })
 })
 
