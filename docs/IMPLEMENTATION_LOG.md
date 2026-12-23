@@ -72,6 +72,35 @@ straight to the error screen.
   their browser is the confirming check. If it still fails there, the
   fallback now prints the actual error message.
 
+## Phases 2, 3, 6, 7, 8 · 2026-12-23
+
+- **Phase 2 (streaming)** — widespread species sector-chunked (6 chunks),
+  furniture lots carry their zone; while walking, far flock chunks, lots
+  and signs are skipped by camera distance. Postcard/overview shows all.
+- **Phase 3 (creatures)** — pure fixed-timestep FSM (`src/game/creatures.ts`:
+  idle/wander/eat/sleep/react, home ranges, startle-and-flee) rendered as
+  one InstancedMesh per species (rabbits, birds, ducks — 3 draw calls for
+  14 creatures). Tapping a creature startles it (hearts + chirp).
+- **Phase 6 (environment)** — pure sim (`src/game/environment.ts`): 8-minute
+  day, sun travel with night palette blending, clear/rain spells with
+  ramped intensity, gusty wind feeding the shared foliage uniform
+  (`air.uWind`). Rain is one Points draw around Mochi, off on Low quality
+  and with reduced motion.
+- **Phase 7 (journal)** — persisted discovery journal (separate storage
+  key): 3 creature kinds + 6 points of interest, discovered by proximity
+  (2 Hz probe) or tapping; places reuse the island store's found list.
+  HUD chip shows known/total; panel groups creatures/places/quiet corners.
+- **Phase 8 (polish/optimization)** — region-count computation in the
+  quality probe throttled from per-frame to ~1 Hz (it allocates);
+  long-press context menu suppressed on the canvas; e2e spec extended
+  (Low quality selection, journal panel). Still open: real-device
+  profiling, whole-island draw-call/triangle budget in overview mode,
+  and bundle diet (hamster GLB dominates initial download).
+- Verification: `tsc -b` clean, 114/114 unit tests, production build OK.
+  Browser/e2e execution still impossible in this sandbox (no browser
+  binary; downloads blocked) — `pnpm e2e` remains to be run where
+  Chromium install works, and no real-device testing has been done.
+
 ## Not yet done (honest status)
 
 - Phase 3 reusable creature FSM, Phase 4 biome geometry, Phase 5 swimming,

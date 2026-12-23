@@ -236,17 +236,21 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       e.zoom = clamp(e.zoom * Math.exp(ev.deltaY * 0.0011), 0.35, 1.5)
       e.touched = air.uTime.value
     }
+    // A long-press on touch must not summon the context menu over the game.
+    const noMenu = (ev: Event) => ev.preventDefault()
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
     el.addEventListener('wheel', wheel, { passive: false })
+    el.addEventListener('contextmenu', noMenu)
     return () => {
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', up)
       el.removeEventListener('wheel', wheel)
+      el.removeEventListener('contextmenu', noMenu)
     }
   }, [gl])
 

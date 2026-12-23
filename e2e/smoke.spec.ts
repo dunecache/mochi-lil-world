@@ -27,10 +27,17 @@ test('island loads, walks with the keyboard, and pauses without console errors',
   await page.getByRole('button', { name: 'Keep exploring' }).click()
   await expect(page.getByText('Paused')).toBeHidden()
 
-  // Graphics panel opens and reports a level.
+  // Graphics panel opens, reports a level, and Low can be selected.
   await page.getByRole('button', { name: /graphics quality/i }).click()
   await expect(page.getByRole('dialog', { name: 'Graphics quality' })).toBeVisible()
+  await page.getByRole('radio', { name: /Low/ }).click()
   await page.keyboard.press('Escape')
+
+  // Journal panel opens with creature entries.
+  await page.getByRole('button', { name: /journal entries discovered/i }).click()
+  await expect(page.getByRole('dialog', { name: "Mochi’s journal" })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.screenshot({ path: 'e2e/shots/desktop-low-quality.png' })
 
   expect(errors.filter((e) => !/favicon|WebGL|swiftshader/i.test(e))).toEqual([])
 })

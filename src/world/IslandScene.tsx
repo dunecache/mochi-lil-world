@@ -303,13 +303,20 @@ function Handle({ onLost }: { onLost?: () => void }) {
 function QualityProbe() {
   const sampleFrame = useQualityStore((s) => s.sampleFrame)
   const last = useRef(0)
-  useFrame(({ gl, clock }) => {
+  const regions = useRef(0)
+  const frames = useRef(0)
+  useFrame(({ gl }) => {
     const now = performance.now()
     const dtMs = last.current > 0 ? now - last.current : 16.7
     last.current = now
+    // regionsToLoad allocates; the published stats only refresh twice a
+    // second, so recompute the count about once a second, not per frame.
+    if (++frames.current >= 60) {
+      frames.current = 0
+      regions.current = regionsToLoad(live.x, live.z).length
+    }
     const info = gl.info.render
-    sampleFrame(dtMs, now, info.calls, info.triangles, regionsToLoad(live.x, live.z).length)
-    void clock
+    sampleFrame(dtMs, now, info.calls, info.triangles, regions.current)
   })
   return null
 }
