@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as Press, type ReactNode } from 'react'
 import { FaceIcon } from '../components/icons'
+import { ACCESSORY_ORDER, UNLOCK_THRESHOLDS, type AccessoryId } from '../game/progression'
+import { useGameStore } from '../store'
 import { ZONES, zoneById, type ZoneId } from './layout'
 import { drawMap, onMap } from './paint'
 import { input, live, useIslandStore } from './useIslandStore'
@@ -215,9 +217,175 @@ function Arrival() {
   )
 }
 
+const OUTFITS: { id: AccessoryId; name: string; blurb: string }[] = [
+  { id: 'flower_crown', name: 'Flower crown', blurb: 'Butterflies drift over and perch on the blossoms.' },
+  { id: 'glasses', name: 'Glasses', blurb: 'Hidden sparkles around the island start to shimmer.' },
+  { id: 'wizard_hat', name: 'Wizard hat', blurb: 'Magic twinkles follow Mochi and the hamster ball.' },
+]
+
+const outfitName = (id: AccessoryId) => OUTFITS.find((o) => o.id === id)?.name ?? 'Outfit'
+
+function BerryIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path d="M12 21.5C7 19 4 14.5 4.6 10.5 5 7.5 8.5 6.8 12 8c3.5-1.2 7-.5 7.4 2.5.6 4-2.4 8.5-7.4 11z" fill="#EC6A66" />
+      <path d="M12 8.8 7 9.2l2-3.4L12 3l3 2.8 2 3.4z" fill="#7DBE69" stroke="#7DBE69" strokeWidth="1.2" strokeLinejoin="round" />
+      {[[9, 12.5], [14.8, 12.5], [12, 15.5]].map(([x, y]) => (
+        <ellipse key={x} cx={x} cy={y} rx=".7" ry="1.1" fill="#FFE3A6" />
+      ))}
+    </svg>
+  )
+}
+
+function OutfitIcon({ id, className = '' }: { id: AccessoryId; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      {id === 'flower_crown' && (
+        <>
+          <path d="M9 32c6 5 24 5 30 0" fill="none" stroke="#7DBE69" strokeWidth="4.5" strokeLinecap="round" />
+          {([[13, 27, '#F9B6C8'], [24, 23, '#FFD978'], [35, 27, '#F9B6C8']] as const).map(([x, y, c]) => (
+            <g key={x}>
+              {[0, 72, 144, 216, 288].map((r) => (
+                <ellipse key={r} cx={x} cy={y - 4.6} rx="2.5" ry="3.5" fill={c} transform={`rotate(${r} ${x} ${y})`} />
+              ))}
+              <circle cx={x} cy={y} r="1.9" fill="#FFF4E0" />
+            </g>
+          ))}
+        </>
+      )}
+      {id === 'glasses' && (
+        <>
+          <circle cx="15" cy="25" r="8.5" fill="#E7F4FA" fillOpacity=".7" stroke="#7C5A4D" strokeWidth="3" />
+          <circle cx="33" cy="25" r="8.5" fill="#E7F4FA" fillOpacity=".7" stroke="#7C5A4D" strokeWidth="3" />
+          <path d="M23.5 25h1M6.5 23 3 20M41.5 23 45 20" fill="none" stroke="#7C5A4D" strokeWidth="3" strokeLinecap="round" />
+          <path d="m12 22 3-2M30 22l3-2" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+      {id === 'wizard_hat' && (
+        <>
+          <path d="M24 5 11 33c7 3.5 19 3.5 26 0z" fill="#B79AE6" />
+          <path d="M11.5 29c7 3 18 3 25 0l1 4c-7 3.2-20 3.2-27 0z" fill="#9C7FD8" />
+          <ellipse cx="24" cy="36" rx="17" ry="4.5" fill="#A98BEA" />
+          <path d="m27 16 1.7 3.4 3.8.6-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.6z" fill="#FFE08A" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function UnlockToast({ onOpen }: { onOpen: () => void }) {
+  const id = useIslandStore((s) => s.announcement)
+  const dismiss = useIslandStore((s) => s.dismissAnnouncement)
+  useEffect(() => {
+    if (!id) return
+    const t = setTimeout(dismiss, 9000)
+    return () => clearTimeout(t)
+  }, [id, dismiss])
+  if (!id) return null
+  return (
+    <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-[154px] flex justify-center px-4 lg:top-24">
+      <div className="arrive panel pointer-events-auto flex items-center gap-3 py-2.5 pl-2.5 pr-2.5">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#FFF1DC]">
+          <OutfitIcon id={id} className="size-9" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-cocoa-soft">New outfit unlocked</span>
+          <span className="block font-display text-[17px] font-semibold leading-tight">{outfitName(id)}</span>
+        </span>
+        <button type="button" onClick={onOpen} className="coral-btn ml-1 shrink-0 px-3 py-2 font-display text-[14px] font-semibold">
+          Open wardrobe
+        </button>
+        <button type="button" aria-label="Dismiss" onClick={dismiss} className="grid size-8 shrink-0 place-items-center rounded-full text-cocoa-soft hover:bg-cream">
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Wardrobe({ onClose }: { onClose: () => void }) {
+  const inventory = useGameStore((s) => s.inventory)
+  const lifetimeBerries = useGameStore((s) => s.lifetimeBerries)
+  const fedCount = useGameStore((s) => s.fedCount)
+  const unlocked = useGameStore((s) => s.unlocked)
+  const equipped = useGameStore((s) => s.equipped)
+  const toggleEquipped = useGameStore((s) => s.toggleEquipped)
+  return (
+    <div
+      className="pointer-events-auto fixed inset-0 z-30 grid place-items-end bg-[#4a2a2533] p-3 backdrop-blur-[2px] sm:place-items-center sm:p-5"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wardrobe-title"
+        className="panel max-h-[calc(100dvh-24px)] w-full max-w-[720px] overflow-y-auto p-4 sm:p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="wardrobe-title" className="font-display text-[24px] font-semibold leading-tight">Mochi’s wardrobe</h2>
+            <p className="pt-1 text-[14px] leading-snug text-cocoa-soft">
+              Pick strawberries from the garden beds to unlock outfits. Mochi can wear more than one at once.
+            </p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close wardrobe" className="key grid size-10 shrink-0 place-items-center">
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        <p className="pt-3 text-[13px] text-cocoa-soft">
+          {lifetimeBerries} picked · {fedCount} fed to Mochi · {inventory} in the bag
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {ACCESSORY_ORDER.map((id) => {
+            const meta = OUTFITS.find((o) => o.id === id)!
+            const ready = unlocked.includes(id)
+            const on = equipped.includes(id)
+            const need = UNLOCK_THRESHOLDS[id]
+            return (
+              <div
+                key={id}
+                className={`flex flex-col rounded-3xl border-[1.5px] p-4 transition-colors ${on ? 'border-[#E27C78] bg-[#FFF4EA]' : 'border-line bg-card'}`}
+              >
+                <div className={`mx-auto grid size-24 place-items-center rounded-full ${ready ? 'bg-[#FFF1DC]' : 'bg-cream opacity-45 grayscale'}`}>
+                  <OutfitIcon id={id} className="size-16" />
+                </div>
+                <h3 className="pt-3 text-center font-display text-[19px] font-semibold">{meta.name}</h3>
+                <p className="min-h-[42px] pt-1 text-center text-[13px] leading-snug text-cocoa-soft">{meta.blurb}</p>
+                <div className="mt-auto pt-3">
+                  {ready ? (
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleEquipped(id)}
+                      className="coral-btn w-full px-4 py-2.5 font-display text-[15px] font-semibold"
+                    >
+                      {on ? 'Take off' : 'Wear'}
+                    </button>
+                  ) : (
+                    <div className="rounded-2xl border-[1.5px] border-line bg-cream px-3 py-2 text-center text-[13px] font-semibold text-cocoa-soft">
+                      {Math.min(lifetimeBerries, need)} / {need} picked to unlock
+                    </div>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function IslandUI({ grown }: { grown: boolean }) {
   const { mode, place, ready, found, moved, visit, walk } = useIslandStore()
+  const inventory = useGameStore((s) => s.inventory)
   const [mapOpen, setMapOpen] = useState(false)
+  const [wardrobeOpen, setWardrobeOpen] = useState(false)
   const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
   const walking = mode === 'walk'
   const rail = useRef<HTMLDivElement>(null)
@@ -226,10 +394,14 @@ export function IslandUI({ grown }: { grown: boolean }) {
     rail.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
   }, [place])
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && useIslandStore.getState().mode === 'walk' && visit(null)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (wardrobeOpen) setWardrobeOpen(false)
+      else if (useIslandStore.getState().mode === 'walk') visit(null)
+    }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [visit])
+  }, [visit, wardrobeOpen])
 
   if (!grown || !ready)
     return (
@@ -254,6 +426,21 @@ export function IslandUI({ grown }: { grown: boolean }) {
             </a>
           </div>
         </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="panel flex items-center gap-1.5 py-1.5 pl-2.5 pr-3.5" aria-label={`${inventory} strawberries in the bag`}>
+            <BerryIcon className="size-6" />
+            <span className="font-display text-[17px] font-semibold leading-none">{inventory}</span>
+            <span className="text-[13px] leading-none text-cocoa-soft">berries</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setWardrobeOpen(true)}
+            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
+          >
+            <OutfitIcon id="flower_crown" className="size-5" />
+            Wardrobe
+          </button>
+        </div>
       </header>
 
       {/* top right: map */}
@@ -272,6 +459,12 @@ export function IslandUI({ grown }: { grown: boolean }) {
       </aside>
 
       <Arrival />
+      <UnlockToast
+        onOpen={() => {
+          useIslandStore.getState().dismissAnnouncement()
+          setWardrobeOpen(true)
+        }}
+      />
 
       {/* bottom */}
       <div className="absolute inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] sm:inset-x-5 sm:bottom-5">
@@ -293,10 +486,25 @@ export function IslandUI({ grown }: { grown: boolean }) {
                 <span className="flex items-center gap-1.5">
                   <Cap>Space</Cap> Hop
                 </span>
+                {inventory > 0 && (
+                  <span className="flex items-center gap-1.5">
+                    <Cap>E</Cap> Feed Mochi
+                  </span>
+                )}
                 <span>Drag to look around</span>
               </div>
             )}
             <div className="pointer-events-auto flex flex-col items-end gap-3">
+              {inventory > 0 && (
+                <button
+                  type="button"
+                  onClick={() => (input.feed = true)}
+                  className="coral-btn flex items-center gap-2 px-4 py-2.5 font-display text-[15px] font-semibold"
+                >
+                  <BerryIcon className="size-5" />
+                  Feed Mochi
+                </button>
+              )}
               {touch && (
                 <button type="button" onPointerDown={() => (input.hop = true)} className="key size-[72px] rounded-full! font-display text-[17px] font-semibold">
                   Hop
@@ -343,6 +551,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
           </div>
         )}
       </div>
+      {wardrobeOpen && <Wardrobe onClose={() => setWardrobeOpen(false)} />}
     </div>
   )
 }

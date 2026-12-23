@@ -16,6 +16,7 @@ import { bringsTrinkets, greetsOnReturn, hasCompanion } from '../game/personalit
 import { srgb } from '../lib/clay'
 import { useGameStore } from '../store'
 import { useDemoStore, type Expression } from '../store/useDemoStore'
+import { pickBerry } from '../game/berries'
 import {
   CAMERA_DISTANCE,
   CAMERA_PITCH,
@@ -26,7 +27,10 @@ import {
   createHop,
   stepHop,
 } from '../game/movement'
+import { BERRY_PICK_RADIUS, BERRY_SPOTS, berries, berryY } from './berries'
 import { hamsterBall } from './builds'
+import { strawberry } from './flora'
+import { fx } from './fx'
 import { AERIAL, STARS, ZONES, beachMask, clamp, footing, inland, mix, smooth, starsRim, terrain, terrainNormal, zoneById, type ZoneId } from './layout'
 import { air, halo, islandClay } from './materials'
 import { BUTTERFLY_ZONES, SNIFF_ZONES, nearestWonder, nearSitSpot, pickSleepSpot, type SleepPose } from './mochiSpots'
@@ -76,6 +80,16 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   const wing = useRef<THREE.Group>(null)
   const trinket = useRef<THREE.Mesh>(null)
   const { camera, gl, size, scene } = useThree()
+  const equipped = useGameStore((s) => s.equipped)
+  const worn = useMemo(
+    () =>
+      equipped.map((id) =>
+        id === 'flower_crown' ? 'FlowerCrown' : id === 'glasses' ? 'Glasses' : 'WizardHat',
+      ) as ('FlowerCrown' | 'Glasses' | 'WizardHat')[],
+    [equipped],
+  )
+  const held = useRef<THREE.Group>(null)
+  const feed = useRef({ t: -1, crumbs: 0 })
 
   const spawn = useMemo(() => pickSleepSpot(), [])
   const greeting = useMemo(() => greetsOnReturn(useGameStore.getState().pets), [])
@@ -207,6 +221,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   useEffect(() => {
     const MOVES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
     const down = (ev: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]')) return
       const walking = useIslandStore.getState().mode === 'walk'
       if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat) return
       if (MOVES.has(ev.code)) {
@@ -216,6 +231,9 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         if (ev.code.startsWith('Arrow')) ev.preventDefault()
       } else if (ev.code === 'Space' && walking && !(ev.target instanceof HTMLButtonElement)) {
         input.hop = true
+        ev.preventDefault()
+      } else if (ev.code === 'KeyE' && walking && !(ev.target instanceof HTMLButtonElement)) {
+        input.feed = true
         ev.preventDefault()
       }
     }
@@ -242,6 +260,8 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     e.touched = -99
     cut.current = calm()
     const m = mochi.current
+    feed.current.t = -1
+    input.feed = false
     if (s.mode === 'look' && s.place) {
       // He poses in every postcard, facing the camera. A walk then starts from there.
       const z = zoneById[s.place]
@@ -268,6 +288,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     const walking = s.mode === 'walk'
     const m = mochi.current
     const e = eye.current
+    const f = feed.current
     e.since += dt
 
     // --- where does he want to go ---------------------------------------------------
@@ -281,7 +302,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       ix /= l
       iy /= l
     }
-    const speed = walking && !m.carried ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN_SPEED : WALK_SPEED) * (touch ? TOUCH_PACE : 1) : 0
+    const speed = walking && !m.carried && f.t < 0 ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN_SPEED : WALK_SPEED) * (touch ? TOUCH_PACE : 1) : 0
     const [sy, cy] = [Math.sin(e.yaw), Math.cos(e.yaw)]
     const wantX = (ix * cy - iy * sy) * speed
     const wantZ = (-ix * sy - iy * cy) * speed
@@ -377,6 +398,39 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     const wonder = nearestWonder(m.x, m.z, s.found)
     mochiLive.wonderYaw = wonder ? turn(m.heading, wonder.yaw) : Number.NaN
 
+    // --- feeding -----------------------------------------------------------------------------
+    if (input.feed) {
+      input.feed = false
+      if (walking && f.t < 0 && useGameStore.getState().feedBerry()) {
+        f.t = 0
+        f.crumbs = 0
+        setMood('Happy', true)
+      }
+    }
+    if (f.t >= 0) {
+      f.t += dt
+      if (f.t < 0.42) m.stride += dt * 10 * Math.min(f.t / 0.18, 1)
+      const mouthY = m.y + m.hop.height + 0.62
+      const mx = m.x + Math.sin(m.heading) * 0.34
+      const mz = m.z + Math.cos(m.heading) * 0.34
+      if (f.crumbs === 0 && f.t >= 0.5) {
+        f.crumbs = 1
+        setMood('Happy', true)
+        fx.emit({ kind: 'crumb', x: mx, y: mouthY, z: mz, count: 6 })
+      } else if (f.crumbs < 4 && f.t >= 0.5 + f.crumbs * 0.17) {
+        f.crumbs += 1
+        fx.emit({ kind: 'crumb', x: mx, y: mouthY - 0.04, z: mz, count: 4, power: 0.85 })
+      }
+      if (f.t >= 1.45) {
+        f.t = -1
+        if (m.cheer <= 0.35) {
+          setMood('Excited', true)
+          m.cheer = 1.5
+        }
+        fx.emit({ kind: 'heart', x: mx, y: mouthY + 0.25, z: mz, count: 3, power: 0.8 })
+      }
+    }
+
     // --- waddle ----------------------------------------------------------------------------
     m.stride += v * dt * 2.35
     const stepIndex = Math.floor(m.stride / Math.PI)
@@ -392,8 +446,21 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       body.current.rotation.y = m.heading
       lean.current.rotation.z = Math.sin(m.stride) * 0.12 * gait
       lean.current.rotation.x = 0.1 * gait
-      const squash = 1 + 0.045 * Math.cos(m.stride * 2) * gait
+      const munch = f.t >= 0.48 && f.t < 1.35 ? Math.sin((f.t - 0.48) * 36) * 0.075 : 0
+      const squash = 1 + 0.045 * Math.cos(m.stride * 2) * gait + munch
       lean.current.scale.set(MOCHI / Math.sqrt(squash), MOCHI * squash, MOCHI / Math.sqrt(squash))
+    }
+    if (held.current) {
+      const show = f.t >= 0 && f.t < 1.36
+      held.current.visible = show
+      if (show) {
+        const lift = Math.min(f.t / 0.38, 1)
+        const eat = clamp((f.t - 0.55) / 0.7, 0, 1)
+        const bite = Math.max(1 - eat * 0.94, 0.04)
+        held.current.position.set(0, 0.63 + 0.16 * Math.sin(lift * Math.PI) - eat * 0.03, 0.64 - lift * 0.28)
+        held.current.rotation.y = f.t * 2.4
+        held.current.scale.setScalar(0.36 * bite * (0.4 + 0.6 * Math.min(f.t / 0.12, 1)))
+      }
     }
     if (shadow.current) {
       groundNormal(m.x, m.z, n)
@@ -493,6 +560,24 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       ballRef.current.position.set(b.x, y + BALL, b.z)
       ballShadow.current.position.set(b.x, y + 0.04, b.z)
       ballShadow.current.quaternion.setFromUnitVectors(up, n.set(...slope))
+    }
+
+    // --- picking strawberries ---------------------------------------------------------------------
+    if (walking && f.t < 0) {
+      for (let i = 0; i < BERRY_SPOTS.length; i++) {
+        if (!berries.ripe[i]) continue
+        const spot = BERRY_SPOTS[i]
+        if ((m.x - spot.x) ** 2 + (m.z - spot.z) ** 2 > BERRY_PICK_RADIUS * BERRY_PICK_RADIUS) continue
+        if (Math.abs(m.y - terrain(spot.x, spot.z)) > 2.2) continue
+        if (!pickBerry(berries, i)) continue
+        const unlocked = useGameStore.getState().collectBerry()
+        fx.emit({ kind: 'berry', x: spot.x, y: berryY(spot.x, spot.z) + 0.35, z: spot.z, count: 10 })
+        if (unlocked.length) {
+          fx.emit({ kind: 'unlock', x: m.x, y: m.y + 0.95, z: m.z, count: 18 })
+          for (const id of unlocked) useIslandStore.getState().announce(id)
+        }
+        break
+      }
     }
 
     // --- arriving somewhere -----------------------------------------------------------------------
@@ -606,8 +691,12 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     }
     air.uMochi.value.set(m.x, m.y, m.z, walking ? 1 : damp(air.uMochi.value.w, 0, 6, dt))
     live.x = m.x
+    live.y = m.y
     live.z = m.z
     live.heading = m.heading
+    live.bx = b.x
+    live.by = Math.max(terrain(b.x, b.z), -0.25) + BALL
+    live.bz = b.z
     live.listeners.forEach((fn) => fn())
   })
 
@@ -616,6 +705,8 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   const disc = useMemo(() => new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), [])
   const hoops = useMemo(() => hamsterBall(), [])
   const clay = useMemo(() => islandClay({ side: THREE.DoubleSide }), [])
+  const berryGeo = useMemo(() => strawberry(), [])
+  const berryMat = useMemo(() => islandClay({ foliage: true, yields: false }), [])
   const shell = useMemo(() => new THREE.MeshPhysicalMaterial({ color: srgb('#FFEFF0'), transparent: true, opacity: 0.22, roughness: 0.12, depthWrite: false, side: THREE.DoubleSide }), [])
   const buddyMat = useMemo(() => new THREE.MeshLambertMaterial({ color: srgb('#FFE08A'), emissive: srgb('#8A6414'), emissiveIntensity: 0.35 }), [])
   const wingMat = useMemo(() => new THREE.MeshLambertMaterial({ color: srgb('#FFF8E8'), transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }), [])
@@ -625,7 +716,10 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     <>
       <group ref={body}>
         <group ref={lean} scale={MOCHI}>
-          <HamsterModel inspect={false} onPet={pet} onPickupStart={pickupStart} onPickupEnd={pickupEnd} />
+          <HamsterModel inspect={false} worn={worn} onPet={pet} onPickupStart={pickupStart} onPickupEnd={pickupEnd} />
+        </group>
+        <group ref={held} visible={false}>
+          <mesh geometry={berryGeo} material={berryMat} />
         </group>
       </group>
       <ExpressionParticles anchor={body} scale={MOCHI} />

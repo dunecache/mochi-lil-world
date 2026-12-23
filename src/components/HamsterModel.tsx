@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { MATERIAL_HEX, PARTS, partOfMaterial } from '../data/palette'
 import { createClay, getFlat, setFlat, srgb, type ClayMaterial } from '../lib/clay'
 import { quadWireframe } from '../lib/quadWire'
-import { selectFocus, useDemoStore, type Expression } from '../store/useDemoStore'
+import { selectFocus, useDemoStore, type Accessory, type Expression } from '../store/useDemoStore'
 import { mochiLive } from '../world/mochiLive'
 
 const CHARACTER = '/models/hamster_character.glb'
@@ -167,14 +167,17 @@ const REACTIONS: Partial<Record<Expression, { s?: number; y?: number; config: { 
   Sleepy: [{ s: 0.16, y: 0, config: { tension: 40, friction: 18 } }],
 }
 
+/** `inspect`: tapping a part pins its swatch. Elsewhere a tap just makes Mochi happy. */
 export interface HamsterModelProps {
   inspect?: boolean
+  /** Outfits worn on the island (overrides the character sheet's single accessory). */
+  worn?: Exclude<Accessory, 'None'>[]
   onPet?: () => void
   onPickupStart?: () => void
   onPickupEnd?: () => void
 }
 
-export function HamsterModel({ inspect = true, onPet, onPickupStart, onPickupEnd }: HamsterModelProps = {}) {
+export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPickupEnd }: HamsterModelProps = {}) {
   const character = useGLTF(CHARACTER, DRACO)
   const extras = useGLTF(ACCESSORIES, DRACO)
   const rig = useMemo(() => buildCharacter(character.scene), [character.scene])
@@ -485,7 +488,8 @@ export function HamsterModel({ inspect = true, onPet, onPickupStart, onPickupEnd
       const bulge = 1 + s * 0.11
       accessoryRoot.current.scale.set(bulge, 1 - (s > 0 ? 0.17 : 0.1275) * s * (s > 0 ? 1 : 1), bulge)
       for (const child of acc.root.getObjectByName('Accessories')?.children ?? acc.root.children) {
-        const v = (accScale.current[child.name] = damp(accScale.current[child.name] ?? 0, accessory === child.name ? 1 : 0, 14, dt))
+        const on = worn ? (worn as string[]).includes(child.name) : accessory === child.name
+        const v = (accScale.current[child.name] = damp(accScale.current[child.name] ?? 0, on ? 1 : 0, 14, dt))
         child.visible = v > 0.02
         child.scale.setScalar(Math.max(v, 0.001))
         child.position.y = (1 - v) * (child.name === 'Glasses' ? 1.6 : 2.3)

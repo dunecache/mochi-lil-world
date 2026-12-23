@@ -5,8 +5,11 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import { setFill, setFlat, srgb } from '../lib/clay'
 import { useDemoStore } from '../store/useDemoStore'
+import { Berries } from './Berries'
+import { Effects } from './Effects'
 import { Explorer } from './Explorer'
 import { Boat, Butterflies, Clouds, Lights, Pollen, Puffs, Stars, Sunbeams } from './Life'
+import { Outfits } from './Outfits'
 import { PALETTE, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
 import { useIslandStore } from './useIslandStore'
 import { getWorld, type World } from './world'
@@ -166,6 +169,9 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <Butterflies />
       <Pollen />
       <Sunbeams />
+      <Berries />
+      <Outfits />
+      <Effects />
       <Suspense fallback={null}>
         <Explorer solids={world.solids} />
       </Suspense>

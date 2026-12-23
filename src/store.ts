@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
+import { newlyUnlocked, type AccessoryId } from "./game/progression";
 import {
   SAVE_KEY,
   SAVE_VERSION,
@@ -37,17 +38,53 @@ interface GameStore extends SaveData {
   reset: () => void;
   setSetting: <K extends keyof SaveSettings>(key: K, value: SaveSettings[K]) => void;
   addPet: (amount?: number) => void;
+  /** Add a picked strawberry. Returns any outfits this unlocked. */
+  collectBerry: () => AccessoryId[];
+  /** Eat one strawberry from the bag. Returns false when there is none. */
+  feedBerry: () => boolean;
+  /** Put an unlocked outfit on or take it off. */
+  toggleEquipped: (id: AccessoryId) => void;
 }
 
 export const useGameStore = create<GameStore>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...defaultSave(),
       reset: () => set(defaultSave()),
       setSetting: (key, value) =>
         set((state) => ({ settings: { ...state.settings, [key]: value } })),
       addPet: (amount = 1) =>
         set((state) => ({ pets: Math.max(0, Math.floor(state.pets + amount)) })),
+      collectBerry: () => {
+        const previous = get().lifetimeBerries;
+        const lifetime = previous + 1;
+        const unlockedNow = newlyUnlocked(previous, lifetime);
+        set((state) => ({
+          inventory: state.inventory + 1,
+          lifetimeBerries: lifetime,
+          unlocked: unlockedNow.length
+            ? [...state.unlocked, ...unlockedNow]
+            : state.unlocked,
+        }));
+        return unlockedNow;
+      },
+      feedBerry: () => {
+        if (get().inventory <= 0) return false;
+        set((state) => ({
+          inventory: state.inventory - 1,
+          fedCount: state.fedCount + 1,
+        }));
+        return true;
+      },
+      toggleEquipped: (id) =>
+        set((state) => {
+          if (!state.unlocked.includes(id)) return state;
+          return {
+            equipped: state.equipped.includes(id)
+              ? state.equipped.filter((item) => item !== id)
+              : [...state.equipped, id],
+          };
+        }),
     }),
     {
       name: SAVE_KEY,
@@ -57,3 +94,5 @@ export const useGameStore = create<GameStore>()(
     },
   ),
 );
+
+if (import.meta.env.DEV && typeof window !== "undefined") Object.assign(window, { __game: useGameStore });

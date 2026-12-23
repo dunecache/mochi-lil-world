@@ -11,7 +11,7 @@ Source of truth: build specification v2 (the project brief). This roadmap turns 
 | 2 | Character movement and camera | Done |
 | 3 | Full island and landmarks | Done |
 | 4 | Mochi's personality and animations | Planned |
-| 5 | Strawberries, feeding and wardrobe | Planned |
+| 5 | Strawberries, feeding and wardrobe | Review |
 | 6 | Secrets, stars and star book | Planned |
 | 7 | Beach hamster-ball course | Planned |
 | 8 | Menus, tutorial, ending, audio | Planned |
@@ -107,15 +107,23 @@ Done when: every state triggerable; unit tests pass; animations look charming in
 
 ## Milestone 5 — Strawberries, feeding and wardrobe
 
+Delivered:
+- `src/game/berries.ts`: pure serialisable patch with ten spots, ripe/pick rules and a 60 s clock that regrows up to three oldest picks each tick. Ten spots sit on the strawberry beds in `src/world/berries.ts` and are unit-tested as reachable from walkable ground.
+- `src/store.ts`: `collectBerry`, `feedBerry`, `toggleEquipped` backed by the persisted v1 save (`inventory`, `lifetimeBerries`, `fedCount`, `unlocked`, `equipped`); `migrateSave` repairs earned outfits. `src/game/progression.ts` thresholds 3 / 6 / 10 apply to lifetime berries picked.
+- World: `Berries.tsx` renders the ten pickable berries (one instanced mesh), `Effects.tsx` pools clay bits and heart sprites for pickups, crumbs, unlock sparkles and magic, `Explorer.tsx` picks on proximity and runs the feeding scene (held berry, little trot, munch-squash, crumbs, `Happy` then `Excited`), and `Outfits.tsx` adds crown butterflies, glasses-only secret sparkles and wizard twinkles on Mochi and the ball.
+- UI: `IslandUI.tsx` adds a berry counter, an in-world unlock toast, a Feed Mochi context button plus E key, and the cream/cocoa/coral wardrobe dialog with locked progress, wear/take-off and reload persistence. Mobile HUD preview: `art/previews/m5-hud.png`.
+
 Tasks:
-- [ ] Implement collectible spawn logic (10 spots, 3 regrow every 60 s), pickup pop particles (8–12), counter HUD.
-- [ ] Persist `inventory`, `lifetimeBerries`, `fedCount`, `unlocked` via `src/store.ts`.
-- [ ] Feeding interaction (E/context button), eat animation, unlock thresholds 3/6/10.
-- [ ] Wardrobe UI (cream cards, cocoa text, coral buttons) + accessories mounted as Mochi children (`Mochi` already accepts `accessory`; fitted `FlowerCrown`/`Glasses`/`WizardHat` live in `mochi_accessories.glb`).
-- [ ] Feeding as a scene: hold a berry, Mochi trots over, munch-squash with crumbs and a big `Happy`/`Excited` reaction.
-- [ ] Outfits behave like toys, not skins: flower crown makes butterflies land on Mochi, glasses reveal hidden sparkles/secrets, wizard hat adds a magic twinkle (and a small effect on the hamster ball).
-- [ ] Unit tests for progression + persistence round trip.
+- [x] Implement collectible spawn logic (10 spots, 3 regrow every 60 s), pickup pop particles (8–12), counter HUD.
+- [x] Persist `inventory`, `lifetimeBerries`, `fedCount`, `unlocked` via `src/store.ts`.
+- [x] Feeding interaction (E/context button), eat animation, unlock thresholds 3/6/10.
+- [x] Wardrobe UI (cream cards, cocoa text, coral buttons) + accessories mounted as Mochi children (`Mochi` already accepts `accessory`; fitted `FlowerCrown`/`Glasses`/`WizardHat` live in `mochi_accessories.glb`).
+- [x] Feeding as a scene: hold a berry, Mochi trots over, munch-squash with crumbs and a big `Happy`/`Excited` reaction.
+- [x] Outfits behave like toys, not skins: flower crown makes butterflies land on Mochi, glasses reveal hidden sparkles/secrets, wizard hat adds a magic twinkle (and a small effect on the hamster ball).
+- [x] Unit tests for progression + persistence round trip.
 - [ ] Screenshot wardrobe and equip states; verify survive reload.
+
+Reload persistence was checked in the browser (`inventory` and `lifetimeBerries` survive reload, 52 unit tests pass, build passes). The wardrobe/equip screenshots are still pending; the browser/dev-server instances were stopped after verifying the HUD.
 
 Done when: unlocks work and survive reload; wardrobe looks on-brand; berry regrow works.
 

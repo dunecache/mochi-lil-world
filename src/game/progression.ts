@@ -1,6 +1,7 @@
 export type AccessoryId = "flower_crown" | "glasses" | "wizard_hat";
 
 export const STAR_COUNT = 6;
+export const BERRY_SPOT_COUNT = 10;
 export const BERRY_REGROW_COUNT = 3;
 export const BERRY_REGROW_SECONDS = 60;
 
