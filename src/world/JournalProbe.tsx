@@ -1,11 +1,12 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CREATURE_DEFS } from '../game/creatures'
-import { POI_DEFS, journalIdForCreature } from '../game/journal'
+import { POI_DEFS, journalIdForCreature, journalIdForOceanBiome } from '../game/journal'
 import { PEARL_IDS, collectedPearlCount } from '../game/pearls'
 import { useGameStore } from '../store'
 import { useJournalStore } from '../store/useJournalStore'
 import { envLive } from './envLive'
+import { oceanBiomeAt } from './ocean'
 import { live, useIslandStore } from './useIslandStore'
 
 /**
@@ -34,6 +35,8 @@ export function JournalProbe() {
     if (envLive.state.rain > 0.4) discover('weather-first-rain')
     if (envLive.state.weather === 'breeze') discover('weather-breeze')
     if (useIslandStore.getState().mode !== 'walk') return
+    const oceanBiome = oceanBiomeAt(live.x, live.z)
+    if (oceanBiome) discover(journalIdForOceanBiome(oceanBiome.id))
     for (const def of CREATURE_DEFS) {
       if (def.depth !== undefined && def.depth > 4 && live.y > -1.0) continue
       if (Math.hypot(live.x - def.home[0], live.z - def.home[1]) < def.range + 4) discover(journalIdForCreature(def.kind))

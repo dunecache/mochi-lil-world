@@ -5,6 +5,7 @@
  * store's `found` list so the two can never disagree.
  */
 
+import { OCEAN_BIOMES, OCEAN_LANDMARKS, type OceanBiomeId } from '../world/ocean'
 import { PEARL_SPOTS } from './pearls'
 
 export interface JournalEntry {
@@ -12,6 +13,22 @@ export interface JournalEntry {
   title: string
   blurb: string
 }
+
+const OCEAN_BIOME_BLURBS: Record<OceanBiomeId, string> = {
+  'sunlit-reef': 'Warm turquoise shallows south of the lagoon, terraced with pastel table corals, giant pearl shells, and darting reef schools.',
+  'kelp-forest': 'A hushed emerald forest of swaying kelp fronds, drifting seahorses, and sunken wooden ribs bathed in dappled light.',
+  'blue-canyon': 'Dramatic terraced indigo cliffs bridged by a natural stone arch and split by a softly glowing deep canyon rift.',
+  'luminous-caverns': 'Vaulted underwater stone arches lit from within by bioluminescent crystal blooms and floating glow-jellies.',
+  'forgotten-depths': 'The serene sapphire sanctuary at the edge of the abyss, where ancient carved pillars and star-lit sea gardens rest in calm water.',
+}
+
+export const journalIdForOceanBiome = (id: OceanBiomeId) => `ocean-${id}`
+
+export const OCEAN_BIOME_ENTRIES: JournalEntry[] = OCEAN_BIOMES.map((b) => ({
+  id: journalIdForOceanBiome(b.id),
+  title: b.name,
+  blurb: OCEAN_BIOME_BLURBS[b.id],
+}))
 
 export const CREATURE_ENTRIES: JournalEntry[] = [
   { id: 'creature-rabbit', title: 'Garden rabbit', blurb: 'Grazes the lawns, naps in the shade, and bounds off if Mochi gets too close. Tap one gently to say hello.' },
@@ -56,6 +73,26 @@ export const POI_DEFS: PoiDef[] = [
   { id: 'poi-frog-hole-nook', title: 'Frog-hole nook', blurb: 'A mossy stone hollow beneath the pond bank where freshwater pebbles and pond frogs keep quiet company.', at: [32.4, -11.4], radius: 4.0, maxY: 2.35 },
   { id: 'poi-crystal-shallows', title: 'Crystal Creek shallows', blurb: 'Glowing aqua crystal clusters lining the cool submerged bed of Crystal Creek.', at: [94.0, -25.5], radius: 4.5, maxY: 2.35 },
   { id: 'poi-hidden-passage', title: 'Hidden Blue passage', blurb: 'A mossy underwater stone archway framing the quiet swim through Hidden Blue’s moat toward the islet.', at: [76.8, 54.4], radius: 4.8, maxY: 2.35 },
+  ...OCEAN_LANDMARKS.map((lm) => ({
+    id: lm.id,
+    title: lm.name,
+    blurb:
+      {
+        'poi-coral-gardens': 'Stepped shelves of rose, peach, and mint table corals glowing beneath sunlit reef waves.',
+        'poi-giant-shells': 'An amphitheatre of giant pastel pearl shells resting on the bright sandy terrace of Sunlit Reef.',
+        'poi-sunken-timber': 'The weathered ribs of an old wooden sailboat settled peacefully among towering kelp fronds.',
+        'poi-kelp-cathedral': 'A quiet ring of tall emerald kelp stalks opening like a cathedral nave beneath the waves.',
+        'poi-canyon-bridge': 'A soaring natural limestone arch spanning the twin cliffs of the Blue Canyon.',
+        'poi-canyon-rift': 'The deepest glowing fissure of the Blue Canyon, where cool cobalt water meets lantern fish.',
+        'poi-luminous-grotto': 'The vaulted heart of the Luminous Caverns, crowned with glowing cyan-lavender crystals.',
+        'poi-cavern-tunnel': 'An echoing underwater stone archway welcoming swimmers from the open canyon into the glowing caverns.',
+        'poi-ancient-sanctuary': 'A quiet ring of weathered carved pillars and an ancient astrolabe resting in the Forgotten Depths.',
+        'poi-secret-abyss-garden': 'A sheltered bioluminescent meadow of star-lit sea lilies tucked beside the abyssal sanctuary.',
+      }[lm.id] ?? 'A quiet underwater landmark waiting in the deep ocean.',
+    at: lm.at,
+    radius: lm.radius,
+    maxY: lm.maxY,
+  })),
 ]
 
 export const journalIdForCreature = (kind: string) => `creature-${kind}`
@@ -66,7 +103,7 @@ export const COLLECTIBLE_ENTRIES: JournalEntry[] = [
   { id: 'collect-ten-berries', title: 'Ten strawberries picked', blurb: 'A proper little harvest. The wardrobe thanks you.' },
   { id: 'collect-all-stars', title: 'Every keepsake star', blurb: 'All six small wonders gathered — and the cottage door stands open.' },
   { id: 'collect-first-pearl', title: 'First underwater pearl', blurb: 'Found glowing softly beneath the water — a small treasure from the living waters.' },
-  { id: 'collect-all-pearls', title: 'Every underwater pearl', blurb: 'All five pearls gathered from the pond, creek, hidden moat, and deep lagoon.' },
+  { id: 'collect-all-pearls', title: 'Every underwater pearl', blurb: 'All ten pearls gathered across the island waters and the five deep ocean biomes.' },
   ...PEARL_SPOTS.map((p) => ({ id: p.id, title: p.title, blurb: p.blurb })),
   { id: 'weather-first-rain', title: 'First spring rain', blurb: 'A soft shower over the island. Mochi shakes the raindrops off and carries on.' },
   { id: 'weather-breeze', title: 'A fresh breeze', blurb: 'The grass leans and the trees sway harder — a windy minute on the island.' },

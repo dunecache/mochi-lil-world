@@ -487,7 +487,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       } else if (ev.kind === 'bubble') {
         if (qualityLevel === 'low' && Math.random() > 0.45) return
         fx.emit({ kind: 'bubble', x: ev.x, y: ev.y, z: ev.z, count: qualityLevel === 'low' ? 1 : qualityLevel === 'medium' ? 2 : 3, power: ev.power })
-        if (Math.random() < 0.35) mochiAudio.play('bubble')
+        if (Math.random() < 0.35) mochiAudio.play('bubble', Math.max(0, aq.surfaceY - aq.y))
       }
     }
 
@@ -608,7 +608,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
           probes,
         )
         if (input.surface && res.state === 'SurfaceSwimming') input.surface = false
-        if (prevAqState !== 'Diving' && res.state === 'Diving') mochiAudio.play('dive')
+        if (prevAqState !== 'Diving' && res.state === 'Diving') mochiAudio.play('dive', Math.max(0, aq.surfaceY - aq.y))
         for (const ev of res.events) emitAquatic(ev)
         m.x = aq.x
         m.y = aq.y

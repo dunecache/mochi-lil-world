@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { COLLECTIBLE_ENTRIES, POI_DEFS } from '../../src/game/journal'
+import { COLLECTIBLE_ENTRIES, OCEAN_BIOME_ENTRIES, POI_DEFS } from '../../src/game/journal'
 import { PEARL_IDS, PEARL_SPOTS, collectedPearlCount, isPearlId } from '../../src/game/pearls'
 import { migrateSave } from '../../src/game/save'
 import { useGameStore } from '../../src/store'
+import { OCEAN_BIOMES, OCEAN_LANDMARKS } from '../../src/world/ocean'
 import { waterAt } from '../../src/world/water'
 
-describe('underwater pearls and discoveries (Phase 5d)', () => {
-  it('places every pearl inside its divable water volume and registers matching journal entries', () => {
-    expect(PEARL_SPOTS.length).toBe(5)
+describe('underwater pearls and discoveries (Phase 5d & 5f)', () => {
+  it('places every island and ocean pearl inside its divable water volume and registers matching journal entries', () => {
+    expect(PEARL_SPOTS.length).toBe(10)
     const collectibleIds = new Set(COLLECTIBLE_ENTRIES.map((e) => e.id))
     expect(collectibleIds.has('collect-first-pearl')).toBe(true)
     expect(collectibleIds.has('collect-all-pearls')).toBe(true)
@@ -28,8 +29,14 @@ describe('underwater pearls and discoveries (Phase 5d)', () => {
       'poi-frog-hole-nook',
       'poi-crystal-shallows',
       'poi-hidden-passage',
+      ...OCEAN_LANDMARKS.map((l) => l.id),
     ]) {
       expect(poiIds.has(id), `underwater POI ${id}`).toBe(true)
+    }
+
+    expect(OCEAN_BIOME_ENTRIES.length).toBe(OCEAN_BIOMES.length)
+    for (const biome of OCEAN_BIOMES) {
+      expect(PEARL_SPOTS.some((p) => p.volumeId === biome.id), `pearl in ${biome.id}`).toBe(true)
     }
   })
 
