@@ -4,14 +4,16 @@
  * the Rust headless browser. Obscura speaks CDP, so Playwright connects to it
  * with `connectOverCDP` (the same way its docs recommend).
  *
- * Why Obscura is useful here even though it cannot render the island yet:
+ * Why Obscura is useful here:
  *   - Standard Obscura builds have NO WebGL at all.
- *   - The Linux WebGL *preview* build has WebGL 1 only.
- *   - three.js r188 (this app) requests ONLY WebGL 2 and throws without it.
- * So under Obscura the app must land on the fallback screen — and thanks to
- * the error-surfacing fix, that screen now shows the REAL reason in its
- * detail line. This script captures that reason, the console, and the
- * WebGL capabilities, so a failure report becomes one paste instead of
+ *   - The Linux WebGL *preview* build has a WebGL 1 subset only.
+ *   - This app pins three.js r162 (the last release that falls back to
+ *     WebGL 1) and forces its light pipeline on WebGL 1-only environments,
+ *     so the preview build now gets a real attempt — though its partial
+ *     subset and small CPU budget may still not carry a full scene.
+ * Either way the fallback screen shows the REAL reason in its detail line,
+ * and this script captures that reason, the console, and the WebGL
+ * capabilities, so a failure report becomes one paste instead of
  * "it doesn't work".
  *
  * Usage:
@@ -120,8 +122,9 @@ console.log('--------------------------------------------------------------')
 if (info.fallback) {
   console.log('\nVerdict: the fallback screen is showing.')
   console.log('Copy the detail line in it (and the console above) into the bug report.')
-  console.log('Under Obscura this is EXPECTED today: standard builds have no WebGL,')
-  console.log('the preview build is WebGL 1 only, and three r188 requires WebGL 2.')
+  console.log('Under Obscura: standard builds have no WebGL at all; the preview')
+  console.log('build is a WebGL 1 subset (the app pins three r162 and tries the')
+  console.log('WebGL 1 light pipeline, but the subset may not carry a full scene).')
   console.log('See docs/obscura.md for the interpretation table.')
   process.exit(2)
 }

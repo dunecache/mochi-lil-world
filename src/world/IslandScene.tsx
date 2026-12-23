@@ -152,10 +152,11 @@ const isPhone = () => window.matchMedia('(max-width: 900px), (pointer: coarse)')
 
 /**
  * Software renderers (SwiftShader / llvmpipe — headless browsers, previews, VMs,
- * machines with hardware acceleration off) and very weak devices choke on the
- * full-quality pipeline: the 4096px VSM shadow map + multisampled Bloom can
- * exhaust them and the very first context is lost at startup ("Mochi's island
- * couldn't start"). Detect them and use the light pipeline instead.
+ * machines with hardware acceleration off), very weak devices, and WebGL
+ * 1-only environments choke on (or cannot run) the full-quality pipeline:
+ * the 4096px VSM shadow map + multisampled Bloom can exhaust them and the
+ * very first context is lost at startup ("Mochi's island couldn't start").
+ * Detect them and use the light pipeline instead.
  */
 const needsLightPipeline = () => {
   try {
@@ -166,8 +167,16 @@ const needsLightPipeline = () => {
   }
   try {
     const canvas = document.createElement('canvas')
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
+    const gl2 = canvas.getContext('webgl2')
+    const gl = gl2 || canvas.getContext('webgl')
     if (!gl) return false
+    // WebGL 1-only environment: three r162 can render it, but the multisampled
+    // Bloom composer and VSM shadows are WebGL 2 features — use the light
+    // pipeline (PCFSoft, no composer, capped DPR).
+    if (!gl2) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
+      return true
+    }
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     const renderer = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))
     gl.getExtension('WEBGL_lose_context')?.loseContext()

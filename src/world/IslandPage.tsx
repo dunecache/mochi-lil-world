@@ -36,7 +36,8 @@ function describeError(error: unknown): string {
 
 interface WebglProbe {
   supported: boolean
-  webgl1: boolean
+  /** True when only WebGL 1 is available (three r162 falls back to it). */
+  webgl1Only: boolean
   renderer: string | null
   message: string
 }
@@ -58,62 +59,50 @@ function readRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): strin
 }
 
 /**
- * three r188 only ever asks for WebGL 2, so that is what we probe for: a
- * WebGL-1-only renderer (some embedded previews, Obscura's preview build)
- * cannot run the island. Context creation can also fail transiently while a
- * GPU process is starting, so retry a couple of times with the same
- * attributes the real canvas will use, then fall back to a WebGL 1 probe to
- * make the failure message precise.
+ * three r162 (pinned in package.json — the last release with WebGL 1 support)
+ * asks for WebGL 2 first and falls back to WebGL 1, so we probe the same way:
+ * prefer WebGL 2, accept WebGL 1-only environments (embedded previews,
+ * Obscura's preview build) and let the scene's light pipeline handle them.
+ * Context creation can also fail transiently while a GPU process is
+ * starting, so retry a couple of times with the same attributes the real
+ * canvas will use. Each probe context is released immediately so it doesn't
+ * eat into the browser's small budget of live WebGL contexts.
  */
 async function probeWebgl(): Promise<WebglProbe> {
   if (!window.WebGLRenderingContext) {
     return {
       supported: false,
-      webgl1: false,
+      webgl1Only: false,
       renderer: null,
-      message: 'This browser exposes no WebGL at all. Mochi’s island needs WebGL 2.',
+      message: 'This browser exposes no WebGL at all. Mochi’s island needs WebGL (1 or 2).',
     }
   }
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const canvas = document.createElement('canvas')
-      const gl = canvas.getContext('webgl2', WEBGL_ATTRS)
-      if (gl) {
-        const renderer = readRenderer(gl)
-        // Release the probe context straight away so it doesn't eat into the
-        // browser's small budget of live WebGL contexts before three takes one.
-        gl.getExtension('WEBGL_lose_context')?.loseContext()
-        return { supported: true, webgl1: false, renderer, message: '' }
+      const gl2 = canvas.getContext('webgl2', WEBGL_ATTRS)
+      if (gl2) {
+        const renderer = readRenderer(gl2)
+        gl2.getExtension('WEBGL_lose_context')?.loseContext()
+        return { supported: true, webgl1Only: false, renderer, message: '' }
+      }
+      const gl1 = canvas.getContext('webgl', WEBGL_ATTRS)
+      if (gl1) {
+        const renderer = readRenderer(gl1)
+        gl1.getExtension('WEBGL_lose_context')?.loseContext()
+        return { supported: true, webgl1Only: true, renderer, message: '' }
       }
     } catch {
       /* retry below */
     }
     if (attempt < 2) await new Promise((r) => setTimeout(r, 250))
   }
-  try {
-    const canvas = document.createElement('canvas')
-    const gl1 = canvas.getContext('webgl', WEBGL_ATTRS)
-    if (gl1) {
-      const renderer = readRenderer(gl1)
-      gl1.getExtension('WEBGL_lose_context')?.loseContext()
-      return {
-        supported: false,
-        webgl1: true,
-        renderer,
-        message: `WebGL 2 is unavailable in this browser, although WebGL 1 works${
-          renderer ? ` (renderer: ${renderer})` : ''
-        }. Mochi’s island needs WebGL 2.`,
-      }
-    }
-  } catch {
-    /* fall through */
-  }
   return {
     supported: false,
-    webgl1: false,
+    webgl1Only: false,
     renderer: null,
     message:
-      'WebGL 2 is unavailable in this browser (blocked, hardware acceleration off, or a WebGL-1-only renderer). Mochi’s island needs WebGL 2.',
+      'WebGL is unavailable in this browser (blocked, hardware acceleration off, or the GPU process failed to start). Mochi’s island needs WebGL.',
   }
 }
 
@@ -130,7 +119,7 @@ function SceneFallback({
   const diagnostics = [
     'Mochi’s island could not start.',
     detail ? `Detail: ${detail}` : '',
-    `WebGL 2: ${webglMissing ? 'unavailable' : 'unknown'}`,
+    `WebGL: ${webglMissing ? 'unavailable' : 'unknown'}`,
     `User agent: ${navigator.userAgent}`,
   ]
     .filter(Boolean)
@@ -150,7 +139,7 @@ function SceneFallback({
         <h1 className="pt-3 font-display text-xl font-semibold">Mochi’s island couldn’t start</h1>
         <p className="pt-1.5 text-[14px] leading-snug text-cocoa-soft">
           {webglMissing
-            ? 'This browser or embedded preview is not providing the WebGL 2 graphics context the island needs.'
+            ? 'This browser or embedded preview is not providing a WebGL graphics context, which the 3D island needs.'
             : 'The 3D island ran into a problem while starting. The technical detail below says what failed.'}
         </p>
         {webglMissing ? (
@@ -199,7 +188,7 @@ export default function IslandPage() {
   const fail = useCallback((error?: unknown, missingWebgl = false) => {
     const message = describeError(error) || 'WebGL context lost and could not be restored.'
     setFailDetail(message)
-    setWebglMissing(missingWebgl || /WebGL 2|Error creating WebGL context/i.test(message))
+    setWebglMissing(missingWebgl || /Error creating WebGL context|no WebGL|WebGL is unavailable|needs WebGL/i.test(message))
     setFailed(true)
   }, [])
   const onLost = useCallback(() => fail(), [fail])
@@ -234,6 +223,9 @@ export default function IslandPage() {
         console.error(`[mochi] ${probe.message}`)
         fail(new Error(probe.message), true)
         return
+      }
+      if (probe.webgl1Only) {
+        console.info(`[mochi] WebGL 1-only renderer${probe.renderer ? ` (${probe.renderer})` : ''} — using the light pipeline.`)
       }
       try {
         getWorld()

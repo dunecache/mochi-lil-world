@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
@@ -12,6 +12,19 @@ import { ReferenceOverlay } from './ReferenceOverlay'
 import { Stage } from './Stage'
 
 THREE.ColorManagement.enabled = true
+
+/** WebGL 1-only environments can't run the multisampled Bloom composer or VSM maps. */
+const hasWebGL2 = () => {
+  try {
+    const canvas = document.createElement('canvas')
+    const gl = canvas.getContext('webgl2')
+    if (!gl) return false
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return true
+  } catch {
+    return false
+  }
+}
 
 const TARGET = new THREE.Vector3(0, TARGET_Y, 0)
 const HALF_TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
@@ -205,12 +218,13 @@ function StudioLights() {
 }
 
 export function HamsterScene() {
+  const webgl2 = useMemo(() => hasWebGL2(), [])
   return (
     <Canvas
       flat
-      dpr={[1, 2]}
-      // r187 dropped PCFSoftShadowMap (what a bare `shadows` maps to). Variance maps give the wide studio penumbra.
-      shadows={{ type: THREE.VSMShadowMap }}
+      dpr={webgl2 ? [1, 2] : [1, 1.5]}
+      // Variance maps give the wide studio penumbra; WebGL 1 gets PCFSoft instead.
+      shadows={{ type: webgl2 ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap }}
       gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.NoToneMapping, outputColorSpace: THREE.SRGBColorSpace }}
       className="!fixed inset-0 touch-none"
       aria-label="3D model of Mochi the hamster. Drag to orbit, scroll to zoom."
@@ -223,10 +237,12 @@ export function HamsterScene() {
         <ExpressionParticles />
         <ReferenceOverlay />
       </Suspense>
-      <EffectComposer multisampling={4}>
-        {/* Threshold sits above 1.0, so only the over-bright sparkles glow and palette colours pass through untouched. */}
-        <Bloom mipmapBlur luminanceThreshold={1.02} luminanceSmoothing={0.08} intensity={0.55} radius={0.6} />
-      </EffectComposer>
+      {webgl2 && (
+        <EffectComposer multisampling={4}>
+          {/* Threshold sits above 1.0, so only the over-bright sparkles glow and palette colours pass through untouched. */}
+          <Bloom mipmapBlur luminanceThreshold={1.02} luminanceSmoothing={0.08} intensity={0.55} radius={0.6} />
+        </EffectComposer>
+      )}
     </Canvas>
   )
 }

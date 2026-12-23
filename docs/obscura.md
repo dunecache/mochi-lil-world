@@ -7,21 +7,22 @@ second environment for reproducing startup failures of this app.
 
 ## The one limitation that matters here
 
+The app pins **three.js r162** — the last release that falls back to WebGL 1
+(`getContext('webgl2')` → `'webgl'` → `'experimental-webgl'`); r163+ requires
+WebGL 2. On WebGL 1-only environments the app also forces its light pipeline
+(PCFSoft shadows, no Bloom composer, capped DPR), since those are WebGL 2
+features.
+
 | Obscura build | WebGL | Can it render the island? |
 |---|---|---|
-| Standard release (`obscura-x86_64-linux.tar.gz`, …) | none | No — `getContext('webgl2')` and `getContext('webgl')` both return `null` |
-| Linux **WebGL preview** (`obscura-x86_64-linux-webgl-preview.tar.gz`) | WebGL **1** subset only (max 4 contexts, 5 CPU‑seconds per helper; WebGL 2 explicitly unsupported) | No — three.js r188 requests **only** `webgl2` and throws `THREE.WebGLRenderer: Error creating WebGL context.` without it |
+| Standard release (`obscura-x86_64-linux.tar.gz`, …) | none | No — `getContext('webgl2')` and `getContext('webgl')` both return `null`; expect the fallback screen |
+| Linux **WebGL preview** (`obscura-x86_64-linux-webgl-preview.tar.gz`) | WebGL **1** subset only (max 4 contexts, 5 CPU‑seconds per helper; WebGL 2 explicitly unsupported) | Maybe — the app now attempts the WebGL 1 path, but the preview is a partial subset with a small cumulative CPU budget, so a full three.js scene may still fail or stall inside it |
 
-So under Obscura the app is *expected* to show the fallback screen today.
-That is precisely why it is useful: it reproduces the “couldn’t start” class
-of failure deterministically, and since the error‑surfacing fix the fallback
-screen prints the **real** reason in its detail line. The script below
-captures that reason plus the console and the exact WebGL capabilities, so a
-bug report becomes a single paste.
-
-For a full render check you still need a WebGL‑2‑capable browser — e.g. the
-Playwright‑bundled Chromium headless shell (SwiftShader), which is what
-`e2e/*.test.ts` targets in an environment where that download works.
+A WebGL 1-only *real* browser (older hardware/OS, some embedded webviews)
+should run the island via the light pipeline. For a full-quality render check
+you still want a WebGL‑2‑capable browser — e.g. the Playwright‑bundled
+Chromium headless shell (SwiftShader), which is what `e2e/*.test.ts` targets
+in an environment where that download works.
 
 ## Setup
 
@@ -68,8 +69,8 @@ Playwright‑bundled Chromium headless shell (SwiftShader), which is what
 
 | Observation | Meaning |
 |---|---|
-| `webgl2.ok: false`, `webgl1.ok: false` (standard build) | Expected. Fallback detail says “WebGL 2 is unavailable…”. Proves the app fails *cleanly and honestly* with no WebGL. |
-| `webgl2.ok: false`, `webgl1.ok: true` (preview build) | Expected today. three r188 needs WebGL 2; Obscura preview is WebGL 1 only. Revisit when Obscura ships WebGL 2 or if the app ever targets WebGL 1. |
+| `webgl2.ok: false`, `webgl1.ok: false` (standard build) | Expected. Fallback detail says “WebGL is unavailable…”. Proves the app fails *cleanly and honestly* with no WebGL. |
+| `webgl2.ok: false`, `webgl1.ok: true` (preview build) | The app takes its WebGL 1 light-pipeline path. If it mounts — great. If the fallback shows a context/subset error, that's the preview's partial implementation (CPU budget, unsupported methods), not necessarily an app bug; confirm in a real WebGL 1 browser. |
 | Fallback detail is some other message (a JS error, `…context lost…`) | A real app bug in whatever path ran — include it verbatim in the report. |
 | No fallback, `canvases ≥ 1` | The scene actually mounted in this environment. |
 
