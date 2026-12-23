@@ -1,7 +1,7 @@
 import { BEDS } from './paint'
 import {
   COTTAGE, LIGHTHOUSE, MAIN_PATH, POND_LEVEL, STAIR, STARS, ZONES, BIOMES, CREEK_LINE, GATEWAYS, beachMask, biomeGround, clearance, distToLine, gatewayY, inland, onSand, pathEdge, pondDist, pondEdge, rim, stairY, starsGround, starsRim, terrain, zoneById, type XZ,
-  CREEK_CROSSING, CREEK_JETTY, CREEK_SINGING, FOREST_ELDEST, FOREST_GROVE, FOREST_LOG, FOREST_PATH, MEADOW_HERO_TREE,
+  CREEK_CROSSING, CREEK_JETTY, CREEK_SINGING, LAGOON_JETTY, FOREST_ELDEST, FOREST_GROVE, FOREST_LOG, FOREST_PATH, MEADOW_HERO_TREE,
   MEADOW_PATH,
   MEADOW_WINDMILL,
 } from './layout'
@@ -316,6 +316,16 @@ export function plantIsland(density = 1) {
           if (Math.hypot(x - MEADOW_HERO_TREE[0], z - MEADOW_HERO_TREE[1]) < 2.4) continue
           if (TALL.has(kind) && distToLine(MEADOW_PATH, x, z).d < 1.3) continue
         }
+        if (disc.id === 'hidden-blue') {
+          const dc = Math.hypot(x - disc.center[0], z - disc.center[1])
+          if (TALL.has(kind) && dc < 2.2) continue
+          if (Math.hypot(x - LAGOON_JETTY.at[0], z - LAGOON_JETTY.at[1]) < 1.6) continue
+          if (TALL.has(kind) && dc > 11 && dc < 13.4) {
+            const ang = Math.atan2(z - disc.center[1], x - disc.center[0])
+            const home = Math.atan2(28 - disc.center[1], 36 - disc.center[0])
+            if (Math.abs(ang - home) < 0.55) continue
+          }
+        }
         if (disc.id === 'crystal-creek') {
           if (Math.hypot(x - CREEK_SINGING[0], z - CREEK_SINGING[1]) < 2.8) continue
           if (Math.hypot(x - CREEK_JETTY.at[0], z - CREEK_JETTY.at[1]) < 1.5) continue
@@ -329,6 +339,16 @@ export function plantIsland(density = 1) {
           if (TALL.has(kind) && distToLine(FOREST_PATH, x, z).d < 1.2) continue
         }
         if (disc.id === 'hidden-blue' && biomeGround(disc, x, z) < 2.35) continue
+        if (disc.id === 'hidden-blue') {
+          const dc = Math.hypot(x - disc.center[0], z - disc.center[1])
+          if (TALL.has(kind) && dc < 2.2) continue
+          if (Math.hypot(x - LAGOON_JETTY.at[0], z - LAGOON_JETTY.at[1]) < 1.6) continue
+          if (TALL.has(kind) && dc > 11 && dc < 13.4) {
+            const ang = Math.atan2(z - disc.center[1], x - disc.center[0])
+            const home = Math.atan2(28 - disc.center[1], 36 - disc.center[0])
+            if (Math.abs(ang - home) < 0.55) continue
+          }
+        }
         if (disc.id === 'crystal-creek') {
           const cd = distToLine(CREEK_LINE, x, z).d
           if (kind === 'reed') {
@@ -360,8 +380,8 @@ export function plantIsland(density = 1) {
     ;(spots.lily ??= []).push({ x: x + (rng() - 0.5) * 1.4, y: 2.52, z: z + (rng() - 0.5) * 1.4, ry: rng() * TAU, s: 0.9 + rng() * 0.4 })
   }
   plantDisc('hidden-blue', [
-    ['palm', 5], ['roundMint', 3], ['bushBerry', 4],
-    ['duneGrass', 26], ['shellPink', 6], ['shellCream', 5], ['starfish', 4], ['rockC', 2],
+    ['palm', 7], ['roundMint', 4], ['bushBerry', 6],
+    ['duneGrass', 34], ['grassMint', 12, 0.8], ['shellPink', 7], ['shellCream', 6], ['starfish', 5], ['rockC', 3],
   ])
   plantDisc('ancient-hollow', [
     ['tallMint', 7, 1.65], ['shadeTree', 3, 1.5], ['roundOlive', 3, 1.3], ['mushroomPeach', 5],
@@ -380,6 +400,7 @@ export function plantIsland(density = 1) {
   block(MEADOW_HERO_TREE[0], MEADOW_HERO_TREE[1], 1.0)
   block(FOREST_ELDEST[0], FOREST_ELDEST[1], 2.0)
   block(CREEK_SINGING[0], CREEK_SINGING[1], 1.7)
+  block(LAGOON_JETTY.at[0], LAGOON_JETTY.at[1], 0.9)
   block(CREEK_JETTY.at[0], CREEK_JETTY.at[1], 0.9)
   const logDir: XZ = [Math.cos(FOREST_LOG.ry), -Math.sin(FOREST_LOG.ry)]
   solids.push({
@@ -451,6 +472,7 @@ export const PROPS: { kind: string; at: XZ; ry: number; s?: number; r?: number; 
   { kind: 'pot', at: [95.8, -19.2], ry: 0.5, r: 0.25 },
   { kind: 'parasol', at: [91.2, -27.8], ry: 0.4, r: 0.15 },
   { kind: 'parasol', at: [84, 60], ry: 0.4, r: 0.15 },
+  { kind: 'bench', at: [73.5, 53.5], ry: 2.2, r: 0.8 },
   { kind: 'bench', at: [-70, -84], ry: -2.4, r: 0.8 },
   { kind: 'pot', at: [-75, -92], ry: 0.5, r: 0.25 },
   { kind: 'picnic', at: [-84.5, 1.6], ry: 2.4, r: 1.1 },

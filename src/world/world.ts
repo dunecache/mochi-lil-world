@@ -4,7 +4,7 @@ import * as B from './builds'
 import * as F from './flora'
 import { freshWater, islandEdge, islandTop } from './ground'
 import { Kit, ball, box } from './kit'
-import { BIOMES, COTTAGE, GATEWAYS, LIGHTHOUSE, MEADOW_HERO_TREE, MEADOW_RIBBON_SPOTS, CREEK_JETTY, CREEK_SINGING, FOREST_ELDEST, FOREST_ELDEST_YAW, FOREST_LOG, MEADOW_WINDMILL, MEADOW_WINDMILL_YAW, STARS, ZONES, terrain, type ZoneId } from './layout'
+import { BIOMES, COTTAGE, GATEWAYS, LIGHTHOUSE, MEADOW_HERO_TREE, MEADOW_RIBBON_SPOTS, CREEK_JETTY, CREEK_SINGING, FOREST_ELDEST, LAGOON_JETTY, FOREST_ELDEST_YAW, FOREST_LOG, MEADOW_WINDMILL, MEADOW_WINDMILL_YAW, STARS, ZONES, terrain, type ZoneId } from './layout'
 import { BEDS, paintIsland } from './paint'
 import { FIELD_FENCE, PROPS, SIGNS, YARD_FENCE, furnitureSolids, plantIsland } from './scatter'
 import { STAR_SIGNS } from './starSpots'
@@ -114,6 +114,16 @@ function furnish() {
   creekLot.put(F.crystal(['#E8A8C8', '#FFE3F1']), { at: [CREEK_SINGING[0] + 1.9, terrain(CREEK_SINGING[0] + 1.9, CREEK_SINGING[1] - 0.8) + 0.2, CREEK_SINGING[1] - 0.8], rot: [-0.06, 2.1, 0.1], scale: 1.9 })
   creekLot.put(F.crystal(), { at: [CREEK_SINGING[0] - 1.7, terrain(CREEK_SINGING[0] - 1.7, CREEK_SINGING[1] - 1.3) + 0.18, CREEK_SINGING[1] - 1.3], rot: [0.1, 1.2, -0.08], scale: 1.35 })
   creekLot.put(F.crystal(['#E8A8C8', '#FFE3F1']), { at: [CREEK_SINGING[0] + 1.1, terrain(CREEK_SINGING[0] + 1.1, CREEK_SINGING[1] + 1.4) + 0.15, CREEK_SINGING[1] + 1.4], rot: [0, 2.9, 0.12], scale: 1.1 })
+
+  // Hidden Blue signature pieces (Phase 4): islet cairn with its crystal,
+  // lip boardwalk, and the moat jetty (still no crossing until swimming).
+  const hiddenLot = lots.get('hidden-blue')!
+  const hiddenDisc = BIOMES.find((b) => b.id === 'hidden-blue')!
+  const isletY = terrain(...hiddenDisc.center)
+  hiddenLot.put(B.lagoonCairn().solid, { at: [hiddenDisc.center[0], isletY - 0.03, hiddenDisc.center[1]] })
+  hiddenLot.put(F.crystal(), { at: [hiddenDisc.center[0], isletY + 1.28, hiddenDisc.center[1]], rot: [0.12, 0.7, 0.08], scale: 0.55 })
+  place(B.lagoonBoardwalk(), [0, 0, 0], 0, hiddenLot)
+  place(B.lagoonJetty(), [LAGOON_JETTY.at[0], terrain(...LAGOON_JETTY.at) - 0.35, LAGOON_JETTY.at[1]], LAGOON_JETTY.ry, hiddenLot)
 
   // Whispering Meadow signature pieces (Phase 4): windmill, hero tree,
   // ribbon poles and the stone path into the whispering lot. The rotor is

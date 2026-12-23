@@ -803,3 +803,42 @@ export function crystalPlinth(): Built {
   }
   return { solid: k.build() }
 }
+
+// ---------------------------------------------------------------------------
+// Hidden Blue signature pieces (Phase 4): the islet cairn, a boardwalk
+// along the crater lip, and a jetty reaching over the moat. The moat
+// itself stays uncrossable until swimming (Phase 5).
+// ---------------------------------------------------------------------------
+
+/** Stacked-stone cairn for the quiet islet (a crystal goes on top in world.ts). */
+export function lagoonCairn(): Built {
+  const k = new Kit()
+  const stones: [number, number][] = [[0.85, 0.3], [0.68, 0.62], [0.52, 0.9], [0.38, 1.14]]
+  stones.forEach(([r, y], i) => k.add(ball(r, 1, 0.18, i * 2.4), i % 2 ? STONE : ['#B9C4C6', '#D8DEDE'], { at: [(i % 2 ? 0.08 : -0.06), y, (i % 3) * 0.05 - 0.05], rot: [0, i * 1.3, 0], scale: [1.25, 0.55, 1.05] }))
+  return { solid: k.build() }
+}
+
+/** Plank boardwalk hugging the lagoon lip on the home-island side. */
+export function lagoonBoardwalk(): Built {
+  const disc = BIOMES.find((b) => b.id === 'hidden-blue')!
+  const a0 = Math.atan2(28 - disc.center[1], 36 - disc.center[0])
+  const k = new Kit()
+  for (let i = -4; i <= 4; i++) {
+    const a = a0 + i * 0.115
+    const x = disc.center[0] + Math.cos(a) * 12.2
+    const z = disc.center[1] + Math.sin(a) * 12.2
+    k.add(box(1.6, 0.12, 0.62), i % 2 ? PALE : WOOD, { at: [x, terrain(x, z) + 0.12, z], rot: [0, -a + Math.PI / 2, 0] })
+    if (i % 3 === 0) k.add(peg(0.08, 0.8), WOOD, { at: [x, terrain(x, z) - 0.3, z] })
+  }
+  return { solid: k.build() }
+}
+
+/** Short mooring jetty from the lip out over the moat (+Z towards the islet). */
+export function lagoonJetty(): Built {
+  const k = new Kit()
+  for (const [x, z] of [[-0.85, 0.3], [0.85, 0.3], [-0.85, 2.6], [0.85, 2.6]] as const)
+    k.add(peg(0.1, 2.2), WOOD, { at: [x, -1.5, z] })
+  for (let i = 0; i < 5; i++) k.add(box(2.0, 0.11, 0.5), i % 2 ? WOOD : PALE, { at: [0, 0.42, 0.3 + i * 0.55] })
+  k.add(ball(0.16, 1), ['#FFD977', '#FFE7A8'], { at: [0.85, 0.62, 2.9] })
+  return { solid: k.build() }
+}

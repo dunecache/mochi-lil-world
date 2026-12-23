@@ -346,6 +346,12 @@ export const CREEK_SINGING: XZ = [93.5, -19.8]
 export const CREEK_CROSSING: XZ = [90.5, -24.8]
 export const CREEK_JETTY: { at: XZ; ry: number } = { at: [89.5, -28], ry: -0.3 }
 
+// Hidden Blue landmarks (Phase 4 signature pass): the little stone cairn
+// on the quiet islet, a boardwalk along the lagoon lip, and a jetty
+// reaching over the moat towards the islet (still too far to cross on
+// foot — that waits for swimming, Phase 5).
+export const LAGOON_JETTY: { at: XZ; ry: number } = { at: [72.1, 51.6], ry: 1.0 }
+
 export interface Footing {
   y: number
   ok: boolean

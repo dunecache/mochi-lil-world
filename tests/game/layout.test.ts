@@ -14,6 +14,7 @@ import {
   FOREST_LOG,
   FOREST_PATH,
   GATEWAYS,
+  LAGOON_JETTY,
   MEADOW_HERO_TREE,
   MEADOW_PATH,
   MEADOW_RIBBON_SPOTS,
@@ -94,6 +95,16 @@ describe("island layout", () => {
     expect(footing(CREEK_JETTY.at[0], CREEK_JETTY.at[1]).ok, "jetty bank").toBe(true);
     expect(footing(CREEK_CROSSING[0], CREEK_CROSSING[1] - 3.4).ok, "crossing north bank").toBe(true);
     expect(footing(CREEK_CROSSING[0], CREEK_CROSSING[1] + 3.4).ok, "crossing south bank").toBe(true);
+  });
+
+  it("keeps the Hidden Blue landmarks on dry footing", () => {
+    expect(footing(LAGOON_JETTY.at[0], LAGOON_JETTY.at[1]).ok, "lagoon jetty shore").toBe(true);
+    const disc = BIOMES.find((b) => b.id === "hidden-blue")!;
+    expect(footing(disc.center[0], disc.center[1]).ok, "quiet islet cairn").toBe(true);
+    const home = Math.atan2(28 - disc.center[1], 36 - disc.center[0]);
+    const lipX = disc.center[0] + Math.cos(home) * 12.2;
+    const lipZ = disc.center[1] + Math.sin(home) * 12.2;
+    expect(footing(lipX, lipZ).ok, "lip boardwalk").toBe(true);
   });
 
   it("has a walkable spawn for every zone", () => {

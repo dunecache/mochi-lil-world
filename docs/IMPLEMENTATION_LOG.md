@@ -209,6 +209,15 @@ straight to the error screen.
   scatter exclusions and solids, parasol by the jetty. Journal POI blurb
   updated. Tests: 121 passing; tsc/build clean.
 
+## Phase 4 — Hidden Blue signature pass (2026-12-23)
+
+- The quiet islet gains its stone cairn topped with a crystal; a plank
+  boardwalk hugs the crater lip on the home side and a mooring jetty
+  reaches over the moat towards the islet (crossing still waits for
+  Phase 5 swimming). Lip bench, richer palm/dune planting with
+  boardwalk/jetty exclusions, journal POI update. Tests: 122 passing;
+  tsc/build clean.
+
 ## Not yet done (honest status)
 
 - Phase 4 per-biome signature content (hero landmarks, bespoke props)
