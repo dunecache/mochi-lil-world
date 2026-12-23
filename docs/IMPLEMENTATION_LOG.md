@@ -101,6 +101,29 @@ straight to the error screen.
   binary; downloads blocked) — `pnpm e2e` remains to be run where
   Chromium install works, and no real-device testing has been done.
 
+## Remaining slices of Phases 2, 3, 6, 7, 8 · 2026-12-23 (follow-up)
+
+- **#2** Streaming lifecycle with hysteresis (`nextStreamState`: load <90,
+  unload >125) drives furniture culling — no boundary thrash. Geometries
+  stay resident while far (instanced/shared island content); true GPU
+  disposal belongs to per-biome streaming in Phase 4.
+- **#3** Pond frogs added (same FSM + journal entry); creatures now tick
+  at 30/10/4 Hz by distance to Mochi (30 Hz <25u, 10 Hz <60u, 4 Hz beyond).
+- **#6** Breeze weather between clear spells (stronger sway, no rain;
+  calmed under reduced motion) and per-region atmosphere tints damped
+  into fog/haze by Climate (grove green, star lilac, beach warm…).
+- **#7** Collected-object milestones: first strawberry, ten picked, all
+  six stars — recorded from the main save by the probe; Collected section
+  in the journal panel; totals updated.
+- **#8** All sign faces merged into one draw call (shared atlas);
+  bloom/post-processing split into a lazy chunk (`BloomEffect`, 118 KB)
+  that phones never download (icons chunk 1.19 MB → 1.07 MB).
+  Still open: real-device profiling, overview-mode draw-call budget,
+  hamster-GLB-dominated bundle size.
+- Verification: `tsc -b` clean, 117/117 unit tests, production build OK
+  with the lazy bloom chunk confirmed in output. Browser/e2e execution
+  remains impossible in this sandbox; no real-device testing done.
+
 ## Not yet done (honest status)
 
 - Phase 3 reusable creature FSM, Phase 4 biome geometry, Phase 5 swimming,

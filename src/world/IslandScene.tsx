@@ -3,7 +3,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerspectiveCamera } from '@react-three/drei'
 import { useQualityStore } from '../quality/store'
 import { markSafeMode } from '../quality/manager'
-import { Bloom, EffectComposer } from '@react-three/postprocessing'
+import { lazy } from 'react'
+
+const BloomEffect = lazy(() => import('./BloomEffect'))
 import * as THREE from 'three'
 import { NO_CONTACT_LAYER, setFill, setFlat, srgb } from '../lib/clay'
 import { useDemoStore } from '../store/useDemoStore'
@@ -57,19 +59,13 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
   const m = view
   const furnitureRefs = useRef(new Map<string, THREE.Mesh>())
   const streamStates = useRef(new Map<string, StreamState>())
-  const signRefs = useRef(new Map<number, THREE.Mesh>())
-  // Region streaming (walk mode only): far sector chunks, far furniture lots
-  // and far signs are skipped. In postcard/overview mode everything is shown,
+  // Region streaming (walk mode only): far sector chunks and far furniture
+  // lots are skipped. In postcard/overview mode everything is shown,
   // since the camera is meant to see the whole island. Grass/clover are
   // thinner than a pixel from across the island, so they use the short
   // quality-driven distance; everything else uses the region load radius.
-  const cullData = useMemo(() => {
+  useMemo(() => {
     for (const { mesh } of world.flocks) mesh.computeBoundingSphere()
-    const signs = world.signs.parts.map((g) => {
-      g.computeBoundingSphere()
-      return g.boundingSphere!
-    })
-    return { signs }
   }, [world])
   useFrame(({ camera }) => {
     const look = useIslandStore.getState().mode === 'look'
@@ -89,11 +85,6 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       streamStates.current.set(zone, state)
       mesh.visible = look || state === 'loaded'
     }
-    world.signs.parts.forEach((_g, i) => {
-      const mesh = signRefs.current.get(i)
-      if (!mesh) return
-      mesh.visible = look || camera.position.distanceTo(cullData.signs[i].center) - cullData.signs[i].radius < 90
-    })
   })
   return (
     <group>
@@ -120,17 +111,7 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
         />
       ))}
       <mesh geometry={world.furniture.glow} material={m.glow} />
-      {world.signs.parts.map((g, i) => (
-        <mesh
-          key={i}
-          geometry={g}
-          material={m.signs}
-          ref={(mesh) => {
-            if (mesh) signRefs.current.set(i, mesh)
-            else signRefs.current.delete(i)
-          }}
-        />
-      ))}
+      <mesh geometry={world.signs.merged} material={m.signs} />
       {world.flocks.map(({ mesh }) => (
         <primitive key={mesh.uuid} object={mesh} />
       ))}
@@ -395,9 +376,9 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
         <Explorer solids={world.solids} />
       </Suspense>
       {!phone && profile.bloom && (
-        <EffectComposer multisampling={4}>
-          <Bloom mipmapBlur luminanceThreshold={1.03} luminanceSmoothing={0.1} intensity={0.5} radius={0.6} />
-        </EffectComposer>
+        <Suspense fallback={null}>
+          <BloomEffect />
+        </Suspense>
       )}
     </Canvas>
   )
