@@ -41,6 +41,8 @@ export const COLLECTIBLE_ENTRIES: JournalEntry[] = [
   { id: 'collect-first-berry', title: 'First strawberry', blurb: 'Picked from the garden beds and carried home in the bag. Mochi approved.' },
   { id: 'collect-ten-berries', title: 'Ten strawberries picked', blurb: 'A proper little harvest. The wardrobe thanks you.' },
   { id: 'collect-all-stars', title: 'Every keepsake star', blurb: 'All six small wonders gathered — and the cottage door stands open.' },
+  { id: 'weather-first-rain', title: 'First spring rain', blurb: 'A soft shower over the island. Mochi shakes the raindrops off and carries on.' },
+  { id: 'weather-breeze', title: 'A fresh breeze', blurb: 'The grass leans and the trees sway harder — a windy minute on the island.' },
 ]
 
 /** How many of `ids` are present in the discovered set. */
