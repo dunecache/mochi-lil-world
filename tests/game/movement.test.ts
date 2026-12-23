@@ -20,7 +20,7 @@ describe("movement tuning", () => {
   it("matches the spec speeds and camera", () => {
     expect(WALK_SPEED).toBe(3);
     expect(RUN_SPEED).toBe(5.5);
-    expect(CAMERA_DISTANCE).toBe(6);
+    expect(CAMERA_DISTANCE).toBe(10);
     expect(CAMERA_PITCH).toBeCloseTo((25 * Math.PI) / 180, 6);
     expect(CAMERA_RECENTER).toBe(3);
     expect(TOUCH_PACE).toBeCloseTo(0.744, 5);

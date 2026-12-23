@@ -8,7 +8,7 @@ export const COYOTE_TIME = 0.12
 export const JUMP_BUFFER = 0.12
 /** Touch screens get a gentler pace; the thumb stick sits at its edge, which counts as running. */
 export const TOUCH_PACE = 0.744
-export const CAMERA_DISTANCE = 6
+export const CAMERA_DISTANCE = 10
 export const CAMERA_PITCH = (25 * Math.PI) / 180
 export const CAMERA_RECENTER = 3
 
