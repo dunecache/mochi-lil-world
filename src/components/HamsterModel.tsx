@@ -355,8 +355,8 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     a.pitch = damp(a.pitch, swimming ? 0 : targetPitch, 7, dt)
     const earTiltTarget = swimming
       ? aquatic === 'Diving' || aquatic === 'UnderwaterSwimming'
-        ? 0.42
-        : 0.24
+        ? 0.42 + mochiLive.swimGlide * 0.2
+        : 0.24 + mochiLive.swimGlide * 0.14
       : state === 'sleep'
         ? 0.8
         : state === 'run'
@@ -468,19 +468,19 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
             rx = 0.42
           } else if (aquatic === 'SurfaceSwimming') {
             center = 1.1
-            rx = 0.22 + Math.min(mochiLive.speed, 2.5) * 0.06
+            rx = 0.22 + Math.min(mochiLive.speed, 3.3) * 0.06
             rz = Math.sin(mochiLive.swimStride) * 0.1
           } else if (aquatic === 'Diving') {
             center = 1.05
-            rx = 0.65
+            rx = 0.36 + mochiLive.swimPitch * 0.72
             rz = Math.sin(mochiLive.swimStride) * 0.08
           } else if (aquatic === 'UnderwaterSwimming') {
             center = 1.08
-            rx = 0.38
-            rz = Math.sin(mochiLive.swimStride * 0.9) * 0.12
+            rx = 0.26 + mochiLive.swimPitch * 0.78 + mochiLive.swimGlide * 0.12
+            rz = Math.sin(mochiLive.swimStride * 0.9) * (0.1 + mochiLive.swimGlide * 0.04)
           } else if (aquatic === 'Surfacing') {
             center = 1.12
-            rx = -0.3
+            rx = -0.22 + mochiLive.swimPitch * 0.45
             rz = Math.sin(mochiLive.swimStride) * 0.07
           } else if (aquatic === 'ExitingWater') {
             center = 1.14

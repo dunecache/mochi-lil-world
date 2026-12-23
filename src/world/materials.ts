@@ -15,6 +15,10 @@ export const air = {
   uUnderwater: { value: 0 },
   /** Active underwater volume fog/depth tint. */
   uUnderwaterColor: { value: srgb('#419FB0') },
+  /** Depth-dependent sunlight attenuation (1 above water -> ~0.32 in luminous depths). */
+  uDepthSun: { value: 1 },
+  /** Depth-dependent bioluminescence accent multiplier (0 above water -> 1 in deep/caverns). */
+  uBiolum: { value: 0 },
   /** Live above-water fog colour maintained by Climate, so underwater transitions restore it cleanly. */
   aboveFog: srgb('#E6F3EE'),
 }

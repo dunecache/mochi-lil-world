@@ -1,8 +1,9 @@
 /**
- * Pure aquatic movement state machine and physics step.
+ * Pure aquatic movement state machine and 3D buoyant physics step.
  *
- * Renderer-free so every transition, boundary, dive/surface arc, and shore exit
- * can be verified deterministically across frame rates.
+ * Renderer-free so every transition, boundary, dive/surface arc, neutral
+ * buoyancy hover, ceiling clamp, and shore exit can be verified
+ * deterministically across frame rates.
  */
 
 export type AquaticState =
@@ -15,14 +16,20 @@ export type AquaticState =
   | 'ExitingWater'
 
 export const SWIM_SURFACE_SPEED = 2.4
-export const SWIM_UNDERWATER_SPEED = 2.15
+export const SWIM_SURFACE_BOOST_SPEED = 3.35
+export const SWIM_UNDERWATER_SPEED = 2.35
+export const SWIM_UNDERWATER_BOOST_SPEED = 3.75
+export const SWIM_VERTICAL_SPEED = 2.15
+export const SWIM_VERTICAL_BOOST_SPEED = 3.05
 export const SWIM_SURFACE_DAMP = 4.5
-export const SWIM_UNDERWATER_DAMP = 3.4
+export const SWIM_UNDERWATER_DAMP = 3.3
+export const SWIM_VERTICAL_DAMP = 4.4
 export const SWIM_TURN_SURFACE = 6.5
-export const SWIM_TURN_UNDERWATER = 5.0
+export const SWIM_TURN_UNDERWATER = 5.2
 export const SURFACE_FLOAT_OFFSET = 0.22
 export const UNDERWATER_FLOOR_CLEARANCE = 0.14
-export const UNDERWATER_SURFACE_MARGIN = 0.52
+export const UNDERWATER_CEILING_CLEARANCE = 0.42
+export const UNDERWATER_SURFACE_MARGIN = 0.48
 export const MIN_SWIM_DEPTH = 0.16
 export const MIN_DIVE_DEPTH = 0.55
 export const MIN_UNDERWATER_DEPTH = 0.42
@@ -37,6 +44,8 @@ export interface WaterProbe {
   floorY: number
   /** `surfaceY - floorY` when in volume, else 0. */
   depth: number
+  /** Optional overhead cavern ceiling elevation when swimming beneath rock arches/caves. */
+  ceilingY?: number
 }
 
 export interface LandProbe {
@@ -56,6 +65,7 @@ export interface AquaticMotion {
   volumeId: string | null
   surfaceY: number
   floorY: number
+  ceilingY: number | null
   x: number
   y: number
   z: number
@@ -63,11 +73,15 @@ export interface AquaticMotion {
   vy: number
   vz: number
   heading: number
+  /** Smooth body pitch in radians (+nose down while diving, -nose up while rising). */
+  swimPitch: number
+  /** Smooth glide/boost intensity (0..1) for animation and bubble trails. */
+  glide: number
   /** Seconds spent in the current state. */
   stateTime: number
   /** Seconds spent continuously in water (prevents immediate bounce-out on entry). */
   waterTime: number
-  /** Continuous phase for paddling, bobbing, and idle drift. */
+  /** Continuous phase for paddling, bobbing, and neutral buoyancy drift. */
   phase: number
   /** Accumulated swim stroke distance for paw/tail animation. */
   swimStride: number
@@ -106,10 +120,21 @@ export interface AquaticStepInput {
   moveZ: number
   /** Speed multiplier (e.g. touch pace). Defaults to 1. */
   pace?: number
-  /** Camera pitch in radians (used gently for 3D underwater steering). */
+  /** Camera pitch in radians (used gently for 3D underwater steering when swimming forward). */
   cameraPitch?: number
-  /** True while the player requests diving (desktop Space held or mobile Dive active). */
+  /**
+   * Legacy hold-to-dive flag. When `ascend`, `descend`, and `surface` are all
+   * omitted, `dive: true` dives/stays underwater and `dive: false` surfaces.
+   */
   dive: boolean
+  /** Explicit 3D buoyant control: swim downward (from surface or deeper underwater). */
+  descend?: boolean
+  /** Explicit 3D buoyant control: swim upward (reaches surface cleanly when clear overhead). */
+  ascend?: boolean
+  /** Explicit glide/boost request (smoothly faster cruise & ascent/descent). */
+  boost?: boolean
+  /** Explicit one-tap request to surface smoothly from any depth. */
+  surface?: boolean
   /** True while movement is permitted (walk mode, not carried, not feeding). */
   canMove: boolean
 }
@@ -138,6 +163,7 @@ export function createAquaticMotion(x = 0, y = 0, z = 0, heading = 0): AquaticMo
     volumeId: null,
     surfaceY: 0,
     floorY: 0,
+    ceilingY: null,
     x,
     y,
     z,
@@ -145,6 +171,8 @@ export function createAquaticMotion(x = 0, y = 0, z = 0, heading = 0): AquaticMo
     vy: 0,
     vz: 0,
     heading,
+    swimPitch: 0,
+    glide: 0,
     stateTime: 0,
     waterTime: 0,
     phase: 0,
@@ -187,6 +215,24 @@ export const isValidShoreExit = (surfaceY: number, land: LandProbe): boolean => 
 const floatHeightFor = (water: WaterProbe): number =>
   max(water.floorY + UNDERWATER_FLOOR_CLEARANCE, water.surfaceY - SURFACE_FLOAT_OFFSET)
 
+function applyWaterSample(m: AquaticMotion, w: WaterProbe) {
+  m.volumeId = w.volumeId
+  m.surfaceY = w.surfaceY
+  m.floorY = w.floorY
+  m.ceilingY = w.ceilingY !== undefined && Number.isFinite(w.ceilingY) ? w.ceilingY : null
+}
+
+function ceilingClampFor(m: AquaticMotion): number {
+  const floorClamp = m.floorY + UNDERWATER_FLOOR_CLEARANCE
+  const openCeiling = m.surfaceY - UNDERWATER_SURFACE_MARGIN
+  const rockCeiling = m.ceilingY !== null ? m.ceilingY - UNDERWATER_CEILING_CLEARANCE : openCeiling
+  return max(floorClamp, min(openCeiling, rockCeiling))
+}
+
+function hasOverheadCeiling(m: AquaticMotion): boolean {
+  return m.ceilingY !== null && m.ceilingY < m.surfaceY - 0.25
+}
+
 function enterState(m: AquaticMotion, next: AquaticState) {
   m.state = next
   m.stateTime = 0
@@ -208,9 +254,6 @@ export function tryEnterWater(
   let water = probes.waterAt(cx, cz)
   const land = probes.landAt(cx, cz)
 
-  // If the immediate edge step is right on the shallow waterline (between dry land
-  // and swimmable depth), look just slightly further along the step direction so
-  // there is never a dead-zone blocking entry into a water body.
   const dx = cx - m.x
   const dz = cz - m.z
   const len = hypot(dx, dz)
@@ -229,7 +272,6 @@ export function tryEnterWater(
 
   if (!isValidWaterEntry(m.y, water, land)) return null
 
-  // Nudge the entry target slightly into the water so Mochi clears the shoreline cleanly.
   let tx = cx
   let tz = cz
   if (len > 1e-4) {
@@ -248,9 +290,7 @@ export function tryEnterWater(
   const targetY = floatHeightFor(targetWater)
   const drop = max(0, m.y - targetWater.surfaceY)
 
-  m.volumeId = targetWater.volumeId
-  m.surfaceY = targetWater.surfaceY
-  m.floorY = targetWater.floorY
+  applyWaterSample(m, targetWater)
   m.transFromX = m.x
   m.transFromY = m.y
   m.transFromZ = m.z
@@ -262,6 +302,8 @@ export function tryEnterWater(
   m.wakeTimer = 0
   m.bubbleTimer = 0
   m.vy = 0
+  m.swimPitch = 0.25
+  m.glide = 0
   enterState(m, 'EnteringWater')
 
   return {
@@ -274,17 +316,20 @@ export function tryEnterWater(
 }
 
 /**
- * Reset aquatic motion back to Grounded (e.g. on teleport or postcard switch).
+ * Reset aquatic motion back to Grounded (e.g. on teleport, return-to-island, or postcard switch).
  */
 export function resetToGrounded(m: AquaticMotion, x: number, y: number, z: number, heading?: number) {
   m.state = 'Grounded'
   m.volumeId = null
+  m.ceilingY = null
   m.x = x
   m.y = y
   m.z = z
   m.vx = 0
   m.vy = 0
   m.vz = 0
+  m.swimPitch = 0
+  m.glide = 0
   if (heading !== undefined) m.heading = heading
   m.stateTime = 0
   m.waterTime = 0
@@ -315,9 +360,17 @@ export function stepAquatic(
   const dirX = push > 1e-4 ? input.moveX / max(hypot(input.moveX, input.moveZ), 1) : 0
   const dirZ = push > 1e-4 ? input.moveZ / max(hypot(input.moveX, input.moveZ), 1) : 0
 
+  // Distinguish full 3D buoyant control mode from legacy binary hold-to-dive callers.
+  const isBuoyantMode = input.descend !== undefined || input.ascend !== undefined || input.surface !== undefined
+  const wantDescend = input.canMove && Boolean(input.descend || (!isBuoyantMode && input.dive))
+  const wantAscend = input.canMove && Boolean(input.ascend)
+  const wantSurface = input.canMove && Boolean(input.surface)
+  const wantBoost = input.canMove && Boolean(input.boost) && (push > 0.08 || wantDescend || wantAscend)
+
   m.stateTime += dt
   m.waterTime += dt
   m.phase += dt
+  m.glide = dampVal(m.glide, wantBoost ? 1 : 0, 6.5, dt)
 
   switch (m.state) {
     case 'EnteringWater': {
@@ -325,19 +378,17 @@ export function stepAquatic(
       const s = smoothstep(t)
       m.x = mix(m.transFromX, m.transToX, s)
       m.z = mix(m.transFromZ, m.transToZ, s)
-      // Gentle downward plunge with tiny buoyant rebound into float height.
       const dip = sin(t * PI) * 0.12
       m.y = mix(m.transFromY, m.transToY, s) - dip
       const w = probes.waterAt(m.x, m.z)
       if (w.inVolume) {
-        m.volumeId = w.volumeId
-        m.surfaceY = w.surfaceY
-        m.floorY = w.floorY
+        applyWaterSample(m, w)
         m.y = max(m.y, w.floorY + UNDERWATER_FLOOR_CLEARANCE)
       }
       if (push > 0.05) {
         m.heading += shortestTurn(m.heading, atan2(dirX, dirZ)) * (1 - exp(-SWIM_TURN_SURFACE * dt))
       }
+      m.swimPitch = dampVal(m.swimPitch, 0.28 * (1 - s), 8, dt)
       m.swimStride += dt * 4.5
       if (t >= 1) {
         m.y = m.transToY
@@ -348,19 +399,18 @@ export function stepAquatic(
     }
 
     case 'SurfaceSwimming': {
-      const maxSpeed = SWIM_SURFACE_SPEED * pace
+      const baseSpeed = mix(SWIM_SURFACE_SPEED, SWIM_SURFACE_BOOST_SPEED, m.glide)
+      const maxSpeed = baseSpeed * pace
       const wantVx = dirX * push * maxSpeed
       const wantVz = dirZ * push * maxSpeed
       m.vx = dampVal(m.vx, wantVx, SWIM_SURFACE_DAMP, dt)
       m.vz = dampVal(m.vz, wantVz, SWIM_SURFACE_DAMP, dt)
       const horizSpeed = hypot(m.vx, m.vz)
 
-      // Attempt horizontal movement or valid shore exit.
       if (horizSpeed > 0.015) {
         const dx = m.vx * dt
         const dz = m.vz * dt
 
-        // First check if the player is intentionally swimming into a valid shore exit.
         let exited = false
         if (push > 0.15 && m.waterTime >= EXIT_GRACE_SECONDS) {
           const probeDist = max(hypot(dx, dz) + 0.45, 0.55)
@@ -369,7 +419,6 @@ export function stepAquatic(
           const aheadWater = probes.waterAt(ex, ez)
           const isDryEnough = !aheadWater.inVolume || aheadWater.depth < MIN_SWIM_DEPTH || land.y >= m.surfaceY - 0.06
           if (isDryEnough && isValidShoreExit(m.surfaceY, land)) {
-            // Confirm a slightly further step onto dry land so Mochi clears the water edge cleanly.
             let landX = ex
             let landZ = ez
             let landY = land.y
@@ -411,11 +460,8 @@ export function stepAquatic(
           if (moved) {
             m.x = moved.x
             m.z = moved.z
-            m.volumeId = moved.w.volumeId
-            m.surfaceY = moved.w.surfaceY
-            m.floorY = moved.w.floorY
+            applyWaterSample(m, moved.w)
           } else {
-            // Invalid shore or outer boundary: damp velocity smoothly, allow swimming away.
             m.vx *= exp(-10 * dt)
             m.vz *= exp(-10 * dt)
           }
@@ -424,39 +470,38 @@ export function stepAquatic(
 
       if (m.state === 'SurfaceSwimming') {
         const w = probes.waterAt(m.x, m.z)
-        if (w.inVolume) {
-          m.volumeId = w.volumeId
-          m.surfaceY = w.surfaceY
-          m.floorY = w.floorY
-        }
-        const targetY = floatHeightFor(w.inVolume ? w : { inVolume: true, volumeId: m.volumeId, surfaceY: m.surfaceY, floorY: m.floorY, depth: max(0.5, m.surfaceY - m.floorY) })
+        if (w.inVolume) applyWaterSample(m, w)
+        const targetY = floatHeightFor(
+          w.inVolume
+            ? w
+            : { inVolume: true, volumeId: m.volumeId, surfaceY: m.surfaceY, floorY: m.floorY, depth: max(0.5, m.surfaceY - m.floorY) },
+        )
         const bob = sin(m.phase * 2.8) * 0.045
         m.y = dampVal(m.y, targetY + bob, 9, dt)
         m.y = max(m.y, m.floorY + UNDERWATER_FLOOR_CLEARANCE)
         m.vy = 0
+        m.swimPitch = dampVal(m.swimPitch, 0.06 * min(horizSpeed / SWIM_SURFACE_SPEED, 1), 7, dt)
 
         if (push > 0.05 && horizSpeed > 0.05) {
           m.heading += shortestTurn(m.heading, atan2(m.vx, m.vz)) * (1 - exp(-SWIM_TURN_SURFACE * dt))
         }
-        m.swimStride += (0.55 + horizSpeed * 1.4) * dt * 2.4
+        m.swimStride += (0.55 + horizSpeed * 1.35) * dt * 2.4
 
-        // Soft wake behind Mochi while paddling.
         m.wakeTimer += dt
-        if (horizSpeed > 0.35 && m.wakeTimer >= 0.34) {
+        if (horizSpeed > 0.35 && m.wakeTimer >= (m.glide > 0.5 ? 0.24 : 0.34)) {
           m.wakeTimer = 0
           events.push({
             kind: 'wake-ripple',
             x: m.x - sin(m.heading) * 0.32,
             y: m.surfaceY + 0.015,
             z: m.z - cos(m.heading) * 0.32,
-            power: clamp(horizSpeed / SWIM_SURFACE_SPEED, 0.4, 1),
+            power: clamp(horizSpeed / SWIM_SURFACE_SPEED, 0.4, 1.15),
           })
         }
 
-        // Player-controlled diving.
         const depth = m.surfaceY - m.floorY
-        if (input.canMove && input.dive && depth >= MIN_DIVE_DEPTH) {
-          m.vy = -1.6
+        if (input.canMove && (wantDescend || input.dive) && depth >= MIN_DIVE_DEPTH) {
+          m.vy = -1.75
           m.bubbleTimer = 0
           enterState(m, 'Diving')
           events.push({ kind: 'bubble', x: m.x, y: m.y + 0.3, z: m.z, power: 0.9 })
@@ -467,18 +512,14 @@ export function stepAquatic(
 
     case 'Diving': {
       const w = probes.waterAt(m.x, m.z)
-      if (w.inVolume) {
-        m.volumeId = w.volumeId
-        m.surfaceY = w.surfaceY
-        m.floorY = w.floorY
-      }
+      if (w.inVolume) applyWaterSample(m, w)
       const depth = m.surfaceY - m.floorY
-      if (!input.dive || depth < MIN_UNDERWATER_DEPTH) {
+      if (depth < MIN_UNDERWATER_DEPTH || (!isBuoyantMode && !input.dive) || (isBuoyantMode && (wantSurface || wantAscend))) {
         enterState(m, 'Surfacing')
         break
       }
 
-      const maxSpeed = SWIM_UNDERWATER_SPEED * pace
+      const maxSpeed = mix(SWIM_UNDERWATER_SPEED, SWIM_UNDERWATER_BOOST_SPEED, m.glide) * pace
       m.vx = dampVal(m.vx, dirX * push * maxSpeed, SWIM_UNDERWATER_DAMP, dt)
       m.vz = dampVal(m.vz, dirZ * push * maxSpeed, SWIM_UNDERWATER_DAMP, dt)
       const horizSpeed = hypot(m.vx, m.vz)
@@ -495,9 +536,7 @@ export function stepAquatic(
         if (moved) {
           m.x = moved.x
           m.z = moved.z
-          m.volumeId = moved.w.volumeId
-          m.surfaceY = moved.w.surfaceY
-          m.floorY = moved.w.floorY
+          applyWaterSample(m, moved.w)
         }
       }
       if (push > 0.05 && horizSpeed > 0.05) {
@@ -505,9 +544,11 @@ export function stepAquatic(
       }
 
       const floorClamp = m.floorY + UNDERWATER_FLOOR_CLEARANCE
-      const cruiseTarget = max(floorClamp, m.surfaceY - min(1.05, max(0.55, (m.surfaceY - m.floorY) * 0.55)))
-      m.vy = dampVal(m.vy, -1.9, 6, dt)
+      const cruiseTarget = max(floorClamp, m.surfaceY - min(1.25, max(0.65, (m.surfaceY - m.floorY) * 0.55)))
+      const vertSpeed = mix(SWIM_VERTICAL_SPEED, SWIM_VERTICAL_BOOST_SPEED, m.glide)
+      m.vy = dampVal(m.vy, -vertSpeed, 6, dt)
       m.y = max(floorClamp, m.y + m.vy * dt)
+      m.swimPitch = dampVal(m.swimPitch, 0.52, 7, dt)
       m.swimStride += (0.8 + horizSpeed * 1.2) * dt * 2.5
 
       m.bubbleTimer += dt
@@ -516,8 +557,7 @@ export function stepAquatic(
         events.push({ kind: 'bubble', x: m.x, y: m.y + 0.35, z: m.z, power: 0.85 })
       }
 
-      if (m.y <= cruiseTarget + 0.06 || m.stateTime >= 0.55) {
-        m.vy = dampVal(m.vy, 0, 8, dt)
+      if (m.y <= cruiseTarget + 0.06 || m.stateTime >= 0.45) {
         enterState(m, 'UnderwaterSwimming')
       }
       break
@@ -525,18 +565,23 @@ export function stepAquatic(
 
     case 'UnderwaterSwimming': {
       const w = probes.waterAt(m.x, m.z)
-      if (w.inVolume) {
-        m.volumeId = w.volumeId
-        m.surfaceY = w.surfaceY
-        m.floorY = w.floorY
-      }
+      if (w.inVolume) applyWaterSample(m, w)
       const depth = m.surfaceY - m.floorY
-      if (!input.dive || depth < MIN_UNDERWATER_DEPTH * 0.8) {
+
+      if (depth < MIN_UNDERWATER_DEPTH * 0.8) {
+        enterState(m, 'Surfacing')
+        break
+      }
+      if (!isBuoyantMode && !input.dive) {
+        enterState(m, 'Surfacing')
+        break
+      }
+      if (isBuoyantMode && wantSurface && !hasOverheadCeiling(m)) {
         enterState(m, 'Surfacing')
         break
       }
 
-      const maxSpeed = SWIM_UNDERWATER_SPEED * pace
+      const maxSpeed = mix(SWIM_UNDERWATER_SPEED, SWIM_UNDERWATER_BOOST_SPEED, m.glide) * pace
       m.vx = dampVal(m.vx, dirX * push * maxSpeed, SWIM_UNDERWATER_DAMP, dt)
       m.vz = dampVal(m.vz, dirZ * push * maxSpeed, SWIM_UNDERWATER_DAMP, dt)
       const horizSpeed = hypot(m.vx, m.vz)
@@ -554,9 +599,7 @@ export function stepAquatic(
         if (moved) {
           m.x = moved.x
           m.z = moved.z
-          m.volumeId = moved.w.volumeId
-          m.surfaceY = moved.w.surfaceY
-          m.floorY = moved.w.floorY
+          applyWaterSample(m, moved.w)
         } else {
           m.vx *= exp(-8 * dt)
           m.vz *= exp(-8 * dt)
@@ -567,25 +610,50 @@ export function stepAquatic(
         m.heading += shortestTurn(m.heading, atan2(m.vx, m.vz)) * (1 - exp(-SWIM_TURN_UNDERWATER * dt))
       }
 
-      // Gentle 3D vertical motion: looking down swims deeper toward seabed,
-      // looking level/up cruises smoothly mid-water; idle has soft buoyant drift.
+      // Comfortable 3D buoyant vertical motion:
+      // - Explicit descend/ascend keys or touch buttons drive smooth vertical speed.
+      // - Releasing both enters neutral buoyancy hover with a gentle breathing drift.
+      // - While swimming forward without explicit vertical input, camera pitch gently
+      //   glides depth so exploring reefs and canyons feels natural, never spacecraft-like.
       const floorClamp = m.floorY + UNDERWATER_FLOOR_CLEARANCE
-      const ceilingClamp = max(floorClamp, m.surfaceY - UNDERWATER_SURFACE_MARGIN)
-      const pitch = input.cameraPitch ?? 0.25
-      // Neutral camera pitch (~0.22 rad) holds steady cruise depth; steeper pitch
-      // (looking down at seabed) descends gently; flatter/negative pitch rises gently.
-      const pitchSteer = push > 0.08 ? clamp((0.22 - pitch) * 1.6, -1.1, 1.1) * push : 0
-      const idleDrift = (1 - push) * sin(m.phase * 1.45) * 0.16
-      const wantVy = pitchSteer + idleDrift
-      m.vy = dampVal(m.vy, wantVy, 4.2, dt)
-      m.y = clamp(m.y + m.vy * dt, floorClamp, ceilingClamp)
+      const ceilingClamp = ceilingClampFor(m)
+      const vertSpeed = mix(SWIM_VERTICAL_SPEED, SWIM_VERTICAL_BOOST_SPEED, m.glide) * pace
+
+      let wantVy = 0
+      if (isBuoyantMode && (wantAscend || wantDescend)) {
+        const dirV = (wantAscend ? 1 : 0) - (wantDescend ? 1 : 0)
+        wantVy = dirV * vertSpeed
+      } else {
+        const pitch = input.cameraPitch ?? 0.2
+        // Orbit camera pitch > 0.22 looks down from above; pitch < 0.05 looks upward.
+        const pitchSteer = push > 0.08 ? clamp((0.2 - pitch) * 1.45, -1.25, 1.25) * push : 0
+        const idleDrift = (1 - push) * sin(m.phase * 1.35) * 0.12
+        wantVy = pitchSteer + idleDrift
+      }
+
+      m.vy = dampVal(m.vy, wantVy, SWIM_VERTICAL_DAMP, dt)
+      const nextY = m.y + m.vy * dt
+
+      // If player is ascending smoothly into open water at the top margin, transition to Surfacing!
+      if (isBuoyantMode && wantAscend && !hasOverheadCeiling(m) && nextY >= ceilingClamp - 0.05) {
+        m.y = min(nextY, m.surfaceY - SURFACE_FLOAT_OFFSET)
+        enterState(m, 'Surfacing')
+        break
+      }
+
+      m.y = clamp(nextY, floorClamp, ceilingClamp)
       if (m.y <= floorClamp + 1e-4 && m.vy < 0) m.vy = 0
       if (m.y >= ceilingClamp - 1e-4 && m.vy > 0) m.vy = 0
 
-      m.swimStride += (0.5 + horizSpeed * 1.25) * dt * 2.2
+      // Smoothly orient nose along 3D swim path without pitching wildly while hovering.
+      const targetPitch = clamp(atan2(-m.vy, max(horizSpeed, 1.45)), -0.58, 0.65)
+      m.swimPitch = dampVal(m.swimPitch, targetPitch, 6.5, dt)
+
+      const totalSpeed = hypot(horizSpeed, m.vy)
+      m.swimStride += (0.5 + totalSpeed * 1.2) * dt * 2.2
 
       m.bubbleTimer += dt
-      const bubbleInterval = horizSpeed > 0.35 ? 0.24 : 0.48
+      const bubbleInterval = m.glide > 0.45 ? 0.15 : totalSpeed > 0.45 ? 0.24 : 0.52
       if (m.bubbleTimer >= bubbleInterval) {
         m.bubbleTimer = 0
         events.push({
@@ -593,7 +661,7 @@ export function stepAquatic(
           x: m.x - sin(m.heading) * 0.18,
           y: m.y + 0.36,
           z: m.z - cos(m.heading) * 0.18,
-          power: 0.72,
+          power: mix(0.7, 1.0, m.glide),
         })
       }
       break
@@ -601,13 +669,17 @@ export function stepAquatic(
 
     case 'Surfacing': {
       const w = probes.waterAt(m.x, m.z)
-      if (w.inVolume) {
-        m.volumeId = w.volumeId
-        m.surfaceY = w.surfaceY
-        m.floorY = w.floorY
+      if (w.inVolume) applyWaterSample(m, w)
+
+      // Never clip upward through a cavern ceiling — return to neutral underwater flight if under rock.
+      if (hasOverheadCeiling(m)) {
+        m.y = min(m.y, ceilingClampFor(m))
+        m.vy = min(m.vy, 0)
+        enterState(m, 'UnderwaterSwimming')
+        break
       }
 
-      const maxSpeed = SWIM_UNDERWATER_SPEED * pace
+      const maxSpeed = mix(SWIM_UNDERWATER_SPEED, SWIM_UNDERWATER_BOOST_SPEED, m.glide) * pace
       m.vx = dampVal(m.vx, dirX * push * maxSpeed, SWIM_UNDERWATER_DAMP, dt)
       m.vz = dampVal(m.vz, dirZ * push * maxSpeed, SWIM_UNDERWATER_DAMP, dt)
       const horizSpeed = hypot(m.vx, m.vz)
@@ -624,9 +696,7 @@ export function stepAquatic(
         if (moved) {
           m.x = moved.x
           m.z = moved.z
-          m.volumeId = moved.w.volumeId
-          m.surfaceY = moved.w.surfaceY
-          m.floorY = moved.w.floorY
+          applyWaterSample(m, moved.w)
         }
       }
       if (push > 0.05 && horizSpeed > 0.05) {
@@ -641,9 +711,10 @@ export function stepAquatic(
         depth: max(0.5, m.surfaceY - m.floorY),
       })
       const distToSurface = targetY - m.y
-      const riseSpeed = clamp(distToSurface * 3.8, 1.4, 2.8)
+      const riseSpeed = clamp(distToSurface * 3.6, 1.5, mix(2.8, 3.6, m.glide))
       m.vy = dampVal(m.vy, riseSpeed, 7, dt)
       m.y = min(targetY, max(m.floorY + UNDERWATER_FLOOR_CLEARANCE, m.y + m.vy * dt))
+      m.swimPitch = dampVal(m.swimPitch, -0.35, 7, dt)
       m.swimStride += (0.7 + horizSpeed * 1.2) * dt * 2.4
 
       m.bubbleTimer += dt
@@ -652,8 +723,7 @@ export function stepAquatic(
         events.push({ kind: 'bubble', x: m.x, y: m.y + 0.32, z: m.z, power: 0.75 })
       }
 
-      // Allow re-diving smoothly if Space is pressed again before reaching the surface.
-      if (input.canMove && input.dive && m.surfaceY - m.floorY >= MIN_DIVE_DEPTH && distToSurface > 0.25) {
+      if (input.canMove && (wantDescend || (!isBuoyantMode && input.dive)) && m.surfaceY - m.floorY >= MIN_DIVE_DEPTH && distToSurface > 0.25) {
         enterState(m, 'Diving')
         break
       }
@@ -661,6 +731,7 @@ export function stepAquatic(
       if (m.y >= targetY - 0.05) {
         m.y = targetY
         m.vy = 0
+        m.swimPitch = 0
         enterState(m, 'SurfaceSwimming')
         events.push({ kind: 'surface-splash', x: m.x, y: m.surfaceY, z: m.z, power: 0.85 })
       }
@@ -674,6 +745,7 @@ export function stepAquatic(
       m.z = mix(m.transFromZ, m.transToZ, s)
       const hopArc = sin(t * PI) * (0.28 + max(0, m.transToY - m.transFromY) * 0.22)
       m.y = mix(m.transFromY, m.transToY, s) + hopArc
+      m.swimPitch = dampVal(m.swimPitch, -0.15 * (1 - s), 8, dt)
       m.swimStride += dt * 4
       if (t >= 1) {
         m.x = m.transToX
@@ -682,7 +754,10 @@ export function stepAquatic(
         m.vx = 0
         m.vy = 0
         m.vz = 0
+        m.swimPitch = 0
+        m.glide = 0
         m.volumeId = null
+        m.ceilingY = null
         m.waterTime = 0
         enterState(m, 'Grounded')
       }

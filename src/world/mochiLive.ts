@@ -13,5 +13,7 @@ export const mochiLive = {
   wonderYaw: Number.NaN,
   aquatic: 'Grounded' as AquaticState,
   swimStride: 0,
+  swimPitch: 0,
+  swimGlide: 0,
   waterSurfaceY: 0,
 }

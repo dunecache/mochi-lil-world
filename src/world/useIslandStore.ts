@@ -3,6 +3,7 @@ import type { AquaticState } from '../game/aquatic'
 import type { AccessoryId } from '../game/progression'
 import type { StarId } from '../game/stars'
 import { useGameStore } from '../store'
+import type { DepthZoneId } from './depth'
 import { ZONES, type ZoneId } from './layout'
 
 interface IslandState {
@@ -18,6 +19,9 @@ interface IslandState {
   ready: boolean
   /** Current aquatic movement state (updated only on transitions, never per frame). */
   aquatic: AquaticState
+  /** Rounded underwater depth in metres & active depth layer (updated only on integer changes). */
+  depthMeters: number
+  depthZone: DepthZoneId
   /** First-run tip: hide the walk tip once Mochi has gone for a walk. */
   moved: boolean
   /** First-run tip: hide the hop tip once Mochi has hopped. */
@@ -37,6 +41,7 @@ interface IslandState {
   arrive: (here: ZoneId | null) => void
   setReady: () => void
   setAquatic: (aquatic: AquaticState) => void
+  setDepth: (depthMeters: number, depthZone: DepthZoneId) => void
   setMoved: () => void
   setHopped: () => void
   announce: (id: AccessoryId) => void
@@ -58,6 +63,8 @@ export const useIslandStore = create<IslandState>((set, get) => ({
   found: [],
   ready: false,
   aquatic: 'Grounded',
+  depthMeters: 0,
+  depthZone: 'surface',
   moved: useGameStore.getState().started,
   hopped: useGameStore.getState().started,
   announcement: null,
@@ -69,7 +76,10 @@ export const useIslandStore = create<IslandState>((set, get) => ({
   visit: (place) => {
     input.dive = false
     input.diveToggle = false
-    set((s) => ({ mode: 'look', place, tick: s.tick + 1, aquatic: 'Grounded' }))
+    input.descend = false
+    input.ascend = false
+    input.surface = false
+    set((s) => ({ mode: 'look', place, tick: s.tick + 1, aquatic: 'Grounded', depthMeters: 0, depthZone: 'surface' }))
   },
   walk: () => set((s) => ({ mode: 'walk', tick: s.tick + 1 })),
   arrive: (here) => set((s) => ({ here, found: here && !s.found.includes(here) ? [...s.found, here] : s.found })),
@@ -77,6 +87,11 @@ export const useIslandStore = create<IslandState>((set, get) => ({
   setAquatic: (aquatic) => {
     if (get().aquatic === aquatic) return
     set({ aquatic })
+  },
+  setDepth: (depthMeters, depthZone) => {
+    const rounded = Math.max(0, Math.round(depthMeters))
+    if (get().depthMeters === rounded && get().depthZone === depthZone) return
+    set({ depthMeters: rounded, depthZone })
   },
   setMoved: () => {
     if (get().moved) return
@@ -102,6 +117,9 @@ export const useIslandStore = create<IslandState>((set, get) => ({
       input.hop = false
       input.dive = false
       input.diveToggle = false
+      input.descend = false
+      input.ascend = false
+      input.surface = false
       input.feed = false
       input.act = false
     }
@@ -119,6 +137,9 @@ export const input = {
   hop: false,
   dive: false,
   diveToggle: false,
+  descend: false,
+  ascend: false,
+  surface: false,
   feed: false,
   act: false,
 }

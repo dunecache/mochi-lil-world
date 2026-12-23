@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   MIN_DIVE_DEPTH,
   SWIM_SURFACE_SPEED,
+  SWIM_UNDERWATER_BOOST_SPEED,
   SWIM_UNDERWATER_SPEED,
+  UNDERWATER_CEILING_CLEARANCE,
   UNDERWATER_FLOOR_CLEARANCE,
   createAquaticMotion,
   isInWater,
@@ -216,5 +218,99 @@ describe('aquatic movement state machine', () => {
     expect(m.volumeId).toBeNull()
     expect(m.y).toBe(3.1)
     expect(m.heading).toBe(Math.PI)
+  })
+
+  it('supports 3D buoyant diving with neutral buoyancy hover, vertical control, glide boost, and surfacing', () => {
+    // Deep ocean column: surface 0, seabed -20 m.
+    const deepProbes = makePoolProbes({ surfaceY: 0, floorY: -20 })
+    const m = createAquaticMotion(10, -0.22, 0, 0)
+    m.state = 'SurfaceSwimming'
+    m.volumeId = 'test-pool'
+    m.surfaceY = 0
+    m.floorY = -20
+
+    // Brief descend input enters Diving -> UnderwaterSwimming and descends deeper.
+    for (let i = 0; i < 90; i++) {
+      stepAquatic(
+        m,
+        { dt: 1 / 60, moveX: 0.4, moveZ: 0, dive: false, descend: true, ascend: false, boost: false, canMove: true },
+        deepProbes,
+      )
+    }
+    expect(m.state).toBe('UnderwaterSwimming')
+    expect(m.y).toBeLessThan(-2.5)
+    expect(m.swimPitch).toBeGreaterThan(0.1) // nose tilted downward while descending
+
+    // Release both descend and ascend -> inertia settles gently into neutral buoyancy hover.
+    for (let i = 0; i < 30; i++) {
+      stepAquatic(
+        m,
+        { dt: 1 / 60, moveX: 0, moveZ: 0, dive: false, descend: false, ascend: false, boost: false, canMove: true },
+        deepProbes,
+      )
+    }
+    const hoverStartY = m.y
+    for (let i = 0; i < 120; i++) {
+      stepAquatic(
+        m,
+        { dt: 1 / 60, moveX: 0, moveZ: 0, dive: false, descend: false, ascend: false, boost: false, canMove: true },
+        deepProbes,
+      )
+    }
+    expect(m.state).toBe('UnderwaterSwimming')
+    expect(Math.abs(m.y - hoverStartY)).toBeLessThan(0.18)
+
+    // Glide boost accelerates smoothly beyond base underwater speed.
+    for (let i = 0; i < 90; i++) {
+      stepAquatic(
+        m,
+        { dt: 1 / 60, moveX: 1, moveZ: 0, dive: false, descend: false, ascend: false, boost: true, canMove: true },
+        deepProbes,
+      )
+    }
+    const boostedSpeed = Math.hypot(m.vx, m.vz)
+    expect(boostedSpeed).toBeGreaterThan(SWIM_UNDERWATER_SPEED + 0.5)
+    expect(boostedSpeed).toBeLessThanOrEqual(SWIM_UNDERWATER_BOOST_SPEED + 0.05)
+    expect(m.glide).toBeGreaterThan(0.8)
+
+    // Hold ascend -> nose pitches upward and cleanly surfaces back into SurfaceSwimming.
+    let surfaced = false
+    for (let i = 0; i < 240; i++) {
+      const res = stepAquatic(
+        m,
+        { dt: 1 / 60, moveX: 0, moveZ: 0, dive: false, descend: false, ascend: true, boost: false, canMove: true },
+        deepProbes,
+      )
+      if (i === 15) expect(m.swimPitch).toBeLessThan(-0.1) // nose tilted upward while ascending
+      if (res.state === 'SurfaceSwimming') {
+        surfaced = true
+        break
+      }
+    }
+    expect(surfaced).toBe(true)
+    expect(m.state).toBe('SurfaceSwimming')
+  })
+
+  it('clamps vertical ascent below cavern ceilingY and prevents clipping through cave roofs', () => {
+    const cavernProbes: AquaticWorldProbes = {
+      waterAt: () => ({ inVolume: true, volumeId: 'luminous-caverns', surfaceY: 0, floorY: -22, depth: 22, ceilingY: -10 }),
+      landAt: () => ({ ok: false, y: -22 }),
+    }
+    const m = createAquaticMotion(0, -14, 0, 0)
+    m.state = 'UnderwaterSwimming'
+    m.volumeId = 'luminous-caverns'
+    m.surfaceY = 0
+    m.floorY = -22
+    m.ceilingY = -10
+
+    for (let i = 0; i < 180; i++) {
+      stepAquatic(
+        m,
+        { dt: 1 / 60, moveX: 0, moveZ: 0, dive: false, descend: false, ascend: true, boost: true, canMove: true },
+        cavernProbes,
+      )
+    }
+    expect(m.state).toBe('UnderwaterSwimming')
+    expect(m.y).toBeLessThanOrEqual(-10 - UNDERWATER_CEILING_CLEARANCE + 1e-3)
   })
 })

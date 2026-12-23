@@ -51,6 +51,7 @@ import { strawberry } from './flora'
 import { fx } from './fx'
 import { AERIAL, STARS, ZONES, beachMask, clamp, footing, inland, mix, onSand, smooth, starsRim, terrain, terrainNormal, zoneById, type ZoneId } from './layout'
 import { air, halo, islandClay } from './materials'
+import { depthAtmosphereAt } from './depth'
 import { waterAt, waterFloorAt, waterVolumeAt, waterVolumeById, type WaterVolumeId } from './water'
 import { BUTTERFLY_ZONES, SNIFF_ZONES, nearestWonder, nearSitSpot, pickSleepSpot, type SleepPose } from './mochiSpots'
 import { mochiLive } from './mochiLive'
@@ -216,6 +217,9 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         m.hop = createHop()
         input.dive = false
         input.diveToggle = false
+        input.descend = false
+        input.ascend = false
+        input.surface = false
         if (w.inVolume && (!f.ok || f.y < w.surfaceY - 0.16)) {
           resetToGrounded(aq, x, w.surfaceY, z, m.heading)
           aq.state = 'SurfaceSwimming'
@@ -225,10 +229,12 @@ export function Explorer({ solids }: { solids: Solid[] }) {
           aq.y = w.surfaceY - 0.18
           m.y = aq.y
           useIslandStore.getState().setAquatic('SurfaceSwimming')
+          useIslandStore.getState().setDepth(0, 'surface')
         } else {
           m.y = f.y
           resetToGrounded(aq, x, f.y, z, m.heading)
           useIslandStore.getState().setAquatic('Grounded')
+          useIslandStore.getState().setDepth(0, 'surface')
         }
       },
       snapshot: () => machine.current,
@@ -300,18 +306,28 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   // --- keyboard ------------------------------------------------------------------
   useEffect(() => {
     const MOVES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
+    const DESCENDS = new Set(['KeyC', 'ControlLeft', 'ControlRight', 'KeyQ'])
     const down = (ev: KeyboardEvent) => {
       if (document.querySelector('[role="dialog"]')) return
       const walking = useIslandStore.getState().mode === 'walk'
-      if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat) return
+      if (ev.metaKey || ev.altKey || ev.repeat) return
+      if (ev.ctrlKey && !DESCENDS.has(ev.code)) return
       if (MOVES.has(ev.code)) {
         // Any movement key starts the walk; no need to find the button first.
         if (!walking && !ev.code.startsWith('Shift')) useIslandStore.getState().walk()
         input.keys.add(ev.code)
         if (ev.code.startsWith('Arrow')) ev.preventDefault()
+      } else if (DESCENDS.has(ev.code) && walking && !(ev.target instanceof HTMLButtonElement)) {
+        if (isInWater(aquaticRef.current.state)) {
+          input.descend = true
+          ev.preventDefault()
+        }
       } else if (ev.code === 'Space' && walking && !(ev.target instanceof HTMLButtonElement)) {
-        input.dive = true
-        if (!isInWater(aquaticRef.current.state)) input.hop = true
+        if (isInWater(aquaticRef.current.state)) {
+          if (isSubmerged(aquaticRef.current.state)) input.ascend = true
+        } else {
+          input.hop = true
+        }
         ev.preventDefault()
       } else if (ev.code === 'KeyE' && walking && !(ev.target instanceof HTMLButtonElement)) {
         input.act = true
@@ -320,11 +336,19 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     }
     const up = (ev: KeyboardEvent) => {
       input.keys.delete(ev.code)
-      if (ev.code === 'Space') input.dive = false
+      if (ev.code === 'Space') {
+        input.dive = false
+        input.ascend = false
+      } else if (DESCENDS.has(ev.code)) {
+        input.descend = false
+      }
     }
     const clear = () => {
       input.keys.clear()
       input.dive = false
+      input.descend = false
+      input.ascend = false
+      input.surface = false
     }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -357,7 +381,11 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       resetToGrounded(aquaticRef.current, z.spawn[0], zy, z.spawn[1], z.view.yaw - 0.25)
       input.dive = false
       input.diveToggle = false
+      input.descend = false
+      input.ascend = false
+      input.surface = false
       s.setAquatic('Grounded')
+      s.setDepth(0, 'surface')
       if (machine.current.state === 'sleep') pendingTrigger.current = 'wake'
     } else if (s.mode === 'walk' && s.place) m.heading = zoneById[s.place].heading
     if (m.carried) {
@@ -506,6 +534,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         m.vz = 0
       } else {
         const prevAqState = aq.state
+        const boost = Boolean(has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92)
         const res = stepAquatic(
           aq,
           {
@@ -515,10 +544,15 @@ export function Explorer({ solids }: { solids: Solid[] }) {
             pace: touch ? Math.min(1, TOUCH_PACE * 1.15) : 1,
             cameraPitch: e.pitch,
             dive: input.dive || input.diveToggle,
+            descend: input.descend,
+            ascend: input.ascend,
+            boost,
+            surface: input.surface,
             canMove: walking && !m.carried && f.t < 0,
           },
           probes,
         )
+        if (input.surface && res.state === 'SurfaceSwimming') input.surface = false
         if (prevAqState !== 'Diving' && res.state === 'Diving') mochiAudio.play('dive')
         for (const ev of res.events) emitAquatic(ev)
         m.x = aq.x
@@ -537,6 +571,9 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         if (!s.moved && v > 1.2) s.setMoved()
         if (exited) {
           input.diveToggle = false
+          input.descend = false
+          input.ascend = false
+          input.surface = false
           m.hop = createHop()
         }
         s.setAquatic(res.state)
@@ -607,6 +644,8 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     mochiLive.speed = v
     mochiLive.aquatic = aq.state
     mochiLive.swimStride = aq.swimStride
+    mochiLive.swimPitch = aq.swimPitch
+    mochiLive.swimGlide = aq.glide
     mochiLive.waterSurfaceY = aq.surfaceY
     const wonder = nearestWonder(m.x, m.z, s.found)
     mochiLive.wonderYaw = wonder ? turn(m.heading, wonder.yaw) : Number.NaN
@@ -933,10 +972,10 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       const follow = mix(2.4, swimming ? 9 : 12, settle)
       const lookLift = submerged ? 0.62 : swimming ? 0.92 : 1.2 + m.hop.height * 0.4
       e.look.x = damp(e.look.x, m.x, follow, dt)
-      e.look.y = damp(e.look.y, m.y + lookLift, mix(2.4, 7, settle), dt)
+      e.look.y = damp(e.look.y, m.y + lookLift, mix(2.4, submerged ? 8 : 7, settle), dt)
       e.look.z = damp(e.look.z, m.z, follow, dt)
       e.yaw += ty
-      e.pitch = clamp(e.pitch + tp, submerged ? -0.35 : 0.06, submerged ? 0.95 : 1.25)
+      e.pitch = clamp(e.pitch + tp, submerged ? -0.88 : 0.06, submerged ? 1.18 : 1.25)
       const idle = air.uTime.value - e.touched
       if (e.since < 1.6 && e.touched < 0) {
         e.yaw += turn(e.yaw, m.heading + Math.PI) * Math.min(dt * 3.2, 1)
@@ -945,9 +984,9 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         // Drift round behind him, but never fight a walk straight at the camera.
         const off = turn(e.yaw, m.heading + Math.PI)
         e.yaw += off * Math.min(dt * 1.15, 1) * (1 - smooth(1.9, 2.9, Math.abs(off)))
-        e.pitch = damp(e.pitch, pitch, 0.7, dt)
+        if (!submerged) e.pitch = damp(e.pitch, pitch, 0.7, dt)
       }
-      const distScale = submerged ? 0.72 : swimming ? 0.92 : 1
+      const distScale = submerged ? 0.78 : swimming ? 0.92 : 1
       e.distance = damp(e.distance, CAMERA_DISTANCE * distScale * e.zoom * Math.min(tall, 1.35), mix(1.9, 6, settle), dt)
     } else {
       const view = s.place ? zoneById[s.place].view : AERIAL
@@ -984,9 +1023,13 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     camera.position.set(e.look.x + Math.sin(e.yaw) * flat, e.look.y + Math.sin(e.pitch) * e.distance, e.look.z + Math.cos(e.yaw) * flat)
     // Stay out of terrain and underwater beds without blocking underwater camera diving.
     const { x: cx, z: cz } = camera.position
+    const camProbe = waterAt(cx, cz)
     if (submerged || (swimming && camera.position.y < aq.surfaceY + 0.15)) {
       const bed = waterFloorAt(cx, cz)
-      camera.position.y = Math.max(camera.position.y, bed + 0.35)
+      camera.position.y = Math.max(camera.position.y, bed + 0.38)
+      if (camProbe.ceilingY !== undefined && Number.isFinite(camProbe.ceilingY)) {
+        camera.position.y = Math.min(camera.position.y, camProbe.ceilingY - 0.38)
+      }
     } else {
       let least = inland(cx, cz) > -1.5 ? terrain(cx, cz) + 0.75 : 0.9
       if (Math.hypot(cx - STARS.x, cz - STARS.z) < starsRim(0) + 1 && e.look.y > STARS.y - 2) least = STARS.y + 1.4
@@ -1007,23 +1050,35 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     }
 
     const camVol = waterVolumeAt(cx, cz) ?? (aq.volumeId ? waterVolumeById[aq.volumeId as WaterVolumeId] : null)
-    const camSubmersion = camVol ? camVol.surfaceY - camera.position.y : -1
-    const targetUw = camVol && (camSubmersion > 0 || submerged) ? clamp(Math.max(camSubmersion / 0.35, submerged ? 0.72 : 0), 0, 1) : 0
+    const activeSurfaceY = camProbe.inVolume ? camProbe.surfaceY : (camVol?.surfaceY ?? aq.surfaceY)
+    const camSubmersion = camProbe.inVolume || camVol ? activeSurfaceY - camera.position.y : -1
+    const mochiDepth = swimming ? Math.max(0, aq.surfaceY - m.y) : 0
+    const effectiveDepth = Math.max(camSubmersion, submerged ? mochiDepth : 0)
+    const depthAtmo = depthAtmosphereAt(effectiveDepth, camVol?.environment.fogColor)
+
+    const targetUw = (camProbe.inVolume || camVol) && (camSubmersion > 0 || submerged)
+      ? clamp(Math.max(camSubmersion / 0.35, submerged ? 0.75 : 0), 0, 1)
+      : 0
     underwaterBlend.current = damp(underwaterBlend.current, targetUw, 7, dt)
     const uw = underwaterBlend.current
     air.uUnderwater.value = uw
-    if (camVol) {
-      underwaterColor.setStyle(camVol.environment.fogColor, THREE.SRGBColorSpace)
+    air.uDepthSun.value = mix(1, depthAtmo.sunFactor, uw)
+    air.uBiolum.value = mix(0, depthAtmo.biolumGlow, uw)
+    if (uw > 0.01) {
+      underwaterColor.setStyle(depthAtmo.fogColor, THREE.SRGBColorSpace)
       air.uUnderwaterColor.value.lerp(underwaterColor, Math.min(1, dt * 6))
     }
+    s.setDepth(submerged ? mochiDepth : 0, submerged ? depthAtmo.zoneId : 'surface')
 
     const mist = scene.fog as THREE.Fog | null
     if (mist) {
       const aboveNear = Math.max(95, e.distance)
       const aboveFar = useQualityStore.getState().profile.fogFar
       air.uMist.value = aboveNear
-      mist.near = mix(aboveNear, camVol?.environment.fogNear ?? 3.5, uw)
-      mist.far = mix(aboveFar, camVol?.environment.fogFar ?? 28, uw)
+      const uwNear = camVol ? Math.min(camVol.environment.fogNear, depthAtmo.fogNear) : depthAtmo.fogNear
+      const uwFar = camVol ? mix(camVol.environment.fogFar, depthAtmo.fogFar, smooth(2, 10, effectiveDepth)) : depthAtmo.fogFar
+      mist.near = mix(aboveNear, uwNear, uw)
+      mist.far = mix(aboveFar, uwFar, uw)
       mist.color.copy(air.aboveFog).lerp(air.uUnderwaterColor.value, uw)
     }
     air.uMochi.value.set(m.x, m.y, m.z, walking ? 1 : damp(air.uMochi.value.w, 0, 6, dt))

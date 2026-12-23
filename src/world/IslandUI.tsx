@@ -19,6 +19,7 @@ import { spotForDeed } from './starSpots'
 import { COLLECTIBLE_ENTRIES, CREATURE_ENTRIES, POI_DEFS, countDiscovered } from '../game/journal'
 import { useJournalStore } from '../store/useJournalStore'
 import { useQualityStore, type QualityMode } from '../quality/store'
+import { DEPTH_LAYERS } from './depth'
 import { input, live, useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
 
@@ -836,9 +837,10 @@ function QualityPanel({ onClose }: { onClose: () => void }) {
 type Tip = 'move' | 'hop' | 'berries' | null
 
 export function IslandUI({ grown }: { grown: boolean }) {
-  const { mode, place, ready, found, moved, hopped, here, aquatic, visit, walk, starCard, starBookOpen, paused, togglePaused } = useIslandStore()
+  const { mode, place, ready, found, moved, hopped, here, aquatic, depthMeters, depthZone, visit, walk, starCard, starBookOpen, paused, togglePaused } = useIslandStore()
   const swimming = isInWater(aquatic)
   const diving = isSubmerged(aquatic) || aquatic === 'Diving'
+  const depthLabel = DEPTH_LAYERS.find((l) => l.id === depthZone)?.label ?? 'Sunlit Shallows'
   const qualityMode = useQualityStore((s) => s.mode)
   const qualityLevel = useQualityStore((s) => s.level)
   const inventory = useGameStore((s) => s.inventory)
@@ -1038,18 +1040,44 @@ export function IslandUI({ grown }: { grown: boolean }) {
         {walking ? (
           <div className="flex items-end justify-between gap-3">
             <div className="flex min-w-0 flex-col items-start gap-2">
+              {swimming && diving && (
+                <div
+                  role="status"
+                  aria-label={`${depthLabel}, ${depthMeters} metres deep`}
+                  className="panel flex items-center gap-2 px-3.5 py-1.5 text-[13px] leading-snug text-cocoa"
+                >
+                  <span className="size-2.5 rounded-full bg-[#5BBDD4]" />
+                  <span className="font-display font-semibold">{depthLabel}</span>
+                  <span className="text-cocoa-soft">· {depthMeters} m</span>
+                </div>
+              )}
               {swimming && !touch && (
-                <div role="status" className="panel flex items-center gap-2 px-3.5 py-2 text-[13px] leading-snug text-cocoa">
+                <div role="status" className="panel flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3.5 py-2 text-[13px] leading-snug text-cocoa">
                   {diving ? (
                     <>
-                      <span>Release</span>
-                      <Cap>Space</Cap>
-                      <span>to surface</span>
+                      <span className="flex items-center gap-1.5">
+                        <Cap>Space</Cap>
+                        <span>Rise</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Cap>C</Cap>
+                        <span>Dive deeper</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Cap>Shift</Cap>
+                        <span>Glide</span>
+                      </span>
                     </>
                   ) : (
                     <>
-                      <Cap>Space</Cap>
-                      <span>Hold to dive</span>
+                      <span className="flex items-center gap-1.5">
+                        <Cap>C</Cap>
+                        <span>Dive</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Cap>Shift</Cap>
+                        <span>Glide</span>
+                      </span>
                     </>
                   )}
                 </div>
@@ -1105,20 +1133,67 @@ export function IslandUI({ grown }: { grown: boolean }) {
               )}
               {touch &&
                 (swimming ? (
-                  <button
-                    type="button"
-                    aria-pressed={diving}
-                    aria-label={diving ? 'Surface to top of water' : 'Dive underwater'}
-                    onPointerDown={(ev) => {
-                      ev.stopPropagation()
-                      input.diveToggle = !diving
-                    }}
-                    className={`key size-[72px] rounded-full! font-display text-[15px] font-semibold transition-colors ${
-                      diving ? '[--edge:#4E8CA3] [--face:#B8E8F4] [--rim:#5EA0B8]' : '[--edge:#6CAFC4] [--face:#D9F4FA] [--rim:#7BBDD1]'
-                    }`}
-                  >
-                    {diving ? 'Surface' : 'Dive'}
-                  </button>
+                  diving ? (
+                    <div className="flex flex-col items-end gap-2.5">
+                      <button
+                        type="button"
+                        aria-label="Rise toward surface"
+                        onPointerDown={(ev) => {
+                          ev.stopPropagation()
+                          ev.currentTarget.setPointerCapture(ev.pointerId)
+                          input.ascend = true
+                          input.descend = false
+                        }}
+                        onPointerUp={() => {
+                          input.ascend = false
+                        }}
+                        onPointerCancel={() => {
+                          input.ascend = false
+                        }}
+                        className="key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#4E8CA3] [--face:#C8F0FA] [--rim:#5EA0B8]"
+                      >
+                        ▲ Rise
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Dive deeper"
+                        onPointerDown={(ev) => {
+                          ev.stopPropagation()
+                          ev.currentTarget.setPointerCapture(ev.pointerId)
+                          input.descend = true
+                          input.ascend = false
+                        }}
+                        onPointerUp={() => {
+                          input.descend = false
+                        }}
+                        onPointerCancel={() => {
+                          input.descend = false
+                        }}
+                        className="key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#3A6E8C] [--face:#9CD7EB] [--rim:#4A82A0]"
+                      >
+                        ▼ Dive
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label="Dive underwater"
+                      onPointerDown={(ev) => {
+                        ev.stopPropagation()
+                        ev.currentTarget.setPointerCapture(ev.pointerId)
+                        input.descend = true
+                      }}
+                      onPointerUp={() => {
+                        input.descend = false
+                      }}
+                      onPointerCancel={() => {
+                        input.descend = false
+                      }}
+                      className="key size-[72px] touch-none select-none rounded-full! font-display text-[15px] font-semibold [--edge:#6CAFC4] [--face:#D9F4FA] [--rim:#7BBDD1]"
+                    >
+                      Dive
+                    </button>
+                  )
                 ) : (
                   <button type="button" onPointerDown={() => (input.hop = true)} className="key size-[72px] rounded-full! font-display text-[17px] font-semibold">
                     Hop

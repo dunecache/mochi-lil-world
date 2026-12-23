@@ -191,6 +191,7 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
   const warm = useRef(0)
   const applied = useRef(-1)
   const appliedDay = useRef(-1)
+  const appliedDepth = useRef(-1)
   const lastSun = useRef(new THREE.Vector3(1e9, 0, 0))
   const c = useMemo(() => new THREE.Color(), [])
   const c2 = useMemo(() => new THREE.Vector3(), [])
@@ -213,9 +214,16 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     const target = starCount(useGameStore.getState().stars)
     warm.current = THREE.MathUtils.damp(warm.current, target, 0.45, dt)
     const pose = sunPose(env.dayT)
-    if (applied.current >= 0 && Math.abs(warm.current - applied.current) < 0.002 && Math.abs(env.dayT - appliedDay.current) < 0.0004) return
+    const depthSun = air.uDepthSun.value
+    if (
+      applied.current >= 0 &&
+      Math.abs(warm.current - applied.current) < 0.002 &&
+      Math.abs(env.dayT - appliedDay.current) < 0.0004 &&
+      Math.abs(depthSun - appliedDepth.current) < 0.005
+    ) return
     applied.current = warm.current
     appliedDay.current = env.dayT
+    appliedDepth.current = depthSun
     const n = pose.nightness
     const blend = (uniform: THREE.Color, day: string, nightColor: THREE.Color, k: number) => {
       uniform.setStyle(day, THREE.SRGBColorSpace)
@@ -257,7 +265,7 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     view.lampGlow.color.copy(c)
     if (sun.current) {
       blend(sun.current.color, a.sun, night.sun, n)
-      sun.current.intensity = a.sunIntensity * (1 - n * 0.82)
+      sun.current.intensity = a.sunIntensity * (1 - n * 0.82) * depthSun
       const el = Math.max(pose.elevation, -0.18)
       const dir = c2.set(Math.cos(el) * Math.sin(pose.azimuth), Math.max(Math.sin(el), 0.06) + 0.35, Math.cos(el) * Math.cos(pose.azimuth))
       sun.current.position.copy(dir.multiplyScalar(75))
@@ -271,7 +279,9 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     if (hemi.current) {
       hemi.current.color.setStyle(a.hemiSky, THREE.SRGBColorSpace)
       hemi.current.groundColor.setStyle(a.hemiGround, THREE.SRGBColorSpace)
-      hemi.current.intensity = a.hemiIntensity * (1 - n * 0.45)
+      const uw = air.uUnderwater.value
+      if (uw > 0.01) hemi.current.color.lerp(air.uUnderwaterColor.value, uw * 0.55)
+      hemi.current.intensity = a.hemiIntensity * (1 - n * 0.45) * (0.55 + 0.45 * depthSun)
     }
   })
   return null
