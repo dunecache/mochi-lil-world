@@ -7,21 +7,49 @@ import { getWorld } from './world'
 /** Signs are painted with Fredoka, so the font has to arrive before the island is grown. */
 const fonts = () => Promise.race([document.fonts.load('600 48px Fredoka'), new Promise((r) => setTimeout(r, 2500))])
 
-class SceneBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
+class SceneBoundary extends Component<
+  { onFail: (error: unknown) => void; children: ReactNode },
+  { failed: boolean; error: unknown }
+> {
+  state = { failed: false, error: null }
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, error }
   }
   componentDidCatch(error: unknown) {
     console.error(error)
-    this.props.onFail()
+    this.props.onFail(error)
   }
   render() {
     return this.state.failed ? null : this.props.children
   }
 }
 
-function SceneFallback() {
+function describeError(error: unknown): string {
+  if (!error) return ''
+  if (error instanceof Error) return error.message
+  try {
+    return String(error)
+  } catch {
+    return 'Unknown error'
+  }
+}
+
+function webglAvailable(): boolean {
+  try {
+    if (!window.WebGLRenderingContext) return false
+    const canvas = document.createElement('canvas')
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
+    if (!gl) return false
+    // Release the probe context straight away so it doesn't eat into the
+    // browser's small budget of live WebGL contexts before three takes one.
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return true
+  } catch {
+    return false
+  }
+}
+
+function SceneFallback({ detail }: { detail?: string }) {
   return (
     <div role="alert" className="fixed inset-0 grid place-items-center bg-[#c6e9f4] p-4">
       <div className="panel max-w-sm p-6 text-center">
@@ -30,6 +58,11 @@ function SceneFallback() {
         <p className="pt-1.5 text-[14px] leading-snug text-cocoa-soft">
           This browser blocked or ran out of memory for 3D graphics. Close other tabs, then try again.
         </p>
+        {detail ? (
+          <p className="mt-3 break-words rounded-xl bg-cream/70 p-2 font-mono text-[12px] text-cocoa-soft">
+            {detail}
+          </p>
+        ) : null}
         <button
           type="button"
           onClick={() => window.location.reload()}
@@ -45,7 +78,12 @@ function SceneFallback() {
 export default function IslandPage() {
   const [grown, setGrown] = useState(false)
   const [failed, setFailed] = useState(false)
-  const onLost = useCallback(() => setFailed(true), [])
+  const [failDetail, setFailDetail] = useState('')
+  const fail = useCallback((error?: unknown) => {
+    setFailDetail(describeError(error) || 'WebGL context lost and could not be restored.')
+    setFailed(true)
+  }, [])
+  const onLost = useCallback(() => fail(), [fail])
   useEffect(() => {
     let live = true
     document.title = "Mochi's Little World"
@@ -54,11 +92,16 @@ export default function IslandPage() {
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           if (!live) return
+          if (!webglAvailable()) {
+            console.error('[mochi] No WebGL context available in this browser.')
+            fail(new Error('WebGL is unavailable (blocked, disabled hardware acceleration, or the GPU process failed to start).'))
+            return
+          }
           try {
             getWorld()
           } catch (error) {
             console.error(error)
-            setFailed(true)
+            fail(error)
             return
           }
           setGrown(true)
@@ -68,14 +111,14 @@ export default function IslandPage() {
     return () => {
       live = false
     }
-  }, [])
-  if (failed) return <SceneFallback />
+  }, [fail])
+  if (failed) return <SceneFallback detail={failDetail} />
   return (
     <>
       <div className="fixed inset-0 bg-[#c6e9f4]" />
       <div className="fixed inset-0">
         {grown && (
-          <SceneBoundary onFail={onLost}>
+          <SceneBoundary onFail={fail}>
             <IslandScene onLost={onLost} />
           </SceneBoundary>
         )}

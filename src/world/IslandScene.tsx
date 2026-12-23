@@ -150,6 +150,33 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
 /** Low-end touch devices need a much lighter renderer: no MSAA bloom, PCF instead of VSM. */
 const isPhone = () => window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
 
+/**
+ * Software renderers (SwiftShader / llvmpipe — headless browsers, previews, VMs,
+ * machines with hardware acceleration off) and very weak devices choke on the
+ * full-quality pipeline: the 4096px VSM shadow map + multisampled Bloom can
+ * exhaust them and the very first context is lost at startup ("Mochi's island
+ * couldn't start"). Detect them and use the light pipeline instead.
+ */
+const needsLightPipeline = () => {
+  try {
+    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+    if ((mem !== undefined && mem <= 2) || navigator.hardwareConcurrency <= 2) return true
+  } catch {
+    /* fall through to the renderer check */
+  }
+  try {
+    const canvas = document.createElement('canvas')
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
+    if (!gl) return false
+    const ext = gl.getExtension('WEBGL_debug_renderer_info')
+    const renderer = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return /swiftshader|llvmpipe|softpipe|software|basic render|vmware|virgl/i.test(renderer)
+  } catch {
+    return false
+  }
+}
+
 /** Low, warm sun. The island never moves, so its shadow map is drawn once and kept. */
 function Sun({ phone, sun, hemi }: { phone: boolean; sun: RefObject<THREE.DirectionalLight | null>; hemi: RefObject<THREE.HemisphereLight | null> }) {
   const small = useThree((s) => s.size.width < 900)
@@ -199,12 +226,23 @@ function Handle({ onLost }: { onLost?: () => void }) {
   }, [get])
   useEffect(() => {
     const el = gl.domElement
+    // A lost context is often transient (tab backgrounded, GPU reset, preview iframe).
+    // Don't fail instantly — wait to see whether three restores it first.
+    let timer: ReturnType<typeof setTimeout> | undefined
     const lost = (ev: Event) => {
       ev.preventDefault()
-      onLost?.()
+      timer = setTimeout(() => onLost?.(), 4000)
+    }
+    const restored = () => {
+      if (timer) clearTimeout(timer)
     }
     el.addEventListener('webglcontextlost', lost)
-    return () => el.removeEventListener('webglcontextlost', lost)
+    el.addEventListener('webglcontextrestored', restored)
+    return () => {
+      if (timer) clearTimeout(timer)
+      el.removeEventListener('webglcontextlost', lost)
+      el.removeEventListener('webglcontextrestored', restored)
+    }
   }, [gl, onLost])
   return null
 }
@@ -215,8 +253,10 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const hemi = useRef<THREE.HemisphereLight>(null)
   const phone = useMemo(isPhone, [])
+  // Software renderers / weak devices get the same light pipeline as phones.
+  const light = phone || useMemo(needsLightPipeline, [])
   // Sharp by default; steps down on machines that cannot keep up.
-  const [sharp, setSharp] = useState(phone ? 1.15 : 1.75)
+  const [sharp, setSharp] = useState(light ? 1.15 : 1.75)
   useEffect(() => {
     // Leave the character sheet's inspection modes behind.
     setFlat(0)
@@ -228,8 +268,8 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
   return (
     <Canvas
       flat
-      dpr={[phone ? 0.75 : 1, sharp]}
-      shadows={phone ? { type: THREE.PCFSoftShadowMap } : { type: THREE.VSMShadowMap }}
+      dpr={[light ? 0.75 : 1, sharp]}
+      shadows={light ? { type: THREE.PCFSoftShadowMap } : { type: THREE.VSMShadowMap }}
       gl={{
         antialias: false,
         // 'high-performance' can fail to bind a context on some Adreno GPUs (Chrome Android).
@@ -245,11 +285,11 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <PerspectiveCamera makeDefault fov={36} near={0.3} far={900} />
       <Layers />
       <Handle onLost={onLost} />
-      <Sun phone={phone} sun={sun} hemi={hemi} />
+      <Sun phone={light} sun={sun} hemi={hemi} />
       <Climate view={view} sun={sun} hemi={hemi} />
       <LandGroup>
         <Island world={world} view={view} />
-        <Lights world={world} phone={phone} />
+        <Lights world={world} phone={light} />
         <Clouds material={view.cloud} />
         <Puffs splash={world.water.splash} />
         <Boat />
@@ -270,11 +310,11 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <UnderwaterWorld />
       <PerformanceMonitor
         flipflops={3}
-        onChange={({ factor }) => setSharp(phone ? Math.min(1.15, 0.7 + 0.45 * factor) : 1 + 0.75 * factor)}
-        onFallback={() => setSharp(phone ? 0.75 : 1)}
+        onChange={({ factor }) => setSharp(light ? Math.min(1.15, 0.7 + 0.45 * factor) : 1 + 0.75 * factor)}
+        onFallback={() => setSharp(light ? 0.75 : 1)}
         factor={1}
       />
-      {!phone && (
+      {!light && (
         <EffectComposer multisampling={4}>
           <Bloom mipmapBlur luminanceThreshold={1.03} luminanceSmoothing={0.1} intensity={0.5} radius={0.6} />
         </EffectComposer>
