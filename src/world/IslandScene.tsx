@@ -13,7 +13,10 @@ import { Effects } from './Effects'
 import { Explorer } from './Explorer'
 import { Boat, Butterflies, Clouds, Lights, Pollen, Puffs, Stars, Sunbeams } from './Life'
 import { Outfits } from './Outfits'
-import { PALETTE, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
+import { NIGHT, stepEnvironment, sunPose } from '../game/environment'
+import { PALETTE, air, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
+import { envLive, reducedMotion as calmMotion } from './envLive'
+import { Rain } from './Rain'
 import { zoneById } from './layout'
 import { regionsToLoad } from './regions'
 import { live, useIslandStore } from './useIslandStore'
@@ -131,50 +134,87 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
   )
 }
 
-/** Smoothly warms the whole palette from morning through golden hour to dusk. */
+/**
+ * Smoothly warms the whole palette from morning through golden hour to dusk,
+ * and drives the day/night cycle + weather clock on top of it: the sun
+ * travels across the sky, night blends every sky/water colour toward the
+ * night palette, and wind feeds the shared foliage uniform.
+ */
 function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.DirectionalLight | null>; hemi: RefObject<THREE.HemisphereLight | null> }) {
   const scene = useThree((s) => s.scene)
   const warm = useRef(0)
   const applied = useRef(-1)
+  const appliedDay = useRef(-1)
+  const lastSun = useRef(new THREE.Vector3(1e9, 0, 0))
   const c = useMemo(() => new THREE.Color(), [])
+  const c2 = useMemo(() => new THREE.Vector3(), [])
+  const night = useMemo(
+    () => ({
+      top: new THREE.Color().setStyle(NIGHT.top, THREE.SRGBColorSpace),
+      mid: new THREE.Color().setStyle(NIGHT.mid, THREE.SRGBColorSpace),
+      low: new THREE.Color().setStyle(NIGHT.low, THREE.SRGBColorSpace),
+      fog: new THREE.Color().setStyle(NIGHT.fog, THREE.SRGBColorSpace),
+      sun: new THREE.Color().setStyle(NIGHT.sun, THREE.SRGBColorSpace),
+    }),
+    [],
+  )
   useFrame((_, raw) => {
     const dt = Math.min(raw, 1 / 20)
+    const env = envLive.state
+    stepEnvironment(env, dt, Math.random, { reducedMotion: calmMotion() })
+    air.uWind.value = env.wind
     const target = starCount(useGameStore.getState().stars)
     warm.current = THREE.MathUtils.damp(warm.current, target, 0.45, dt)
-    if (applied.current >= 0 && Math.abs(warm.current - applied.current) < 0.002) return
+    const pose = sunPose(env.dayT)
+    if (applied.current >= 0 && Math.abs(warm.current - applied.current) < 0.002 && Math.abs(env.dayT - appliedDay.current) < 0.0004) return
     applied.current = warm.current
+    appliedDay.current = env.dayT
+    const n = pose.nightness
+    const blend = (uniform: THREE.Color, day: string, nightColor: THREE.Color, k: number) => {
+      uniform.setStyle(day, THREE.SRGBColorSpace)
+      if (k > 0.001) uniform.lerp(nightColor, k)
+    }
     const a = atmosphereFor(warm.current)
     const sky = view.sky as THREE.ShaderMaterial
-    sky.uniforms.uTop.value.setStyle(a.top, THREE.SRGBColorSpace)
-    sky.uniforms.uMid.value.setStyle(a.mid, THREE.SRGBColorSpace)
-    sky.uniforms.uLow.value.setStyle(a.low, THREE.SRGBColorSpace)
-    sky.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
+    blend(sky.uniforms.uTop.value, a.top, night.top, n)
+    blend(sky.uniforms.uMid.value, a.mid, night.mid, n)
+    blend(sky.uniforms.uLow.value, a.low, night.low, n)
+    blend(sky.uniforms.uHaze.value, a.haze, night.fog, n)
     const sea = view.sea as THREE.ShaderMaterial
-    sea.uniforms.uDeep.value.setStyle(a.deep, THREE.SRGBColorSpace)
-    sea.uniforms.uMid.value.setStyle(a.water, THREE.SRGBColorSpace)
-    sea.uniforms.uShallow.value.setStyle(a.shallow, THREE.SRGBColorSpace)
-    sea.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
+    blend(sea.uniforms.uDeep.value, a.deep, night.top, n * 0.7)
+    blend(sea.uniforms.uMid.value, a.water, night.mid, n * 0.6)
+    blend(sea.uniforms.uShallow.value, a.shallow, night.low, n * 0.5)
+    blend(sea.uniforms.uHaze.value, a.haze, night.fog, n)
     const pond = view.pond as THREE.ShaderMaterial
-    pond.uniforms.uMid.value.setStyle(a.pond, THREE.SRGBColorSpace)
-    pond.uniforms.uLight.value.setStyle(a.pondLight, THREE.SRGBColorSpace)
-    pond.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
+    blend(pond.uniforms.uMid.value, a.pond, night.mid, n * 0.6)
+    blend(pond.uniforms.uLight.value, a.pondLight, night.low, n * 0.5)
+    blend(pond.uniforms.uHaze.value, a.haze, night.fog, n)
     const cloud = view.cloud as THREE.ShaderMaterial
-    cloud.uniforms.uSun.value.setStyle(a.cloudSun, THREE.SRGBColorSpace)
-    cloud.uniforms.uShade.value.setStyle(a.cloudShade, THREE.SRGBColorSpace)
-    cloud.uniforms.uHaze.value.setStyle(a.haze, THREE.SRGBColorSpace)
-    if (scene.fog instanceof THREE.Fog) scene.fog.color.setStyle(a.fog, THREE.SRGBColorSpace)
+    blend(cloud.uniforms.uSun.value, a.cloudSun, night.low, n * 0.8)
+    blend(cloud.uniforms.uShade.value, a.cloudShade, night.mid, n * 0.8)
+    blend(cloud.uniforms.uHaze.value, a.haze, night.fog, n)
+    if (scene.fog instanceof THREE.Fog) blend(scene.fog.color, a.fog, night.fog, n)
     c.setStyle(a.glow, THREE.SRGBColorSpace).multiplyScalar(1.22 + 0.28 * (warm.current / 6))
     view.glow.color.copy(c)
-    c.setStyle(a.lamp, THREE.SRGBColorSpace).multiplyScalar(a.lampPower)
+    c.setStyle(a.lamp, THREE.SRGBColorSpace).multiplyScalar(a.lampPower * (1 + n * 0.9))
     view.lampGlow.color.copy(c)
     if (sun.current) {
-      sun.current.color.setStyle(a.sun, THREE.SRGBColorSpace)
-      sun.current.intensity = a.sunIntensity
+      blend(sun.current.color, a.sun, night.sun, n)
+      sun.current.intensity = a.sunIntensity * (1 - n * 0.82)
+      const el = Math.max(pose.elevation, -0.18)
+      const dir = c2.set(Math.cos(el) * Math.sin(pose.azimuth), Math.max(Math.sin(el), 0.06) + 0.35, Math.cos(el) * Math.cos(pose.azimuth))
+      sun.current.position.copy(dir.multiplyScalar(75))
+      // The shadow map is kept static between refreshes; re-render it only
+      // once the sun has visibly moved.
+      if (sun.current.castShadow && lastSun.current.distanceTo(sun.current.position) > 2) {
+        lastSun.current.copy(sun.current.position)
+        if (sun.current.shadow) sun.current.shadow.needsUpdate = true
+      }
     }
     if (hemi.current) {
       hemi.current.color.setStyle(a.hemiSky, THREE.SRGBColorSpace)
       hemi.current.groundColor.setStyle(a.hemiGround, THREE.SRGBColorSpace)
-      hemi.current.intensity = a.hemiIntensity
+      hemi.current.intensity = a.hemiIntensity * (1 - n * 0.45)
     }
   })
   return null
@@ -323,6 +363,7 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       {profile.pollen && <Pollen />}
       <Sunbeams />
       <Berries />
+      <Rain />
       <Creatures />
       <Outfits />
       <Effects />

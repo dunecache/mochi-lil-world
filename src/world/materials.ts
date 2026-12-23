@@ -9,6 +9,8 @@ export const air = {
   uMochi: { value: new THREE.Vector4(0, -99, 0, 0) },
   /** Where the haze begins. Moves out with the camera, so the island is never lost in it. */
   uMist: { value: 95 },
+  /** Wind strength from the environment sim; scales every foliage gust. */
+  uWind: { value: 0.8 },
 }
 
 export const PALETTE = {
@@ -51,12 +53,13 @@ export function islandClay({ map, foliage = false, yields = true, side = THREE.F
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = air.uTime
     shader.uniforms.uMochi = air.uMochi
+    shader.uniforms.uWind = air.uWind
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
          ${map ? '' : 'attribute float aSway;'}
-         uniform float uTime; uniform vec4 uMochi; varying vec3 vIsland;`,
+         uniform float uTime; uniform vec4 uMochi; uniform float uWind; varying vec3 vIsland;`,
       )
       .replace(
         '#include <project_vertex>',
@@ -75,7 +78,7 @@ export function islandClay({ map, foliage = false, yields = true, side = THREE.F
           map
             ? ''
             : `float phase = root.x * 0.32 + root.z * 0.27;
-        float gust = 0.65 + 0.35 * sin( uTime * 0.37 + phase * 0.21 );
+        float gust = uWind * ( 0.65 + 0.35 * sin( uTime * 0.37 + phase * 0.21 ) );
         islandP.xz += aSway * gust * vec2( sin( uTime * 1.25 + phase ), 0.6 * cos( uTime * 1.02 + phase * 1.2 ) );
         vec2 away = root.xz - uMochi.xz;
         float brush = uMochi.w * ( 1.0 - smoothstep( 0.25, 1.25, length( away ) ) ) * step( abs( root.y - uMochi.y ), 1.2 );
