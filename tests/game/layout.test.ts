@@ -6,6 +6,9 @@ import {
   STAIR,
   STARS,
   BIOMES,
+  CREEK_CROSSING,
+  CREEK_JETTY,
+  CREEK_SINGING,
   FOREST_ELDEST,
   FOREST_GROVE,
   FOREST_LOG,
@@ -84,6 +87,13 @@ describe("island layout", () => {
     expect(footing(FOREST_LOG.at[0], FOREST_LOG.at[1]).ok, "fallen log").toBe(true);
     for (const [x, z] of FOREST_PATH) expect(footing(x, z).ok, `forest path (${x}, ${z})`).toBe(true);
     for (const [x, z] of FOREST_GROVE) expect(footing(x, z).ok, `glow grove (${x}, ${z})`).toBe(true);
+  });
+
+  it("keeps the Crystal Creek landmarks on dry disc footing", () => {
+    expect(footing(CREEK_SINGING[0], CREEK_SINGING[1]).ok, "singing crystals").toBe(true);
+    expect(footing(CREEK_JETTY.at[0], CREEK_JETTY.at[1]).ok, "jetty bank").toBe(true);
+    expect(footing(CREEK_CROSSING[0], CREEK_CROSSING[1] - 3.4).ok, "crossing north bank").toBe(true);
+    expect(footing(CREEK_CROSSING[0], CREEK_CROSSING[1] + 3.4).ok, "crossing south bank").toBe(true);
   });
 
   it("has a walkable spawn for every zone", () => {

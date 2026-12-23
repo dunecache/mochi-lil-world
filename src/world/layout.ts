@@ -339,6 +339,13 @@ export const FOREST_GROVE: XZ[] = [
 ]
 export const FOREST_LOG: { at: XZ; ry: number } = { at: [-89, -38], ry: 0.7 }
 
+// Crystal Creek landmarks (Phase 4 signature pass): the singing-crystal
+// cluster on the north bank, stepping stones across the channel, and a
+// little jetty on the south bank.
+export const CREEK_SINGING: XZ = [93.5, -19.8]
+export const CREEK_CROSSING: XZ = [90.5, -24.8]
+export const CREEK_JETTY: { at: XZ; ry: number } = { at: [89.5, -28], ry: -0.3 }
+
 export interface Footing {
   y: number
   ok: boolean

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { Kit, ball, box, heartShape, peg, puffy, ring, starShape, tube, turned, type Place, type Tone, type V3 } from './kit'
-import { BIOME_WATER_Y, BIOMES, CREEK_LINE, BRIDGE, DOCK, FOREST_GROVE, FOREST_PATH, MEADOW_PATH, STARS, biomeGround, bridgeDeck, gatewayY, starsGround, starsRim, terrain, type BiomeDisc, type Gateway, type XZ } from './layout'
+import { BIOME_WATER_Y, BIOMES, CREEK_LINE, BRIDGE, DOCK, CREEK_CROSSING, FOREST_GROVE, FOREST_PATH, MEADOW_PATH, STARS, biomeGround, bridgeDeck, gatewayY, starsGround, starsRim, terrain, type BiomeDisc, type Gateway, type XZ } from './layout'
 import { srgb } from '../lib/clay'
 import { seeded } from './random'
 
@@ -760,4 +760,46 @@ export function glowGrove(): { stems: THREE.BufferGeometry; caps: THREE.BufferGe
     }
   }
   return { stems: stems.build(), caps: caps.build() }
+}
+
+// ---------------------------------------------------------------------------
+// Crystal Creek signature pieces (Phase 4): stepping stones across the
+// channel, a bank jetty, and the stone plinth the singing crystals rise
+// from (the crystals themselves are flora geometry placed in world.ts).
+// ---------------------------------------------------------------------------
+
+export function creekCrossing(): Built {
+  const k = new Kit()
+  for (let i = 0; i < 5; i++) {
+    const x = CREEK_CROSSING[0] + Math.sin(i * 1.9) * 0.35
+    const z = CREEK_CROSSING[1] - 2.4 + i * 1.2
+    k.add(ball(0.72, 1, 0.2, i * 2.9), i % 2 ? STONE : ['#D8C6AC', '#F2E4CC'], { at: [x, BIOME_WATER_Y - 0.04, z], rot: [0, i * 1.1, 0], scale: [1.15, 0.42, 0.95] })
+  }
+  for (const s of [-1, 1]) {
+    const z = CREEK_CROSSING[1] + s * 3.4
+    k.add(ball(0.8, 1, 0.2, s * 3), STONE, { at: [CREEK_CROSSING[0], terrain(CREEK_CROSSING[0], z) + 0.05, z], scale: [1.3, 0.45, 1] })
+  }
+  return { solid: k.build() }
+}
+
+/** Little plank jetty reaching from the bank out over the creek (+Z). */
+export function creekJetty(): Built {
+  const k = new Kit()
+  for (const [x, z] of [[-0.55, 0.4], [0.55, 0.4], [-0.55, 2.9], [0.55, 2.9]] as const)
+    k.add(peg(0.09, 1.7), WOOD, { at: [x, -1.15, z] })
+  for (let i = 0; i < 6; i++) k.add(box(1.35, 0.1, 0.42), i % 2 ? PALE : WOOD, { at: [0, 0.5, 0.35 + i * 0.5] })
+  k.add(box(0.16, 0.16, 3.1), WOOD, { at: [-0.6, 0.62, 1.6] })
+  k.add(box(0.16, 0.16, 3.1), WOOD, { at: [0.6, 0.62, 1.6] })
+  return { solid: k.build() }
+}
+
+/** Low stone plinth with pebbles — the singing crystals grow out of it. */
+export function crystalPlinth(): Built {
+  const k = new Kit()
+  k.add(ball(1.5, 1, 0.2, 4), STONE, { at: [0, 0.05, 0], scale: [1.5, 0.32, 1.2] })
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + 0.4
+    k.add(ball(0.32 + (i % 3) * 0.1, 1, 0.25, i * 2.2), i % 2 ? STONE : ['#B9C4C6', '#D8DEDE'], { at: [Math.cos(a) * 2.1, 0.08, Math.sin(a) * 1.7], scale: [1.2, 0.55, 1] })
+  }
+  return { solid: k.build() }
 }

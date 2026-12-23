@@ -1,7 +1,7 @@
 import { BEDS } from './paint'
 import {
   COTTAGE, LIGHTHOUSE, MAIN_PATH, POND_LEVEL, STAIR, STARS, ZONES, BIOMES, CREEK_LINE, GATEWAYS, beachMask, biomeGround, clearance, distToLine, gatewayY, inland, onSand, pathEdge, pondDist, pondEdge, rim, stairY, starsGround, starsRim, terrain, zoneById, type XZ,
-  FOREST_ELDEST, FOREST_GROVE, FOREST_LOG, FOREST_PATH, MEADOW_HERO_TREE,
+  CREEK_CROSSING, CREEK_JETTY, CREEK_SINGING, FOREST_ELDEST, FOREST_GROVE, FOREST_LOG, FOREST_PATH, MEADOW_HERO_TREE,
   MEADOW_PATH,
   MEADOW_WINDMILL,
 } from './layout'
@@ -316,6 +316,11 @@ export function plantIsland(density = 1) {
           if (Math.hypot(x - MEADOW_HERO_TREE[0], z - MEADOW_HERO_TREE[1]) < 2.4) continue
           if (TALL.has(kind) && distToLine(MEADOW_PATH, x, z).d < 1.3) continue
         }
+        if (disc.id === 'crystal-creek') {
+          if (Math.hypot(x - CREEK_SINGING[0], z - CREEK_SINGING[1]) < 2.8) continue
+          if (Math.hypot(x - CREEK_JETTY.at[0], z - CREEK_JETTY.at[1]) < 1.5) continue
+          if (TALL.has(kind) && Math.abs(x - CREEK_CROSSING[0]) < 1.6 && Math.abs(z - CREEK_CROSSING[1]) < 3.4) continue
+        }
         if (disc.id === 'mushroom-forest') {
           const de = Math.hypot(x - FOREST_ELDEST[0], z - FOREST_ELDEST[1])
           if (de < 2.3) continue
@@ -346,8 +351,8 @@ export function plantIsland(density = 1) {
     ['fern', 34], ['bushMint', 10], ['bush', 6], ['mossRock', 8], ['grassStar', 30], ['grassStar', 18, 1.5],
   ])
   plantDisc('crystal-creek', [
-    ['roundFresh', 4], ['palm', 2], ['bush', 6], ['daisyWhite', 14], ['grass', 30],
-    ['crystal', 7, 1.15], ['crystalPink', 4], ['reed', 16], ['rockB', 3],
+    ['roundFresh', 5], ['palm', 2], ['bush', 8], ['bushRose', 4], ['daisyWhite', 20], ['daisyPink', 10], ['grass', 36], ['grassMint', 20, 1.3],
+    ['crystal', 7, 1.15], ['crystalPink', 5], ['reed', 22], ['rockB', 4],
   ])
   // Lily pads ride the creek surface.
   for (let i = 4; i < CREEK_LINE.length - 4; i += 7) {
@@ -374,6 +379,8 @@ export function plantIsland(density = 1) {
   block(MEADOW_WINDMILL[0], MEADOW_WINDMILL[1], 2.1)
   block(MEADOW_HERO_TREE[0], MEADOW_HERO_TREE[1], 1.0)
   block(FOREST_ELDEST[0], FOREST_ELDEST[1], 2.0)
+  block(CREEK_SINGING[0], CREEK_SINGING[1], 1.7)
+  block(CREEK_JETTY.at[0], CREEK_JETTY.at[1], 0.9)
   const logDir: XZ = [Math.cos(FOREST_LOG.ry), -Math.sin(FOREST_LOG.ry)]
   solids.push({
     a: [FOREST_LOG.at[0] - logDir[0] * 1.7, FOREST_LOG.at[1] - logDir[1] * 1.7],
@@ -440,7 +447,9 @@ export const PROPS: { kind: string; at: XZ; ry: number; s?: number; r?: number; 
   { kind: 'pot', at: [-95, -42.4], ry: 0.5, r: 0.25 },
   { kind: 'stump', at: [-91, -47], ry: 1.9, r: 0.45, s: 1.2 },
   { kind: 'bench', at: [97, -17], ry: 2.8, r: 0.8 },
-  { kind: 'crate', at: [88, -28], ry: 0.8, r: 0.5 },
+  { kind: 'crate', at: [87.6, -29.2], ry: 0.8, r: 0.5 },
+  { kind: 'pot', at: [95.8, -19.2], ry: 0.5, r: 0.25 },
+  { kind: 'parasol', at: [91.2, -27.8], ry: 0.4, r: 0.15 },
   { kind: 'parasol', at: [84, 60], ry: 0.4, r: 0.15 },
   { kind: 'bench', at: [-70, -84], ry: -2.4, r: 0.8 },
   { kind: 'pot', at: [-75, -92], ry: 0.5, r: 0.25 },

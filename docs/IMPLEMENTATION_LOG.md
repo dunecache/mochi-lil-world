@@ -200,6 +200,15 @@ straight to the error screen.
   passing; tsc/build/lint clean; dev server HTTP 200. Visual check still
   pending a browser environment.
 
+## Phase 4 — Crystal Creek signature pass (2026-12-23)
+
+- Singing-crystal cluster on the north bank: three hero crystal groups
+  (flora geometry at 1.1–2.6× scale) rising from a stone plinth, solid.
+- Stepping-stone crossing over the channel at the path junction, a plank
+  jetty with posts on the south bank, richer reeds/grass/flowers, landmark
+  scatter exclusions and solids, parasol by the jetty. Journal POI blurb
+  updated. Tests: 121 passing; tsc/build clean.
+
 ## Not yet done (honest status)
 
 - Phase 4 per-biome signature content (hero landmarks, bespoke props)
