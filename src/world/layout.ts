@@ -325,6 +325,20 @@ export const MEADOW_RIBBON_SPOTS: { at: XZ; ry: number }[] = [
   { at: [-95.5, 10], ry: 5.2 },
 ]
 
+// Mushroom Forest landmarks (Phase 4 signature pass): the Eldest Cap — a
+// giant mushroom with a door in its stem — its fairy ring, the teal
+// glow-shroom grove, a fallen log, and the stone path from the causeway.
+export const FOREST_ELDEST: XZ = [-97, -43]
+/** Facing of the Eldest Cap's door (+Z of the builder, yawed). */
+export const FOREST_ELDEST_YAW = 0.83
+export const FOREST_PATH: XZ[] = spline([[-95.5, -29], [-95, -32.5], [-94, -36], [-94.8, -39.5], [-95.2, -41.2]])
+export const FOREST_GROVE: XZ[] = [
+  [-101, -47],
+  [-90, -47.5],
+  [-101.5, -37],
+]
+export const FOREST_LOG: { at: XZ; ry: number } = { at: [-89, -38], ry: 0.7 }
+
 export interface Footing {
   y: number
   ok: boolean

@@ -4,7 +4,7 @@ import * as B from './builds'
 import * as F from './flora'
 import { freshWater, islandEdge, islandTop } from './ground'
 import { Kit, ball, box } from './kit'
-import { BIOMES, COTTAGE, GATEWAYS, LIGHTHOUSE, MEADOW_HERO_TREE, MEADOW_RIBBON_SPOTS, MEADOW_WINDMILL, MEADOW_WINDMILL_YAW, STARS, ZONES, terrain, type ZoneId } from './layout'
+import { BIOMES, COTTAGE, GATEWAYS, LIGHTHOUSE, MEADOW_HERO_TREE, MEADOW_RIBBON_SPOTS, FOREST_ELDEST, FOREST_ELDEST_YAW, FOREST_LOG, MEADOW_WINDMILL, MEADOW_WINDMILL_YAW, STARS, ZONES, terrain, type ZoneId } from './layout'
 import { BEDS, paintIsland } from './paint'
 import { FIELD_FENCE, PROPS, SIGNS, YARD_FENCE, furnitureSolids, plantIsland } from './scatter'
 import { STAR_SIGNS } from './starSpots'
@@ -95,6 +95,13 @@ function furnish() {
     'hidden-causeway': 'hidden-blue',
   }
   for (const g of GATEWAYS) if (g.id !== 'hollow-steps') place(B.causewayStones(g), [0, 0, 0], 0, lots.get(GATEWAY_HOME[g.id]!))
+
+  // Mushroom Forest signature pieces (Phase 4): the Eldest Cap fairy
+  // house, the stone path to its door, and the mossy fallen log. The glow
+  // grove is exported from grow() because its caps use the unlit material.
+  place(B.eldestCap(), [FOREST_ELDEST[0], terrain(...FOREST_ELDEST) - 0.05, FOREST_ELDEST[1]], FOREST_ELDEST_YAW, lots.get('mushroom-forest'))
+  place(B.forestPath(), [0, 0, 0], 0, lots.get('mushroom-forest'))
+  place(B.fallenLog(), [FOREST_LOG.at[0], terrain(...FOREST_LOG.at) - 0.03, FOREST_LOG.at[1]], FOREST_LOG.ry, lots.get('mushroom-forest'))
 
   // Whispering Meadow signature pieces (Phase 4): windmill, hero tree,
   // ribbon poles and the stone path into the whispering lot. The rotor is
@@ -253,6 +260,7 @@ function grow(density = initialDensity()) {
       .applyEuler(new THREE.Euler(0, MEADOW_WINDMILL_YAW, 0))
       .add(new THREE.Vector3(MEADOW_WINDMILL[0], terrain(...MEADOW_WINDMILL) - 0.05, MEADOW_WINDMILL[1])),
     windmillYaw: MEADOW_WINDMILL_YAW,
+    glowGrove: B.glowGrove(),
   }
 }
 

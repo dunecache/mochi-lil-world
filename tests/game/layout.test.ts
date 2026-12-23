@@ -6,6 +6,10 @@ import {
   STAIR,
   STARS,
   BIOMES,
+  FOREST_ELDEST,
+  FOREST_GROVE,
+  FOREST_LOG,
+  FOREST_PATH,
   GATEWAYS,
   MEADOW_HERO_TREE,
   MEADOW_PATH,
@@ -73,6 +77,13 @@ describe("island layout", () => {
     expect(footing(MEADOW_HERO_TREE[0], MEADOW_HERO_TREE[1]).ok, "hero tree").toBe(true);
     for (const [x, z] of MEADOW_PATH) expect(footing(x, z).ok, `meadow path (${x}, ${z})`).toBe(true);
     for (const spot of MEADOW_RIBBON_SPOTS) expect(footing(spot.at[0], spot.at[1]).ok, `ribbon pole (${spot.at})`).toBe(true);
+  });
+
+  it("keeps the Mushroom Forest landmarks on dry disc footing", () => {
+    expect(footing(FOREST_ELDEST[0], FOREST_ELDEST[1]).ok, "eldest cap").toBe(true);
+    expect(footing(FOREST_LOG.at[0], FOREST_LOG.at[1]).ok, "fallen log").toBe(true);
+    for (const [x, z] of FOREST_PATH) expect(footing(x, z).ok, `forest path (${x}, ${z})`).toBe(true);
+    for (const [x, z] of FOREST_GROVE) expect(footing(x, z).ok, `glow grove (${x}, ${z})`).toBe(true);
   });
 
   it("has a walkable spawn for every zone", () => {

@@ -184,6 +184,22 @@ straight to the error screen.
   landmark-footing test); tsc/build/lint clean; dev server HTTP 200.
   Visual check still pending a browser environment (sandbox has none).
 
+## Phase 4 — Mushroom Forest signature pass (2026-12-23)
+
+- The Eldest Cap: a giant spotted coral mushroom with a fairy house in its
+  stem (door, step, glowing windows, chimney puffs, rim lantern) ringed by
+  a fairy ring of mini mushrooms and pebbles — merged into the
+  mushroom-forest lot, registered as a movement solid.
+- Glow-shroom grove: three clusters of pale-stemmed mushrooms whose teal
+  caps render with an unlit glow material (world-space stems/caps exported
+  from `grow()`, two draw calls), enchanting at dusk.
+- Stone path from the causeway landing to the Eldest Cap door, a mossy
+  fallen log (segment solid) with sprouting baby mushrooms, a bench
+  facing the Cap, enriched fern/shroom planting with landmark exclusions,
+  and a forest bird resident. Journal POI blurb updated. Tests: 120
+  passing; tsc/build/lint clean; dev server HTTP 200. Visual check still
+  pending a browser environment.
+
 ## Not yet done (honest status)
 
 - Phase 4 per-biome signature content (hero landmarks, bespoke props)

@@ -41,6 +41,7 @@ function createView(world: World) {
     edge: islandClay({ yields: false }),
     glow: glowMaterial('#FFCF7D', 1.22),
     lampGlow: glowMaterial('#FFD488', 1.25),
+    shroomGlow: glowMaterial('#8FE8D4', 1.15),
     sea: seaMaterial(),
     pond: pondMaterial(),
     sky: skyMaterial(),
@@ -129,6 +130,8 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       <mesh geometry={world.creekWater} material={m.pond} />
       <mesh geometry={world.hiddenWater} material={m.pond} />
       <WindmillRotor world={world} material={m.solid} />
+      <mesh geometry={world.glowGrove.stems} material={m.plain} />
+      <mesh geometry={world.glowGrove.caps} material={m.shroomGlow} />
       {world.furniture.solids.map(({ zone, geometry }) => (
         <mesh
           key={zone}
