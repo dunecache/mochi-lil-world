@@ -8,7 +8,7 @@
  * from anywhere. Wander targets stay inside the creature's home range.
  */
 
-export type CreatureKind = 'rabbit' | 'bird' | 'duck'
+export type CreatureKind = 'rabbit' | 'bird' | 'duck' | 'frog'
 export type CreatureState = 'idle' | 'wander' | 'eat' | 'sleep' | 'react'
 
 export interface CreatureDef {
@@ -164,4 +164,7 @@ export const CREATURE_DEFS: CreatureDef[] = [
   { id: 'duck-pond-1', kind: 'duck', home: [28.4, -9], range: 3.2, speed: 0.7 },
   { id: 'duck-pond-2', kind: 'duck', home: [27, -10.5], range: 3, speed: 0.65 },
   { id: 'duck-pond-3', kind: 'duck', home: [29.5, -7.5], range: 3, speed: 0.75 },
+  { id: 'frog-pond-1', kind: 'frog', home: [22.5, -3.5], range: 2, speed: 0.55 },
+  { id: 'frog-pond-2', kind: 'frog', home: [34.5, -5], range: 2, speed: 0.5 },
+  { id: 'frog-pond-3', kind: 'frog', home: [28, -15.5], range: 2, speed: 0.6 },
 ]
