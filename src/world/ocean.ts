@@ -204,7 +204,7 @@ export const OCEAN_LANDMARKS: readonly OceanLandmarkSpec[] = [
 ] as const
 
 /** Streaming hysteresis radii measured from camera to biome edge (`dist - radius`). */
-export const OCEAN_STREAM_RADII: StreamRadii = { load: 58, unload: 88 }
+export const OCEAN_STREAM_RADII: StreamRadii = { load: 54, unload: 82 }
 
 const { sin, cos, atan2, hypot, max } = Math
 const hiddenBlue = BIOMES.find((b) => b.id === 'hidden-blue')!
@@ -215,6 +215,7 @@ const OCEAN_CORRIDORS: readonly [XZ, XZ, number][] = [
   [[44, 48], [32, 74], 16], // Sea Edge -> Sunlit Reef
   [[26, 84], [-24, 114], 22], // Sunlit Reef -> Kelp Forest
   [[26, 84], [48, 138], 22], // Sunlit Reef -> Blue Canyon
+  [[-24, 114], [48, 138], 22], // Kelp Forest <-> Blue Canyon central basin
   [[-24, 114], [-18, 166], 22], // Kelp Forest -> Luminous Caverns
   [[48, 138], [-18, 166], 20], // Blue Canyon -> Luminous Caverns
   [[48, 138], [26, 204], 24], // Blue Canyon -> Forgotten Depths

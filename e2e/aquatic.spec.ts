@@ -12,8 +12,8 @@ async function travelToBeachWalk(page: Page) {
   await page.waitForTimeout(450)
 }
 
-test.describe('Phase 5: The Living Waters (Desktop & Mobile)', () => {
-  test('desktop: walks into water, dives & surfaces with Space, pauses/resumes, checks Low quality & Journal', async ({
+test.describe('Phase 5 Evolution: The Living Waters — Into the Depths (Desktop & Simulated Mobile)', () => {
+  test('desktop: enters water, performs 3D buoyant diving/rising/hover, swims to ocean, returns to island, checks Low quality & Journal', async ({
     page,
   }) => {
     const errors: string[] = []
@@ -30,35 +30,56 @@ test.describe('Phase 5: The Living Waters (Desktop & Mobile)', () => {
 
     // Verify existing land movement still works cleanly.
     await page.keyboard.down('KeyW')
-    await page.waitForTimeout(500)
+    await page.waitForTimeout(450)
     await page.keyboard.up('KeyW')
 
     // Travel to Beach via real UI and walk down the beach into the Lagoon / Sea Edge.
     await travelToBeachWalk(page)
 
-    const swimHint = page.getByText(/Hold to dive/i)
+    const glideHint = page.getByText('Glide')
     await page.keyboard.down('KeyW')
-    await expect(swimHint).toBeVisible({ timeout: 12_000 })
+    await expect(glideHint).toBeVisible({ timeout: 12_000 })
     await page.keyboard.up('KeyW')
     await page.screenshot({ path: 'e2e/shots/desktop-surface-swim.png' })
 
-    // Hold Space to dive underwater -> hint flips to "Release Space to surface".
-    await page.keyboard.down('Space')
-    await expect(page.getByText(/to surface/i)).toBeVisible({ timeout: 5_000 })
-    await page.waitForTimeout(700)
+    // Hold C to descend underwater -> hint switches to Space Rise / C Dive deeper + depth badge.
+    await page.keyboard.down('KeyC')
+    await expect(page.getByText('Dive deeper')).toBeVisible({ timeout: 6_000 })
+    await page.waitForTimeout(800)
+    await page.keyboard.up('KeyC')
+
+    // Neutral buoyancy hover: releasing C stays submerged instead of snapping back up.
+    await page.waitForTimeout(350)
+    await expect(page.getByText('Dive deeper')).toBeVisible()
+    await expect(page.getByRole('status', { name: /metres deep/i })).toBeVisible()
     await page.screenshot({ path: 'e2e/shots/desktop-underwater.png' })
 
-    // Release Space to surface -> hint flips back to "Hold to dive".
+    // Hold Space to rise smoothly back to the surface.
+    await page.keyboard.down('Space')
+    await expect(page.getByText('Dive deeper')).toBeHidden({ timeout: 6_000 })
     await page.keyboard.up('Space')
-    await expect(swimHint).toBeVisible({ timeout: 5_000 })
 
-    // Pause and resume while swimming clears dive input cleanly.
+    // Swim outward with Shift glide toward Sunlit Coral Reef until Return to Island appears.
+    const returnBtn = page.getByRole('button', { name: /Return to Island/i })
+    await page.keyboard.down('ShiftLeft')
+    await page.keyboard.down('KeyW')
+    await expect(returnBtn).toBeVisible({ timeout: 20_000 })
+    await page.keyboard.up('KeyW')
+    await page.keyboard.up('ShiftLeft')
+    await page.screenshot({ path: 'e2e/shots/desktop-ocean-compass.png' })
+
+    // Trigger smooth Return to Island via keyboard shortcut R.
+    await page.keyboard.press('KeyR')
+    await expect(returnBtn).toBeHidden({ timeout: 6_000 })
+    await expect(glideHint).toBeHidden({ timeout: 6_000 })
+
+    // Pause and resume cleans input cleanly.
     await page.getByRole('button', { name: /pause the game/i }).click()
     await expect(page.getByText('Paused')).toBeVisible()
     await page.getByRole('button', { name: 'Keep exploring' }).click()
     await expect(page.getByText('Paused')).toBeHidden()
 
-    // Switch quality to Low while in water and verify Journal opens cleanly.
+    // Switch quality to Low and verify Journal opens cleanly with ocean entries.
     await page.getByRole('button', { name: /graphics quality/i }).click()
     await page.getByRole('radio', { name: /Low/ }).click()
     await page.keyboard.press('Escape')
@@ -71,7 +92,7 @@ test.describe('Phase 5: The Living Waters (Desktop & Mobile)', () => {
     expect(errors.filter((e) => !/favicon|WebGL|swiftshader/i.test(e))).toEqual([])
   })
 
-  test('mobile: touch controls show Hop on land and contextual Dive/Surface button in water', async ({
+  test('mobile (simulated): touch controls show Hop on land, Dive on surface, and stacked Rise/Dive underwater without clipping', async ({
     page,
   }) => {
     const errors: string[] = []
@@ -83,6 +104,10 @@ test.describe('Phase 5: The Living Waters (Desktop & Mobile)', () => {
     await page.goto('/')
     await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('Growing the island…')).toBeHidden({ timeout: 30_000 })
+
+    // No horizontal overflow on mobile viewport.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow).toBeLessThanOrEqual(1)
 
     // On land, Hop is visible and comfortable.
     const hop = page.getByRole('button', { name: 'Hop' })
@@ -98,7 +123,7 @@ test.describe('Phase 5: The Living Waters (Desktop & Mobile)', () => {
     const cy = box!.y + box!.height / 2
     await page.mouse.move(cx, cy)
     await page.mouse.down()
-    await page.mouse.move(cx, cy - 46, { steps: 6 })
+    await page.mouse.move(cx, cy - 48, { steps: 6 })
 
     const diveBtn = page.getByRole('button', { name: /Dive underwater/i })
     await expect(diveBtn).toBeVisible({ timeout: 14_000 })
@@ -109,14 +134,28 @@ test.describe('Phase 5: The Living Waters (Desktop & Mobile)', () => {
     expect(diveBox?.height).toBeGreaterThanOrEqual(64)
     await page.screenshot({ path: 'e2e/shots/mobile-surface-swim.png' })
 
-    // Tap Dive -> toggles to Surface; tap Surface -> returns to Dive.
-    await diveBtn.tap()
-    const surfaceBtn = page.getByRole('button', { name: /Surface to top of water/i })
-    await expect(surfaceBtn).toBeVisible({ timeout: 5_000 })
+    // Hold Dive underwater -> switches to stacked Rise + Dive deeper buttons & depth badge.
+    const dx = diveBox!.x + diveBox!.width / 2
+    const dy = diveBox!.y + diveBox!.height / 2
+    await page.mouse.move(dx, dy)
+    await page.mouse.down()
+    const riseBtn = page.getByRole('button', { name: /Rise toward surface/i })
+    const deeperBtn = page.getByRole('button', { name: /Dive deeper/i })
+    await expect(riseBtn).toBeVisible({ timeout: 5_000 })
+    await expect(deeperBtn).toBeVisible({ timeout: 5_000 })
+    await page.waitForTimeout(600)
+    await page.mouse.up()
     await page.screenshot({ path: 'e2e/shots/mobile-underwater.png' })
 
-    await surfaceBtn.tap()
-    await expect(diveBtn).toBeVisible({ timeout: 5_000 })
+    const riseBox = await riseBtn.boundingBox()
+    expect(riseBox?.width).toBeGreaterThanOrEqual(64)
+    expect(riseBox?.height).toBeGreaterThanOrEqual(64)
+
+    // Hold Rise toward surface -> smoothly ascends back to surface controls.
+    await page.mouse.move(riseBox!.x + riseBox!.width / 2, riseBox!.y + riseBox!.height / 2)
+    await page.mouse.down()
+    await expect(diveBtn).toBeVisible({ timeout: 6_000 })
+    await page.mouse.up()
 
     expect(errors.filter((e) => !/favicon|WebGL|swiftshader/i.test(e))).toEqual([])
   })
