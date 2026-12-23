@@ -1,4 +1,4 @@
-import type { AccessoryId } from "./progression";
+import { unlocksFor, type AccessoryId } from "./progression";
 
 export const SAVE_KEY = "mochi-save";
 export const SAVE_VERSION = 1;
@@ -71,15 +71,23 @@ export function migrateSave(persisted: unknown, _version: number): SaveData {
     ? (rawSettings.quality as Quality)
     : base.settings.quality;
 
+  const lifetimeBerries = count(persisted.lifetimeBerries);
+  const unlocked = [
+    ...new Set([...accessories(persisted.unlocked), ...unlocksFor(lifetimeBerries)]),
+  ];
+  const equipped = accessories(persisted.equipped).filter((id) =>
+    unlocked.includes(id),
+  );
+
   return {
     version: SAVE_VERSION,
     stars: [...new Set(stringArray(persisted.stars))],
     collectedIds: stringArray(persisted.collectedIds),
     inventory: count(persisted.inventory),
-    lifetimeBerries: count(persisted.lifetimeBerries),
+    lifetimeBerries,
     fedCount: count(persisted.fedCount),
-    unlocked: accessories(persisted.unlocked),
-    equipped: accessories(persisted.equipped),
+    unlocked,
+    equipped,
     settings: {
       sound:
         typeof rawSettings.sound === "boolean"

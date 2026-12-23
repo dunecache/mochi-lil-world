@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { AccessoryId } from '../game/progression'
 import { ZONES, type ZoneId } from './layout'
 
 interface IslandState {
@@ -14,12 +15,16 @@ interface IslandState {
   ready: boolean
   /** Hide the "how to move" hint once Mochi has gone for a walk. */
   moved: boolean
+  /** An outfit that just unlocked, shown as a small toast. */
+  announcement: AccessoryId | null
 
   visit: (place: ZoneId | null) => void
   walk: () => void
   arrive: (here: ZoneId | null) => void
   setReady: () => void
   setMoved: () => void
+  announce: (id: AccessoryId) => void
+  dismissAnnouncement: () => void
 }
 
 export const useIslandStore = create<IslandState>((set) => ({
@@ -30,20 +35,32 @@ export const useIslandStore = create<IslandState>((set) => ({
   found: [],
   ready: false,
   moved: false,
+  announcement: null,
 
   visit: (place) => set((s) => ({ mode: 'look', place, tick: s.tick + 1 })),
   walk: () => set((s) => ({ mode: 'walk', tick: s.tick + 1 })),
   arrive: (here) => set((s) => ({ here, found: here && !s.found.includes(here) ? [...s.found, here] : s.found })),
   setReady: () => set({ ready: true }),
   setMoved: () => set({ moved: true }),
+  announce: (announcement) => set({ announcement }),
+  dismissAnnouncement: () => set({ announcement: null }),
 }))
 
 export const allFound = (found: ZoneId[]) => found.length === ZONES.length
 
 /** Written by keyboard and thumb stick, read every frame. */
-export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, hop: false }
+export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, hop: false, feed: false }
 
-/** Mochi's live position for the map, without going through React. */
-export const live = { x: 0, z: 33, heading: Math.PI, listeners: new Set<() => void>() }
+/** Mochi's live position for the map, outfits and particles, without going through React. */
+export const live = {
+  x: 0,
+  y: 0,
+  z: 33,
+  heading: Math.PI,
+  bx: 32.4,
+  by: 1.5,
+  bz: 26.4,
+  listeners: new Set<() => void>(),
+}
 
 if (import.meta.env.DEV) Object.assign(window, { __island: useIslandStore, __input: input, __live: live })

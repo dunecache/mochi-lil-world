@@ -69,6 +69,36 @@ body,
     --edge: var(--color-fur-edge);
   }
 
+  .coral-btn {
+    cursor: pointer;
+    background: #f08c86;
+    color: #fffaf1;
+    border: 1.5px solid #e27c78;
+    border-radius: 14px;
+    box-shadow: 0 4px 0 0 #c96b66;
+    transition:
+      transform 90ms ease-out,
+      box-shadow 90ms ease-out,
+      background-color 140ms ease-out;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  @media (hover: hover) {
+    .coral-btn:not([aria-pressed='true']):hover {
+      background: #f49b95;
+    }
+  }
+  .coral-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 0 #c96b66;
+  }
+  .coral-btn[aria-pressed='true'] {
+    background: #fff4ea;
+    color: var(--color-cocoa);
+    border-color: #e27c78;
+    box-shadow: 0 2px 0 0 #e2cfb2;
+  }
+
   :is(button, input):focus-visible {
     outline: 2.5px solid var(--color-cocoa);
     outline-offset: 2px;
@@ -99,7 +129,8 @@ body,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .key {
+  .key,
+  .coral-btn {
     transition: none;
   }
 }
