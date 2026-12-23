@@ -25,6 +25,7 @@ import { nextStreamState, regionAt, regionsToLoad, type StreamState } from './re
 import { live, useIslandStore } from './useIslandStore'
 import { getWorld, type World } from './world'
 import { StarWorld, Tactile } from './StarWorld'
+import { OceanWorld } from './OceanWorld'
 import { UnderwaterWorld } from './UnderwaterWorld'
 import { starCount } from '../game/stars'
 import { atmosphereFor } from './lighting'
@@ -430,6 +431,7 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <JournalProbe />
       <Island world={world} view={view} tuftDistance={profile.tuftDistance} />
       <UnderwaterWorld />
+      <OceanWorld />
       <Lights world={world} phone={phone} />
       <Clouds material={view.cloud} />
       <Puffs splash={world.water.splash} />

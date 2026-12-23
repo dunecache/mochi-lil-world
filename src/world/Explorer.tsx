@@ -52,6 +52,7 @@ import { fx } from './fx'
 import { AERIAL, STARS, ZONES, beachMask, clamp, footing, inland, mix, onSand, smooth, starsRim, terrain, terrainNormal, zoneById, type ZoneId } from './layout'
 import { air, halo, islandClay } from './materials'
 import { depthAtmosphereAt } from './depth'
+import { oceanBiomeAt } from './ocean'
 import { waterAt, waterFloorAt, waterVolumeAt, waterVolumeById, type WaterVolumeId } from './water'
 import { BUTTERFLY_ZONES, SNIFF_ZONES, nearestWonder, nearSitSpot, pickSleepSpot, type SleepPose } from './mochiSpots'
 import { mochiLive } from './mochiLive'
@@ -1049,14 +1050,19 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       ;(camera as THREE.PerspectiveCamera).setViewOffset(size.width, size.height, 0, lift, size.width, size.height)
     }
 
-    const camVol = waterVolumeAt(cx, cz) ?? (aq.volumeId ? waterVolumeById[aq.volumeId as WaterVolumeId] : null)
+    const camVol = waterVolumeAt(cx, cz) ?? (aq.volumeId && aq.volumeId in waterVolumeById ? waterVolumeById[aq.volumeId as WaterVolumeId] : null)
+    const camOcean = camVol ? null : (oceanBiomeAt(cx, cz) ?? oceanBiomeAt(m.x, m.z))
     const activeSurfaceY = camProbe.inVolume ? camProbe.surfaceY : (camVol?.surfaceY ?? aq.surfaceY)
-    const camSubmersion = camProbe.inVolume || camVol ? activeSurfaceY - camera.position.y : -1
+    const camSubmersion = camProbe.inVolume || camVol || camOcean ? activeSurfaceY - camera.position.y : -1
     const mochiDepth = swimming ? Math.max(0, aq.surfaceY - m.y) : 0
     const effectiveDepth = Math.max(camSubmersion, submerged ? mochiDepth : 0)
-    const depthAtmo = depthAtmosphereAt(effectiveDepth, camVol?.environment.fogColor)
+    const depthAtmo = depthAtmosphereAt(
+      effectiveDepth,
+      camVol?.environment.fogColor ?? camOcean?.fogColor,
+      camOcean?.biolumBonus ?? 0,
+    )
 
-    const targetUw = (camProbe.inVolume || camVol) && (camSubmersion > 0 || submerged)
+    const targetUw = (camProbe.inVolume || camVol || camOcean) && (camSubmersion > 0 || submerged)
       ? clamp(Math.max(camSubmersion / 0.35, submerged ? 0.75 : 0), 0, 1)
       : 0
     underwaterBlend.current = damp(underwaterBlend.current, targetUw, 7, dt)

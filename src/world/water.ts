@@ -28,8 +28,10 @@ import {
   terrain,
   type XZ,
 } from './layout'
+import { inOcean, oceanBiomeAt, oceanCeilingAt, oceanFloorAt, type OceanBiomeId } from './ocean'
 
 export type WaterVolumeId = 'lagoon' | 'pond' | 'crystal-creek' | 'sea-edge' | 'hidden-blue'
+export type AnyWaterId = WaterVolumeId | OceanBiomeId
 
 export interface UnderwaterEnvironmentProfile {
   /** Underwater fog & depth tint hex. */
@@ -302,19 +304,33 @@ export function waterVolumeAt(x: number, z: number): WaterVolume | null {
   return null
 }
 
-/** Sample water surface, underwater floor, and depth at `(x, z)`. */
+/** Sample water surface, underwater floor, ceiling, and depth at `(x, z)`. */
 export function waterAt(x: number, z: number): WaterProbe {
   const vol = waterVolumeAt(x, z)
-  if (!vol) return DRY
-  const floorY = vol.floorY(x, z)
-  const depth = Math.max(0, vol.surfaceY - floorY)
-  return {
-    inVolume: true,
-    volumeId: vol.id,
-    surfaceY: vol.surfaceY,
-    floorY,
-    depth,
+  if (vol) {
+    const floorY = vol.floorY(x, z)
+    const depth = Math.max(0, vol.surfaceY - floorY)
+    return {
+      inVolume: true,
+      volumeId: vol.id,
+      surfaceY: vol.surfaceY,
+      floorY,
+      depth,
+    }
   }
+  const ocean = oceanBiomeAt(x, z)
+  if (ocean) {
+    const floorY = oceanFloorAt(x, z)
+    return {
+      inVolume: true,
+      volumeId: ocean.id,
+      surfaceY: 0,
+      floorY,
+      depth: Math.max(0, -floorY),
+      ceilingY: oceanCeilingAt(x, z),
+    }
+  }
+  return DRY
 }
 
 /**
@@ -324,6 +340,8 @@ export function waterAt(x: number, z: number): WaterProbe {
 export function waterFloorAt(x: number, z: number): number {
   const vol = waterVolumeAt(x, z)
   if (vol) return vol.floorY(x, z)
+  if (inOcean(x, z)) return oceanFloorAt(x, z)
+  if (z > 58 && hypot(x, z) > 54) return oceanFloorAt(x, z)
   // Fallback for points just outside a coastal boundary (e.g. camera orbit).
   const theta = atan2(z, x)
   if (theta >= SEA_EDGE_THETA_MIN - 0.15 && theta <= LAGOON_THETA_MAX + 0.15 && hypot(x, z) > 42) {
