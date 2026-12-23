@@ -274,7 +274,7 @@ export function biomeGround(disc: BiomeDisc, x: number, z: number): number {
   const q = d / disc.radius
   let y = disc.baseY + disc.dome * (1 - q * q) + 0.3 * sin(x * 0.22 + disc.seed) * cos(z * 0.19 - disc.seed) * (1 - q)
   if (disc.id === 'crystal-creek') {
-    y -= 1.25 * (1 - smooth(0, 2.6, distToLine(CREEK_LINE, x, z).d))
+    y -= 1.85 * (1 - smooth(0, 2.6, distToLine(CREEK_LINE, x, z).d))
   }
   if (disc.id === 'hidden-blue') {
     // Crater lagoon: dry islet at the centre, a moat below the waterline,

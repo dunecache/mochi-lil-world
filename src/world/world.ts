@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as B from './builds'
 import * as F from './flora'
-import { freshWater, islandEdge, islandTop } from './ground'
+import { freshWater, islandEdge, islandTop, seabedShelf } from './ground'
 import { Kit, ball, box } from './kit'
 import { BIOMES, COTTAGE, GATEWAYS, LIGHTHOUSE, MEADOW_HERO_TREE, MEADOW_RIBBON_SPOTS, CREEK_JETTY, CREEK_SINGING, FOREST_ELDEST, LAGOON_JETTY, FOREST_ELDEST_YAW, FOREST_LOG, MEADOW_WINDMILL, MEADOW_WINDMILL_YAW, HOLLOW_LANTERNS, HOLLOW_SWING, HOLLOW_TREE, STARS, ZONES, terrain, type ZoneId } from './layout'
 import { BEDS, paintIsland } from './paint'
@@ -281,6 +281,7 @@ function grow(density = initialDensity()) {
     solids: [...plan.solids, ...furnitureSolids()],
     top: islandTop(),
     edge: islandEdge(),
+    seabed: seabedShelf(),
     water: freshWater(),
     furniture: furnish(),
     signs: signFaces(),

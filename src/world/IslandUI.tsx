@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as Press, type ReactNode } from 'react'
 import { FaceIcon } from '../components/icons'
+import { isInWater, isSubmerged } from '../game/aquatic'
 import { ACCESSORY_ORDER, UNLOCK_THRESHOLDS, type AccessoryId } from '../game/progression'
 import {
   STAR_BOOK_ENTRIES,
@@ -835,7 +836,9 @@ function QualityPanel({ onClose }: { onClose: () => void }) {
 type Tip = 'move' | 'hop' | 'berries' | null
 
 export function IslandUI({ grown }: { grown: boolean }) {
-  const { mode, place, ready, found, moved, hopped, here, visit, walk, starCard, starBookOpen, paused, togglePaused } = useIslandStore()
+  const { mode, place, ready, found, moved, hopped, here, aquatic, visit, walk, starCard, starBookOpen, paused, togglePaused } = useIslandStore()
+  const swimming = isInWater(aquatic)
+  const diving = isSubmerged(aquatic) || aquatic === 'Diving'
   const qualityMode = useQualityStore((s) => s.mode)
   const qualityLevel = useQualityStore((s) => s.level)
   const inventory = useGameStore((s) => s.inventory)
@@ -1035,7 +1038,23 @@ export function IslandUI({ grown }: { grown: boolean }) {
         {walking ? (
           <div className="flex items-end justify-between gap-3">
             <div className="flex min-w-0 flex-col items-start gap-2">
-              {tip && (
+              {swimming && !touch && (
+                <div role="status" className="panel flex items-center gap-2 px-3.5 py-2 text-[13px] leading-snug text-cocoa">
+                  {diving ? (
+                    <>
+                      <span>Release</span>
+                      <Cap>Space</Cap>
+                      <span>to surface</span>
+                    </>
+                  ) : (
+                    <>
+                      <Cap>Space</Cap>
+                      <span>Hold to dive</span>
+                    </>
+                  )}
+                </div>
+              )}
+              {!swimming && tip && (
                 <div role="status" className="panel flex max-w-[min(100%,440px)] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 text-[14px] leading-snug">
                   {tip === 'move' &&
                     (touch ? (
@@ -1084,11 +1103,27 @@ export function IslandUI({ grown }: { grown: boolean }) {
                   )}
                 </button>
               )}
-              {touch && (
-                <button type="button" onPointerDown={() => (input.hop = true)} className="key size-[72px] rounded-full! font-display text-[17px] font-semibold">
-                  Hop
-                </button>
-              )}
+              {touch &&
+                (swimming ? (
+                  <button
+                    type="button"
+                    aria-pressed={diving}
+                    aria-label={diving ? 'Surface to top of water' : 'Dive underwater'}
+                    onPointerDown={(ev) => {
+                      ev.stopPropagation()
+                      input.diveToggle = !diving
+                    }}
+                    className={`key size-[72px] rounded-full! font-display text-[15px] font-semibold transition-colors ${
+                      diving ? '[--edge:#4E8CA3] [--face:#B8E8F4] [--rim:#5EA0B8]' : '[--edge:#6CAFC4] [--face:#D9F4FA] [--rim:#7BBDD1]'
+                    }`}
+                  >
+                    {diving ? 'Surface' : 'Dive'}
+                  </button>
+                ) : (
+                  <button type="button" onPointerDown={() => (input.hop = true)} className="key size-[72px] rounded-full! font-display text-[17px] font-semibold">
+                    Hop
+                  </button>
+                ))}
               <button type="button" onClick={() => visit(null)} className="key whitespace-nowrap px-4 py-3 font-display text-[16px] font-semibold">
                 See the whole island
               </button>

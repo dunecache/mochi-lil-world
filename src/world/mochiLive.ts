@@ -1,3 +1,4 @@
+import type { AquaticState } from '../game/aquatic'
 import type { MochiActivity, MochiState } from '../game/mochiMachine'
 import type { SleepPose } from './mochiSpots'
 
@@ -10,4 +11,7 @@ export const mochiLive = {
   held: false,
   speed: 0,
   wonderYaw: Number.NaN,
+  aquatic: 'Grounded' as AquaticState,
+  swimStride: 0,
+  waterSurfaceY: 0,
 }

@@ -142,14 +142,15 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       <mesh material={m.sky} frustumCulled={false} renderOrder={-1}>
         <sphereGeometry args={[400, 32, 20]} />
       </mesh>
-      <mesh material={m.sea} rotation-x={-Math.PI / 2} position-y={0}>
+      <mesh material={m.sea} rotation-x={-Math.PI / 2} position-y={0} renderOrder={2}>
         <circleGeometry args={[900, 64]} />
       </mesh>
       <mesh geometry={world.top} material={m.top} receiveShadow castShadow />
       <mesh geometry={world.edge} material={m.edge} receiveShadow />
-      <mesh geometry={world.water.geometry} material={m.pond} />
-      <mesh geometry={world.creekWater} material={m.pond} />
-      <mesh geometry={world.hiddenWater} material={m.pond} />
+      <mesh geometry={world.seabed} material={m.edge} receiveShadow />
+      <mesh geometry={world.water.geometry} material={m.pond} renderOrder={2} />
+      <mesh geometry={world.creekWater} material={m.pond} renderOrder={2} />
+      <mesh geometry={world.hiddenWater} material={m.pond} renderOrder={2} />
       <WindmillRotor world={world} material={m.solid} />
       <mesh geometry={world.glowGrove.stems} material={m.plain} />
       <mesh geometry={world.glowGrove.caps} material={m.shroomGlow} />
@@ -238,13 +239,16 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     blend(cloud.uniforms.uSun.value, a.cloudSun, night.low, n * 0.8)
     blend(cloud.uniforms.uShade.value, a.cloudShade, night.mid, n * 0.8)
     blend(cloud.uniforms.uHaze.value, a.haze, night.fog, n)
-    if (scene.fog instanceof THREE.Fog) blend(scene.fog.color, a.fog, night.fog, n)
+    blend(air.aboveFog, a.fog, night.fog, n)
     // Region atmosphere: lend the current region's tint to fog and haze.
     const tintHex = tintForRegion(regionAt(live.x, live.z)?.id)
-    if (tintHex && scene.fog instanceof THREE.Fog) {
+    if (tintHex) {
       tintCurrent.lerp(c.setStyle(tintHex, THREE.SRGBColorSpace), 0.08)
-      scene.fog.color.lerp(tintCurrent, 0.18)
+      air.aboveFog.lerp(tintCurrent, 0.18)
       sky.uniforms.uHaze.value.lerp(tintCurrent, 0.12)
+    }
+    if (scene.fog instanceof THREE.Fog && air.uUnderwater.value < 0.01) {
+      scene.fog.color.copy(air.aboveFog)
     }
     c.setStyle(a.glow, THREE.SRGBColorSpace).multiplyScalar(1.22 + 0.28 * (warm.current / 6))
     view.glow.color.copy(c)

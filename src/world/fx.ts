@@ -1,4 +1,4 @@
-export type BurstKind = 'berry' | 'crumb' | 'heart' | 'sparkle' | 'unlock' | 'petal' | 'splash'
+export type BurstKind = 'berry' | 'crumb' | 'heart' | 'sparkle' | 'unlock' | 'petal' | 'splash' | 'bubble'
 
 export interface Burst {
   kind: BurstKind

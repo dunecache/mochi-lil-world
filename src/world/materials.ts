@@ -11,6 +11,12 @@ export const air = {
   uMist: { value: 95 },
   /** Wind strength from the environment sim; scales every foliage gust. */
   uWind: { value: 0.8 },
+  /** Smooth underwater camera blend (0 = above surface, 1 = fully underwater). */
+  uUnderwater: { value: 0 },
+  /** Active underwater volume fog/depth tint. */
+  uUnderwaterColor: { value: srgb('#419FB0') },
+  /** Live above-water fog colour maintained by Climate, so underwater transitions restore it cleanly. */
+  aboveFog: srgb('#E6F3EE'),
 }
 
 export const PALETTE = {
@@ -157,6 +163,9 @@ export function seaMaterial() {
   coast.wrapS = THREE.RepeatWrapping
   coast.needsUpdate = true
   return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
     uniforms: {
       uTime: air.uTime,
       uCoast: { value: coast },
@@ -166,12 +175,14 @@ export function seaMaterial() {
       uFoam: { value: srgb(PALETTE.foam) },
       uHaze: { value: srgb(PALETTE.haze) },
       uMist: air.uMist,
+      uUnderwater: air.uUnderwater,
+      uUnderwaterColor: air.uUnderwaterColor,
     },
     vertexShader: /* glsl */ `
       varying vec3 vP;
       void main() { vP = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( vP, 1.0 ); }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uCoast; uniform float uTime; uniform vec3 uDeep, uMid, uShallow, uFoam;
+      uniform sampler2D uCoast; uniform float uTime, uUnderwater; uniform vec3 uDeep, uMid, uShallow, uFoam, uUnderwaterColor;
       varying vec3 vP;
       ${FOG_GLSL}
       float coastAt( float a ) {
@@ -199,7 +210,17 @@ export function seaMaterial() {
         float eye = distance( vP, cameraPosition );
         foam = max( foam, dash * step( 0.72, rnd ) * ( 0.5 + 0.5 * sin( uTime * 0.8 + rnd * 40.0 ) ) * 0.42 * smoothstep( 8.0, 14.0, d ) * ( 1.0 - smoothstep( 70.0, 170.0, eye ) ) );
         c = mix( c, uFoam, foam * 0.9 );
-        gl_FragColor = vec4( haze( c, eye ), 1.0 );
+        float alpha = mix( 0.64, 0.96, smoothstep( 0.0, 22.0, d ) );
+        alpha = max( alpha, foam * 0.92 );
+        if ( !gl_FrontFacing ) {
+          float shimmer = 0.5 + 0.5 * sin( vP.x * 0.9 + uTime * 1.4 ) * cos( vP.z * 0.8 - uTime * 1.1 );
+          c = mix( uShallow, uFoam, 0.28 + 0.22 * shimmer );
+          c = mix( c, uUnderwaterColor, smoothstep( 6.0, 34.0, eye ) * uUnderwater );
+          alpha = 0.46;
+        } else {
+          c = haze( c, eye );
+        }
+        gl_FragColor = vec4( c, alpha );
         #include <colorspace_fragment>
       }`,
   })
@@ -208,6 +229,8 @@ export function seaMaterial() {
 /** Pond, stream and waterfall. `uv.y` runs downstream; `aFlow` is 0 on still water, 1 on moving water. */
 export function pondMaterial() {
   return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
     uniforms: {
       uTime: air.uTime,
       uMid: { value: srgb('#A4DEEB') },
@@ -215,6 +238,8 @@ export function pondMaterial() {
       uFoam: { value: srgb(PALETTE.foam) },
       uHaze: { value: srgb(PALETTE.haze) },
       uMist: air.uMist,
+      uUnderwater: air.uUnderwater,
+      uUnderwaterColor: air.uUnderwaterColor,
     },
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
@@ -222,7 +247,7 @@ export function pondMaterial() {
       varying vec3 vP; varying vec2 vUv; varying float vFlow, vEdge;
       void main() { vUv = uv; vFlow = aFlow; vEdge = aEdge; vP = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( vP, 1.0 ); }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uMid, uLight, uFoam;
+      uniform float uTime, uUnderwater; uniform vec3 uMid, uLight, uFoam, uUnderwaterColor;
       varying vec3 vP; varying vec2 vUv; varying float vFlow, vEdge;
       ${FOG_GLSL}
       float rings( vec2 c, float t ) {
@@ -238,7 +263,18 @@ export function pondMaterial() {
         float streak = smoothstep( 0.35, 0.95, lane * sin( vUv.y * 1.5 - uTime * 3.4 + vUv.x * 7.0 ) );
         foam = mix( foam, max( streak * 0.8, smoothstep( 0.84, 0.98, abs( vUv.x * 2.0 - 1.0 ) ) * 0.8 ), vFlow );
         vec3 c = mix( mix( still, uLight, vFlow * 0.55 ), uFoam, foam );
-        gl_FragColor = vec4( haze( c, distance( vP, cameraPosition ) ), 1.0 );
+        float eye = distance( vP, cameraPosition );
+        float alpha = mix( 0.56, 0.76, smoothstep( 0.0, 0.4, vEdge ) );
+        alpha = max( alpha, max( foam * 0.92, vFlow * 0.72 ) );
+        if ( !gl_FrontFacing ) {
+          float shimmer = 0.5 + 0.5 * sin( vP.x * 1.4 + uTime * 1.6 ) * cos( vP.z * 1.3 - uTime * 1.2 );
+          c = mix( uLight, uFoam, 0.3 + 0.22 * shimmer );
+          c = mix( c, uUnderwaterColor, smoothstep( 4.0, 24.0, eye ) * uUnderwater );
+          alpha = 0.48;
+        } else {
+          c = haze( c, eye );
+        }
+        gl_FragColor = vec4( c, alpha );
         #include <colorspace_fragment>
       }`,
   })
@@ -280,15 +316,18 @@ export function skyMaterial() {
       uMid: { value: srgb('#BFE6F5') },
       uLow: { value: srgb('#F6F3E6') },
       uHaze: { value: srgb(PALETTE.haze) },
+      uUnderwater: air.uUnderwater,
+      uUnderwaterColor: air.uUnderwaterColor,
     },
     vertexShader: `varying vec3 vD; void main() { vD = normalize( position ); gl_Position = projectionMatrix * mat4( mat3( viewMatrix ) ) * vec4( position, 1.0 ); gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vD; uniform vec3 uTop, uMid, uLow, uHaze;
+      varying vec3 vD; uniform vec3 uTop, uMid, uLow, uHaze, uUnderwaterColor; uniform float uUnderwater;
       void main() {
         float y = normalize( vD ).y;
         vec3 c = mix( uHaze, uLow, smoothstep( -0.02, 0.03, y ) );
         c = mix( c, uMid, smoothstep( 0.02, 0.15, y ) );
         c = mix( c, uTop, smoothstep( 0.12, 0.6, y ) );
+        c = mix( c, uUnderwaterColor, uUnderwater * 0.88 );
         gl_FragColor = vec4( c, 1.0 );
         #include <colorspace_fragment>
       }`,

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { AquaticState } from '../game/aquatic'
 import type { AccessoryId } from '../game/progression'
 import type { StarId } from '../game/stars'
 import { useGameStore } from '../store'
@@ -15,6 +16,8 @@ interface IslandState {
   here: ZoneId | null
   found: ZoneId[]
   ready: boolean
+  /** Current aquatic movement state (updated only on transitions, never per frame). */
+  aquatic: AquaticState
   /** First-run tip: hide the walk tip once Mochi has gone for a walk. */
   moved: boolean
   /** First-run tip: hide the hop tip once Mochi has hopped. */
@@ -33,6 +36,7 @@ interface IslandState {
   walk: () => void
   arrive: (here: ZoneId | null) => void
   setReady: () => void
+  setAquatic: (aquatic: AquaticState) => void
   setMoved: () => void
   setHopped: () => void
   announce: (id: AccessoryId) => void
@@ -53,6 +57,7 @@ export const useIslandStore = create<IslandState>((set, get) => ({
   here: null,
   found: [],
   ready: false,
+  aquatic: 'Grounded',
   moved: useGameStore.getState().started,
   hopped: useGameStore.getState().started,
   announcement: null,
@@ -61,10 +66,18 @@ export const useIslandStore = create<IslandState>((set, get) => ({
   paused: false,
   autoPaused: false,
 
-  visit: (place) => set((s) => ({ mode: 'look', place, tick: s.tick + 1 })),
+  visit: (place) => {
+    input.dive = false
+    input.diveToggle = false
+    set((s) => ({ mode: 'look', place, tick: s.tick + 1, aquatic: 'Grounded' }))
+  },
   walk: () => set((s) => ({ mode: 'walk', tick: s.tick + 1 })),
   arrive: (here) => set((s) => ({ here, found: here && !s.found.includes(here) ? [...s.found, here] : s.found })),
   setReady: () => set({ ready: true }),
+  setAquatic: (aquatic) => {
+    if (get().aquatic === aquatic) return
+    set({ aquatic })
+  },
   setMoved: () => {
     if (get().moved) return
     set({ moved: true })
@@ -87,6 +100,8 @@ export const useIslandStore = create<IslandState>((set, get) => ({
       input.stick.x = 0
       input.stick.y = 0
       input.hop = false
+      input.dive = false
+      input.diveToggle = false
       input.feed = false
       input.act = false
     }
@@ -98,7 +113,15 @@ export const useIslandStore = create<IslandState>((set, get) => ({
 export const allFound = (found: ZoneId[]) => found.length === ZONES.length
 
 /** Written by keyboard and thumb stick, read every frame. */
-export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, hop: false, feed: false, act: false }
+export const input = {
+  keys: new Set<string>(),
+  stick: { x: 0, y: 0 },
+  hop: false,
+  dive: false,
+  diveToggle: false,
+  feed: false,
+  act: false,
+}
 
 /** Mochi's live position for the map, outfits and particles, without going through React. */
 export const live = {
