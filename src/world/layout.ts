@@ -235,8 +235,10 @@ export function footing(x: number, z: number): Footing {
   const y = terrain(x, z)
   if (z > 30 && distToLine([DOCK.from, DOCK.to], x, z).d < DOCK.width - 0.3) return { y: max(y, DOCK.y), ok: true }
   const beach = beachMask(atan2(z, x))
-  const onLand = beach > 0.5 ? y > -0.05 : inland(x, z) > 1 // paws may get wet, no deeper
-  return { y, ok: onLand && y > -0.05 && pondDist(x, z) > -0.35 && streamDist(x, z) > 0.75 }
+  const edge = inland(x, z)
+  // Never step past the cliff edge into open sea, even where the beach shelf stays above water.
+  const onLand = edge > 0.65 && (beach > 0.5 ? y > -0.05 : edge > 1) && y > -0.05 && pondDist(x, z) > -0.35 && streamDist(x, z) > 0.75
+  return { y, ok: onLand }
 }
 
 /** Everything a prop must keep clear of, as one signed distance (negative = occupied). */

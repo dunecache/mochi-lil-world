@@ -42,6 +42,15 @@ Overrides recorded:
 
 Spawn/overview capture retaken at `art/previews/island.png` (storybook island, cottage, lighthouse, paths, Starry Island visible; UI map and zone rail present). `pnpm build` and `pnpm test` (29 tests) pass.
 
+## M2/M3: movement tuning, collision choice, boundary and budget
+- Movement tuning lives in `src/game/movement.ts`: walk 3, run 5.5, jump apex 1.1 m (gravity 18), coyote + jump buffer 120 ms, camera distance 6, pitch 25°, recenter 3 s. `Explorer.tsx` reads these constants.
+- Touch screens keep the prototype's gentler pace via `TOUCH_PACE`, initially 0.62 and then raised to 0.744 (x1.2) at the owner's request. Desktop stays on spec tuning.
+- Character controller keeps the prototype's capsule push-out (`scatter.ts`) + height-field footing instead of Rapier: owner asked for the same implementation, and it is deterministic and cheap on phones. Rapier remains installed for a possible M7 ball body. Step rejection drops a move if the target has no footing or differs > 0.75 m in height, so Mochi cannot leave the terrain.
+- Boundary: `footing()` now also requires `inland(x, z) > 0.65` even on the beach shelf (except dock, bridge, cloud stairs and Starry Island), because the beach shelf extends past the cliff in places. Tests sweep the coast ring, all paths, the dock end and the cloud stairs.
+- Procedural island world is the permanent override for the island/landmarks (no Sculta props for v1). The Sculta scripts remain only for M5/M6 pickups if needed.
+- Budget measured with the real renderer on the whole-island view: desktop 1440 wide = 146 draw calls / 1.02M triangles (1.08M geometry triangles total, 79 instanced batches, 137 visible mesh objects); phone tier at 500×759 = 148 draw calls / 748k triangles. Both exceed the spec's 100 calls / 200k visible-triangle target. Owner approved exceeding the older triangle budget; the phone tier cuts planting to 0.42, DPR to 0.75–1.15, shadows to 1024 PCF and disables MSAA/bloom. Reducing draw calls / quality presets is tracked in M9.
+- `window.__three` and `window.__cam` are gated by `import.meta.env.DEV`. Screenshots: postcards in `art/previews/zones/`, overview `art/previews/island.png`, behind-Mochi `art/previews/m2-walk.png`.
+
 ## Skeleton rendering
 `GameCanvas` uses the Mochi showcase's calibrated three-point studio rig (hemisphere + key/fill/rim directional lights, flat, percentage shadows, fog) with temporary `OrbitControls` over the M1 island so Mochi and the spawn view can be inspected. OrbitControls is a placeholder viewer; milestone 2 replaces it with the third-person camera.
 

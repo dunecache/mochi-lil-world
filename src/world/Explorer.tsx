@@ -4,6 +4,16 @@ import * as THREE from 'three'
 import { HamsterModel } from '../components/HamsterModel'
 import { srgb } from '../lib/clay'
 import { useDemoStore } from '../store/useDemoStore'
+import {
+  CAMERA_DISTANCE,
+  CAMERA_PITCH,
+  CAMERA_RECENTER,
+  RUN_SPEED,
+  TOUCH_PACE,
+  WALK_SPEED,
+  createHop,
+  stepHop,
+} from '../game/movement'
 import { hamsterBall } from './builds'
 import { AERIAL, STARS, ZONES, beachMask, clamp, footing, inland, mix, smooth, starsRim, terrain, terrainNormal, zoneById, type ZoneId } from './layout'
 import { air, halo, islandClay } from './materials'
@@ -16,10 +26,6 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Model units -> island units. Mochi stands about one unit tall. */
 const MOCHI = 0.46
-const WALK = 4.2
-const RUN = 7.4
-/** Touch screens get a gentler pace; the thumb stick sits at its edge, which counts as running. */
-const TOUCH_PACE = 0.62
 const BALL = 0.92
 
 /** Slope-aware normal for whatever Mochi stands on. */
@@ -38,7 +44,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   const { camera, gl, size, scene } = useThree()
 
   const start = zoneById.garden
-  const mochi = useRef({ x: start.spawn[0], z: start.spawn[1], y: footing(...start.spawn).y, vx: 0, vz: 0, heading: 0.1, hop: 0, vy: 0, stride: 0, cheer: 0 })
+  const mochi = useRef({ x: start.spawn[0], z: start.spawn[1], y: footing(...start.spawn).y, vx: 0, vz: 0, heading: 0.1, hop: createHop(), stride: 0, cheer: 0 })
   const ball = useRef({ x: 32.4, z: 26.4, y: 1.5, vx: 0, vz: 0 })
   const eye = useRef({ look: new THREE.Vector3(...AERIAL.look), yaw: AERIAL.yaw - 0.5, pitch: AERIAL.pitch, distance: AERIAL.distance * 1.12, zoom: 1, dYaw: 0, dPitch: 0, since: 99, touched: -99, dragging: false })
   const cut = useRef(false)
@@ -103,7 +109,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     const MOVES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
     const down = (ev: KeyboardEvent) => {
       const walking = useIslandStore.getState().mode === 'walk'
-      if (ev.metaKey || ev.ctrlKey || ev.altKey) return
+      if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat) return
       if (MOVES.has(ev.code)) {
         // Any movement key starts the walk; no need to find the button first.
         if (!walking && !ev.code.startsWith('Shift')) useIslandStore.getState().walk()
@@ -139,7 +145,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     if (s.mode === 'look' && s.place) {
       // He poses in every postcard, facing the camera. A walk then starts from there.
       const z = zoneById[s.place]
-      Object.assign(mochi.current, { x: z.spawn[0], z: z.spawn[1], y: footing(...z.spawn).y, vx: 0, vz: 0, heading: z.view.yaw - 0.25 })
+      Object.assign(mochi.current, { x: z.spawn[0], z: z.spawn[1], y: footing(...z.spawn).y, vx: 0, vz: 0, heading: z.view.yaw - 0.25, hop: createHop(), stride: 0, cheer: 0 })
     } else if (s.mode === 'walk' && s.place) mochi.current.heading = zoneById[s.place].heading
   }, [tick])
 
@@ -168,7 +174,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       ix /= l
       iy /= l
     }
-    const speed = walking ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN : WALK) * (touch ? TOUCH_PACE : 1) : 0
+    const speed = walking ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN_SPEED : WALK_SPEED) * (touch ? TOUCH_PACE : 1) : 0
     const [sy, cy] = [Math.sin(e.yaw), Math.cos(e.yaw)]
     const wantX = (ix * cy - iy * sy) * speed
     const wantZ = (-ix * sy - iy * cy) * speed
@@ -192,18 +198,15 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     }
     const floor = footing(m.x, m.z).y
     m.y = damp(m.y, floor, 22, dt)
-    if (input.hop && m.hop <= 0.001) m.vy = 5.4
+    stepHop(m.hop, { pressed: input.hop, grounded: m.hop.height <= 0.0001, dt })
     input.hop = false
-    m.vy -= 17 * dt
-    m.hop = Math.max(m.hop + m.vy * dt, 0)
-    if (m.hop === 0) m.vy = Math.max(m.vy, 0)
 
     // --- waddle ----------------------------------------------------------------------------
     m.stride += v * dt * 2.35
-    const gait = Math.min(v / WALK, 1.25)
+    const gait = Math.min(v / WALK_SPEED, 1.25)
     if (body.current && lean.current) {
       const bounce = Math.abs(Math.sin(m.stride)) * 0.11 * gait
-      body.current.position.set(m.x, m.y + m.hop + bounce - 0.01, m.z)
+      body.current.position.set(m.x, m.y + m.hop.height + bounce - 0.01, m.z)
       body.current.rotation.y = m.heading
       lean.current.rotation.z = Math.sin(m.stride) * 0.12 * gait
       lean.current.rotation.x = 0.1 * gait
@@ -214,8 +217,8 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       groundNormal(m.x, m.z, n)
       shadow.current.position.set(m.x + n.x * 0.04, floor + 0.035, m.z + n.z * 0.04)
       shadow.current.quaternion.setFromUnitVectors(up, n)
-      shadow.current.scale.setScalar(1.18 * (1 - 0.25 * Math.min(m.hop, 1)))
-      ;(shadow.current.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - 0.5 * Math.min(m.hop, 1))
+      shadow.current.scale.setScalar(1.18 * (1 - 0.25 * Math.min(m.hop.height, 1)))
+      ;(shadow.current.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - 0.5 * Math.min(m.hop.height, 1))
     }
 
     // --- hamster ball ---------------------------------------------------------------------------
@@ -287,11 +290,11 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       // Look up a hill while climbing it, and down over the island from the top.
       const ahead = footing(m.x + Math.sin(m.heading) * 6, m.z + Math.cos(m.heading) * 6)
       const rise = ahead.ok ? ahead.y - m.y : 0
-      const pitch = clamp(0.21 - rise * 0.035, 0.1, 0.36)
+      const pitch = clamp(CAMERA_PITCH - rise * 0.03, 0.3, 0.62)
       const settle = smooth(0, 2.2, e.since)
       const follow = mix(2.4, 12, settle)
       e.look.x = damp(e.look.x, m.x, follow, dt)
-      e.look.y = damp(e.look.y, m.y + 1.2 + m.hop * 0.4, mix(2.4, 7, settle), dt)
+      e.look.y = damp(e.look.y, m.y + 1.2 + m.hop.height * 0.4, mix(2.4, 7, settle), dt)
       e.look.z = damp(e.look.z, m.z, follow, dt)
       e.yaw += ty
       e.pitch = clamp(e.pitch + tp, 0.06, 1.25)
@@ -299,13 +302,13 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       if (e.since < 1.6 && e.touched < 0) {
         e.yaw += turn(e.yaw, m.heading + Math.PI) * Math.min(dt * 3.2, 1)
         e.pitch = damp(e.pitch, pitch, 3, dt)
-      } else if (idle > 1.1 && !e.dragging && v > 1) {
+      } else if (idle > CAMERA_RECENTER && !e.dragging && v > 1) {
         // Drift round behind him, but never fight a walk straight at the camera.
         const off = turn(e.yaw, m.heading + Math.PI)
         e.yaw += off * Math.min(dt * 1.15, 1) * (1 - smooth(1.9, 2.9, Math.abs(off)))
         e.pitch = damp(e.pitch, pitch, 0.7, dt)
       }
-      e.distance = damp(e.distance, 7.6 * e.zoom * Math.min(tall, 1.35), mix(1.9, 6, settle), dt)
+      e.distance = damp(e.distance, CAMERA_DISTANCE * e.zoom * Math.min(tall, 1.35), mix(1.9, 6, settle), dt)
     } else {
       const view = s.place ? zoneById[s.place].view : AERIAL
       const pace = mix(1.1, 2.6, smooth(0, 1.2, e.since))
@@ -326,7 +329,11 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     if (cut.current) {
       // Reduced motion: arrive in one step instead of flying there.
       cut.current = false
-      const view = walking ? { look: [m.x, m.y + 1.2, m.z], yaw: m.heading + Math.PI, pitch: 0.2, distance: 7.6 * Math.min(tall, 1.35) } : s.place ? zoneById[s.place].view : AERIAL
+      const view = walking
+        ? { look: [m.x, m.y + 1.2, m.z], yaw: m.heading + Math.PI, pitch: CAMERA_PITCH, distance: CAMERA_DISTANCE * Math.min(tall, 1.35) }
+        : s.place
+          ? zoneById[s.place].view
+          : AERIAL
       e.look.set(view.look[0], view.look[1], view.look[2])
       e.yaw = view.yaw
       e.pitch = view.pitch

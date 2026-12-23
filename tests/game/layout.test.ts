@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { ZONES, footing, inland, rim, zoneById, type ZoneId } from "../../src/world/layout";
+import {
+  DOCK,
+  MAIN_PATH,
+  SIDE_PATHS,
+  STAIR,
+  STARS,
+  ZONES,
+  footing,
+  inland,
+  rim,
+  zoneById,
+  type ZoneId,
+} from "../../src/world/layout";
 
 const ZONE_IDS: ZoneId[] = [
   "garden",
@@ -55,5 +67,46 @@ describe("island layout", () => {
   it("exposes zones by id", () => {
     expect(zoneById.cottage.name).toBe("Cottage Hill");
     expect(zoneById.stars.at).toEqual([-37, -51]);
+  });
+
+  it("keeps Mochi on the island unless he is on the dock or cloud stairs", () => {
+    for (let i = 0; i < 64; i++) {
+      const theta = (i / 64) * Math.PI * 2;
+      const r = rim(theta) + 6;
+      const x = Math.cos(theta) * r;
+      const z = Math.sin(theta) * r;
+      // The dock and the floating Starry Island are the only footings past the coast.
+      if (x > 22 && z > 31) continue;
+      if (Math.hypot(x - STARS.x, z - STARS.z) < STARS.r + 4) continue;
+      expect(footing(x, z).ok, `angle ${i}: ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
+    }
+    const dockEnd = footing(
+      DOCK.from[0] + (DOCK.to[0] - DOCK.from[0]) * 0.8,
+      DOCK.from[1] + (DOCK.to[1] - DOCK.from[1]) * 0.8,
+    );
+    expect(dockEnd.ok).toBe(true);
+  });
+
+  it("keeps every path walkable from the garden to the zones", () => {
+    for (const path of [MAIN_PATH, ...SIDE_PATHS]) {
+      for (let i = 0; i < path.points.length; i += 4) {
+        const [x, z] = path.points[i];
+        expect(footing(x, z).ok).toBe(true);
+      }
+    }
+  });
+
+  it("rises from the grove along the cloud stairs to the Starry Island", () => {
+    const pts = STAIR.points;
+    const ys: number[] = [];
+    for (let i = 0; i < pts.length; i += Math.max(1, Math.floor(pts.length / 18))) {
+      const [x, z] = pts[i];
+      const at = footing(x, z);
+      expect(at.ok).toBe(true);
+      ys.push(at.y);
+    }
+    expect(ys[ys.length - 1]).toBeGreaterThan(ys[0] + 8);
+    expect(footing(...zoneById.stars.spawn).ok).toBe(true);
+    expect(footing(...zoneById.stars.spawn).y).toBeCloseTo(STARS.y + 0.9, 0);
   });
 });
