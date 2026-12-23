@@ -69,6 +69,11 @@ const RECIPES: Record<SoundName, () => void> = {
     tone({ from: 1320, duration: 0.12, type: 'sine', volume: 0.06, delay: 0.07 })
   },
   splash: () => tone({ from: 360, to: 1100, duration: 0.18, type: 'sine', volume: 0.05 }),
+  dive: () => {
+    tone({ from: 310, to: 135, duration: 0.22, type: 'sine', volume: 0.055 })
+    tone({ from: 480, to: 260, duration: 0.14, type: 'sine', volume: 0.03, delay: 0.06 })
+  },
+  bubble: () => tone({ from: 380, to: 680, duration: 0.085, type: 'sine', volume: 0.028 }),
   star: () => {
     tone({ from: 1320, duration: 0.12, type: 'sine', volume: 0.06 })
     tone({ from: 1760, duration: 0.2, type: 'sine', volume: 0.05, delay: 0.1 })

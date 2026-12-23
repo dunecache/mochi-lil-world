@@ -4,6 +4,8 @@ export type SoundName =
   | "munch"
   | "pickup"
   | "splash"
+  | "dive"
+  | "bubble"
   | "star"
   | "chirp"
   | "thump";

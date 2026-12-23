@@ -9,9 +9,10 @@ import { useGameStore } from '../store'
 import { useJournalStore } from '../store/useJournalStore'
 import { fx } from './fx'
 import { air, halo, islandClay } from './materials'
-import { buildUnderwaterGeometries } from './underwater'
+import { seeded } from './random'
+import { UNDERWATER_LANDMARK_BY_ID, buildUnderwaterGeometries } from './underwater'
 import { live, useIslandStore } from './useIslandStore'
-import { waterFloorAt } from './water'
+import { LAGOON_BASIN, waterFloorAt } from './water'
 
 /**
  * Five luminous underwater pearls that bob softly at each underwater landmark.
@@ -107,10 +108,99 @@ function UnderwaterPearls() {
 }
 
 /**
+ * Lightweight sunlit shafts descending into the Lagoon & Hidden Blue depths
+ * plus gentle drifting underwater motes. Hidden on Low quality to keep mobile
+ * fill-rate light while Medium/High enjoy extra underwater depth cues.
+ */
+function UnderwaterAtmosphere() {
+  const shafts = useMemo(() => {
+    const passage = UNDERWATER_LANDMARK_BY_ID['hidden-passage'].at
+    const spots: readonly [number, number, number, number, number][] = [
+      [LAGOON_BASIN[0] - 2.2, -1.45, LAGOON_BASIN[1] - 1.5, 1.35, 3.2],
+      [LAGOON_BASIN[0] + 2.4, -1.45, LAGOON_BASIN[1] + 1.8, 1.2, 3.1],
+      [27.8, -0.95, 44.2, 1.05, 2.2],
+      [passage[0], 1.45, passage[1], 0.95, 2.1],
+    ]
+    const geo = new THREE.CylinderGeometry(0.45, 1.0, 1, 10, 1, true)
+    const mat = new THREE.MeshBasicMaterial({
+      color: srgb('#C8F6FF'),
+      transparent: true,
+      opacity: 0.11,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    })
+    return { spots, geo, mat }
+  }, [])
+
+  const motes = useMemo(() => {
+    const rng = seeded(808)
+    const count = 48
+    const pos = new Float32Array(count * 3)
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (rng() - 0.5) * 14
+      pos[i * 3 + 1] = (rng() - 0.5) * 3.5
+      pos[i * 3 + 2] = (rng() - 0.5) * 14
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    const mat = new THREE.PointsMaterial({
+      map: halo(),
+      color: srgb('#D9FAFF'),
+      size: 0.24,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    })
+    return { geo, mat }
+  }, [])
+
+  const motesRef = useRef<THREE.Points>(null)
+
+  useEffect(() => {
+    return () => {
+      shafts.geo.dispose()
+      shafts.mat.dispose()
+      motes.geo.dispose()
+      motes.mat.dispose()
+    }
+  }, [shafts, motes])
+
+  useFrame(() => {
+    const uw = air.uUnderwater.value
+    const t = air.uTime.value
+    shafts.mat.opacity = (0.06 + uw * 0.1) * (0.85 + 0.15 * Math.sin(t * 0.9))
+    motes.mat.opacity = uw * 0.58
+    if (motesRef.current) {
+      motesRef.current.visible = uw > 0.04
+      motesRef.current.position.set(live.x, live.y + Math.sin(t * 0.5) * 0.15, live.z)
+      motesRef.current.rotation.y = t * 0.05
+    }
+  })
+
+  return (
+    <group name="underwater-atmosphere">
+      {shafts.spots.map(([x, y, z, r, h], i) => (
+        <mesh
+          key={i}
+          geometry={shafts.geo}
+          material={shafts.mat}
+          position={[x, y, z]}
+          scale={[r, h, r]}
+          rotation={[0.14, i * 0.7, -0.1]}
+          renderOrder={1}
+        />
+      ))}
+      <points ref={motesRef} geometry={motes.geo} material={motes.mat} frustumCulled={false} />
+    </group>
+  )
+}
+
+/**
  * Lightweight merged underwater environments across all five water bodies
  * (Lagoon sunken rowboat & pearl bed, Pond frog-hole nook, Crystal Creek
  * glowing shards, Sea Edge shells/starfish, Hidden Blue submerged passage)
- * plus the five collectible underwater pearls.
+ * plus the five collectible underwater pearls and gentle underwater sunbeams.
  */
 export function UnderwaterWorld() {
   const level = useQualityStore((s) => s.level)
@@ -138,6 +228,7 @@ export function UnderwaterWorld() {
       <mesh geometry={geo.landmarks} material={mat.landmarkMat} receiveShadow />
       {level !== 'low' && <mesh geometry={geo.flora} material={mat.floraMat} />}
       <mesh geometry={geo.glow} material={mat.glowMat} />
+      {level !== 'low' && <UnderwaterAtmosphere />}
       <UnderwaterPearls />
     </group>
   )
