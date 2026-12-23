@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CREATURE_DEFS } from '../game/creatures'
 import { POI_DEFS, journalIdForCreature } from '../game/journal'
+import { useGameStore } from '../store'
 import { useJournalStore } from '../store/useJournalStore'
 import { live, useIslandStore } from './useIslandStore'
 
@@ -16,8 +17,13 @@ export function JournalProbe() {
     acc.current += dt
     if (acc.current < 0.5) return
     acc.current = 0
-    if (useIslandStore.getState().mode !== 'walk') return
     const discover = useJournalStore.getState().discover
+    // Collection milestones come from the main save, in any mode.
+    const save = useGameStore.getState()
+    if (save.lifetimeBerries > 0) discover('collect-first-berry')
+    if (save.lifetimeBerries >= 10) discover('collect-ten-berries')
+    if (save.stars.length >= 6) discover('collect-all-stars')
+    if (useIslandStore.getState().mode !== 'walk') return
     for (const def of CREATURE_DEFS) {
       if (Math.hypot(live.x - def.home[0], live.z - def.home[1]) < def.range + 4) discover(journalIdForCreature(def.kind))
     }

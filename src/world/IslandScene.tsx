@@ -3,7 +3,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerspectiveCamera } from '@react-three/drei'
 import { useQualityStore } from '../quality/store'
 import { markSafeMode } from '../quality/manager'
-import { Bloom, EffectComposer } from '@react-three/postprocessing'
+import { lazy } from 'react'
+
+const BloomEffect = lazy(() => import('./BloomEffect'))
 import * as THREE from 'three'
 import { NO_CONTACT_LAYER, setFill, setFlat, srgb } from '../lib/clay'
 import { useDemoStore } from '../store/useDemoStore'
@@ -13,13 +15,13 @@ import { Effects } from './Effects'
 import { Explorer } from './Explorer'
 import { Boat, Butterflies, Clouds, Lights, Pollen, Puffs, Stars, Sunbeams } from './Life'
 import { Outfits } from './Outfits'
-import { NIGHT, stepEnvironment, sunPose } from '../game/environment'
+import { NIGHT, stepEnvironment, sunPose, tintForRegion } from '../game/environment'
 import { PALETTE, air, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
 import { envLive, reducedMotion as calmMotion } from './envLive'
 import { Rain } from './Rain'
 import { JournalProbe } from './JournalProbe'
 import { zoneById } from './layout'
-import { regionsToLoad } from './regions'
+import { nextStreamState, regionAt, regionsToLoad, type StreamState } from './regions'
 import { live, useIslandStore } from './useIslandStore'
 import { getWorld, type World } from './world'
 import { StarWorld, Tactile } from './StarWorld'
@@ -56,19 +58,14 @@ type View = ReturnType<typeof createView>
 function Island({ world, view, tuftDistance }: { world: World; view: View; tuftDistance: number }) {
   const m = view
   const furnitureRefs = useRef(new Map<string, THREE.Mesh>())
-  const signRefs = useRef(new Map<number, THREE.Mesh>())
-  // Region streaming (walk mode only): far sector chunks, far furniture lots
-  // and far signs are skipped. In postcard/overview mode everything is shown,
+  const streamStates = useRef(new Map<string, StreamState>())
+  // Region streaming (walk mode only): far sector chunks and far furniture
+  // lots are skipped. In postcard/overview mode everything is shown,
   // since the camera is meant to see the whole island. Grass/clover are
   // thinner than a pixel from across the island, so they use the short
   // quality-driven distance; everything else uses the region load radius.
-  const cullData = useMemo(() => {
+  useMemo(() => {
     for (const { mesh } of world.flocks) mesh.computeBoundingSphere()
-    const signs = world.signs.parts.map((g) => {
-      g.computeBoundingSphere()
-      return g.boundingSphere!
-    })
-    return { signs }
   }, [world])
   useFrame(({ camera }) => {
     const look = useIslandStore.getState().mode === 'look'
@@ -82,13 +79,12 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       if (!mesh) continue
       const at = zoneById[zone].view.look
       const d = Math.hypot(camera.position.x - at[0], camera.position.z - at[2])
-      mesh.visible = look || d < 125
+      // Hysteresis: loads inside 90, unloads beyond 125, steady between —
+      // no popping when the camera hovers at the boundary.
+      const state = nextStreamState(streamStates.current.get(zone) ?? 'loaded', d)
+      streamStates.current.set(zone, state)
+      mesh.visible = look || state === 'loaded'
     }
-    world.signs.parts.forEach((_g, i) => {
-      const mesh = signRefs.current.get(i)
-      if (!mesh) return
-      mesh.visible = look || camera.position.distanceTo(cullData.signs[i].center) - cullData.signs[i].radius < 90
-    })
   })
   return (
     <group>
@@ -115,17 +111,7 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
         />
       ))}
       <mesh geometry={world.furniture.glow} material={m.glow} />
-      {world.signs.parts.map((g, i) => (
-        <mesh
-          key={i}
-          geometry={g}
-          material={m.signs}
-          ref={(mesh) => {
-            if (mesh) signRefs.current.set(i, mesh)
-            else signRefs.current.delete(i)
-          }}
-        />
-      ))}
+      <mesh geometry={world.signs.merged} material={m.signs} />
       {world.flocks.map(({ mesh }) => (
         <primitive key={mesh.uuid} object={mesh} />
       ))}
@@ -159,6 +145,7 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     }),
     [],
   )
+  const tintCurrent = useMemo(() => new THREE.Color('#FFFFFF'), [])
   useFrame((_, raw) => {
     const dt = Math.min(raw, 1 / 20)
     const env = envLive.state
@@ -195,6 +182,13 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     blend(cloud.uniforms.uShade.value, a.cloudShade, night.mid, n * 0.8)
     blend(cloud.uniforms.uHaze.value, a.haze, night.fog, n)
     if (scene.fog instanceof THREE.Fog) blend(scene.fog.color, a.fog, night.fog, n)
+    // Region atmosphere: lend the current region's tint to fog and haze.
+    const tintHex = tintForRegion(regionAt(live.x, live.z)?.id)
+    if (tintHex && scene.fog instanceof THREE.Fog) {
+      tintCurrent.lerp(c.setStyle(tintHex, THREE.SRGBColorSpace), 0.08)
+      scene.fog.color.lerp(tintCurrent, 0.18)
+      sky.uniforms.uHaze.value.lerp(tintCurrent, 0.12)
+    }
     c.setStyle(a.glow, THREE.SRGBColorSpace).multiplyScalar(1.22 + 0.28 * (warm.current / 6))
     view.glow.color.copy(c)
     c.setStyle(a.lamp, THREE.SRGBColorSpace).multiplyScalar(a.lampPower * (1 + n * 0.9))
@@ -382,9 +376,9 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
         <Explorer solids={world.solids} />
       </Suspense>
       {!phone && profile.bloom && (
-        <EffectComposer multisampling={4}>
-          <Bloom mipmapBlur luminanceThreshold={1.03} luminanceSmoothing={0.1} intensity={0.5} radius={0.6} />
-        </EffectComposer>
+        <Suspense fallback={null}>
+          <BloomEffect />
+        </Suspense>
       )}
     </Canvas>
   )

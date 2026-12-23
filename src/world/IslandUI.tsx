@@ -15,7 +15,7 @@ import { useGameStore } from '../store'
 import { ZONES, zoneById, type ZoneId } from './layout'
 import { drawMap, onMap } from './paint'
 import { spotForDeed } from './starSpots'
-import { CREATURE_ENTRIES, POI_DEFS, countDiscovered } from '../game/journal'
+import { COLLECTIBLE_ENTRIES, CREATURE_ENTRIES, POI_DEFS, countDiscovered } from '../game/journal'
 import { useJournalStore } from '../store/useJournalStore'
 import { useQualityStore, type QualityMode } from '../quality/store'
 import { input, live, useIslandStore } from './useIslandStore'
@@ -687,8 +687,8 @@ function JournalPanel({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     close.current?.focus()
   }, [])
-  const total = ZONES.length + CREATURE_ENTRIES.length + POI_DEFS.length
-  const known = found.length + countDiscovered(discovered, [...CREATURE_ENTRIES.map((e) => e.id), ...POI_DEFS.map((e) => e.id)])
+  const total = ZONES.length + CREATURE_ENTRIES.length + POI_DEFS.length + COLLECTIBLE_ENTRIES.length
+  const known = found.length + countDiscovered(discovered, [...CREATURE_ENTRIES.map((e) => e.id), ...POI_DEFS.map((e) => e.id), ...COLLECTIBLE_ENTRIES.map((e) => e.id)])
   const card = (key: string, title: string, blurb: string, isKnown: boolean) => (
     <article key={key} className={`rounded-3xl border-[1.5px] p-3.5 ${isKnown ? 'border-line bg-card' : 'border-dashed border-[#D8CBB8] bg-[#FBF5EA]'}`}>
       <h3 className="font-display text-[17px] font-semibold leading-tight">{isKnown ? title : 'Not yet discovered'}</h3>
@@ -715,6 +715,10 @@ function JournalPanel({ onClose }: { onClose: () => void }) {
         <h3 className="pt-5 font-display text-[18px] font-semibold">Places</h3>
         <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {ZONES.map((z) => card(z.id, z.name, 'Found while wandering.', found.includes(z.id)))}
+        </div>
+        <h3 className="pt-5 font-display text-[18px] font-semibold">Collected</h3>
+        <div className="mt-2 grid gap-3 sm:grid-cols-3">
+          {COLLECTIBLE_ENTRIES.map((e) => card(e.id, e.title, e.blurb, discovered.includes(e.id)))}
         </div>
         <h3 className="pt-5 font-display text-[18px] font-semibold">Quiet corners</h3>
         <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -803,8 +807,8 @@ export function IslandUI({ grown }: { grown: boolean }) {
   const [qualityOpen, setQualityOpen] = useState(false)
   const [journalOpen, setJournalOpen] = useState(false)
   const journalDiscovered = useJournalStore((s) => s.discovered)
-  const journalKnown = found.length + countDiscovered(journalDiscovered, [...CREATURE_ENTRIES.map((e) => e.id), ...POI_DEFS.map((e) => e.id)])
-  const journalTotal = ZONES.length + CREATURE_ENTRIES.length + POI_DEFS.length
+  const journalKnown = found.length + countDiscovered(journalDiscovered, [...CREATURE_ENTRIES.map((e) => e.id), ...POI_DEFS.map((e) => e.id), ...COLLECTIBLE_ENTRIES.map((e) => e.id)])
+  const journalTotal = ZONES.length + CREATURE_ENTRIES.length + POI_DEFS.length + COLLECTIBLE_ENTRIES.length
   const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
   const [tip, setTip] = useState<Tip>(() => (useIslandStore.getState().moved ? null : 'move'))
   const walking = mode === 'walk'

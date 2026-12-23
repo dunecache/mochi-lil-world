@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as B from './builds'
 import * as F from './flora'
 import { freshWater, islandEdge, islandTop } from './ground'
@@ -155,7 +156,9 @@ function signFaces() {
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8
-  return { parts, texture }
+  // All sign faces share one atlas texture, so they merge into a single
+  // draw call (the per-sign parts are kept for potential per-sign culling).
+  return { parts, texture, merged: mergeGeometries(parts)! }
 }
 
 const matrixOf = (() => {

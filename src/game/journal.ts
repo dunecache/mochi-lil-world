@@ -15,6 +15,7 @@ export const CREATURE_ENTRIES: JournalEntry[] = [
   { id: 'creature-rabbit', title: 'Garden rabbit', blurb: 'Grazes the lawns, naps in the shade, and bounds off if Mochi gets too close. Tap one gently to say hello.' },
   { id: 'creature-bird', title: 'Island bird', blurb: 'Circles high over the meadow and the pond. The quickest way to meet one is to stand still and wait.' },
   { id: 'creature-duck', title: 'Pond duck', blurb: 'Paddles slow rings around the pond, dipping its beak now and then.' },
+  { id: 'creature-frog', title: 'Pond frog', blurb: 'Sits very still on the shore until a fly passes — then it is gone in a blink.' },
 ]
 
 export interface PoiDef extends JournalEntry {
@@ -34,6 +35,13 @@ export const POI_DEFS: PoiDef[] = [
 ]
 
 export const journalIdForCreature = (kind: string) => `creature-${kind}`
+
+/** Milestones recorded automatically from the main save (berries, stars). */
+export const COLLECTIBLE_ENTRIES: JournalEntry[] = [
+  { id: 'collect-first-berry', title: 'First strawberry', blurb: 'Picked from the garden beds and carried home in the bag. Mochi approved.' },
+  { id: 'collect-ten-berries', title: 'Ten strawberries picked', blurb: 'A proper little harvest. The wardrobe thanks you.' },
+  { id: 'collect-all-stars', title: 'Every keepsake star', blurb: 'All six small wonders gathered — and the cottage door stands open.' },
+]
 
 /** How many of `ids` are present in the discovered set. */
 export const countDiscovered = (discovered: readonly string[], ids: readonly string[]) =>
