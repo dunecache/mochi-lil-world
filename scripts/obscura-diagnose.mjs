@@ -93,11 +93,12 @@ const info = await page
     }
     return {
       title: document.title,
+      userAgent: navigator.userAgent,
       webgl2: probe('webgl2'),
       webgl1: probe('webgl'),
       canvases: document.querySelectorAll('canvas').length,
       islandReady,
-      fallback: alertEl ? alertEl.textContent.replace(/\s+/g, ' ').trim().slice(0, 500) : null,
+      fallback: alertEl ? alertEl.textContent.replace(/\s+/g, ' ').trim().slice(0, 1500) : null,
     }
   })
   .catch((e) => ({ evaluateError: String(e).slice(0, 400) }))
