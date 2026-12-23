@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { AccessoryId } from '../game/progression'
 import type { StarId } from '../game/stars'
+import { useGameStore } from '../store'
 import { ZONES, type ZoneId } from './layout'
 
 interface IslandState {
@@ -14,8 +15,10 @@ interface IslandState {
   here: ZoneId | null
   found: ZoneId[]
   ready: boolean
-  /** Hide the "how to move" hint once Mochi has gone for a walk. */
+  /** First-run tip: hide the walk tip once Mochi has gone for a walk. */
   moved: boolean
+  /** First-run tip: hide the hop tip once Mochi has hopped. */
+  hopped: boolean
   /** An outfit that just unlocked, shown as a small toast. */
   announcement: AccessoryId | null
   /** The keepsake-card currently shown after a star is earned. */
@@ -27,6 +30,7 @@ interface IslandState {
   arrive: (here: ZoneId | null) => void
   setReady: () => void
   setMoved: () => void
+  setHopped: () => void
   announce: (id: AccessoryId) => void
   dismissAnnouncement: () => void
   showStarCard: (id: StarId) => void
@@ -35,14 +39,16 @@ interface IslandState {
   closeStarBook: () => void
 }
 
-export const useIslandStore = create<IslandState>((set) => ({
-  mode: 'look',
+export const useIslandStore = create<IslandState>((set, get) => ({
+  // The island opens straight into play; the overview is one button away.
+  mode: 'walk',
   place: null,
   tick: 0,
   here: null,
   found: [],
   ready: false,
-  moved: false,
+  moved: useGameStore.getState().started,
+  hopped: useGameStore.getState().started,
   announcement: null,
   starCard: null,
   starBookOpen: false,
@@ -51,7 +57,15 @@ export const useIslandStore = create<IslandState>((set) => ({
   walk: () => set((s) => ({ mode: 'walk', tick: s.tick + 1 })),
   arrive: (here) => set((s) => ({ here, found: here && !s.found.includes(here) ? [...s.found, here] : s.found })),
   setReady: () => set({ ready: true }),
-  setMoved: () => set({ moved: true }),
+  setMoved: () => {
+    if (get().moved) return
+    set({ moved: true })
+    useGameStore.getState().markStarted()
+  },
+  setHopped: () => {
+    if (get().hopped) return
+    set({ hopped: true })
+  },
   announce: (announcement) => set({ announcement }),
   dismissAnnouncement: () => set({ announcement: null }),
   showStarCard: (starCard) => set({ starCard, starBookOpen: false }),

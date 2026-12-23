@@ -52,6 +52,8 @@ describe("keepsake star logic", () => {
       expect(def.caption.length).toBeGreaterThan(10);
       expect(def.hint.length).toBeGreaterThan(5);
       expect(def.signHint.length).toBeGreaterThan(3);
+      expect(def.deed.action.length).toBeGreaterThan(1);
+      expect(def.deed.note).not.toMatch(/press|tap|key|E near|E on|E beside/i);
       expect(def.caption).not.toMatch(/TODO|\[|\]/);
     }
   });

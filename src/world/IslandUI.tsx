@@ -450,6 +450,7 @@ function StarCard({ id, onClose }: { id: StarId; onClose: () => void }) {
   const def = STAR_BY_ID[id]
   const count = useGameStore((s) => starCount(s.stars))
   const openBook = useIslandStore((s) => s.openStarBook)
+  const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
   const close = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     close.current?.focus()
@@ -483,7 +484,7 @@ function StarCard({ id, onClose }: { id: StarId; onClose: () => void }) {
             Keep it close
           </button>
         </div>
-        <p className="pt-3 text-center text-[12px] text-cocoa-soft">Press Enter or Escape to close</p>
+        <p className="pt-3 text-center text-[12px] text-cocoa-soft">{touch ? 'Tap Keep it close when you are ready' : 'Press Enter or Escape to close'}</p>
       </div>
     </div>
   )
@@ -558,6 +559,7 @@ function StarBook({ onClose }: { onClose: () => void }) {
 
 function SpotAction() {
   const [id, setId] = useState<StarId | null>(null)
+  const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
   const mode = useIslandStore((s) => s.mode)
   useEffect(() => {
     let current: StarId | null = null
@@ -586,11 +588,19 @@ function SpotAction() {
         <span className="block text-[12px] text-cocoa-soft">{interactive ? def.deed.note : k === 'stand' ? 'Stand still and let the meadow settle' : 'Hop on the mossy floor'}</span>
       </span>
       {interactive ? (
-        <button type="button" onClick={() => (input.act = true)} className="coral-btn shrink-0 px-3.5 py-2 font-display text-[14px] font-semibold">
-          Do it
+        <button
+          type="button"
+          onClick={() => (input.act = true)}
+          aria-label={`${def.deed.verb}${touch ? '' : ' (E)'}`}
+          className="coral-btn flex shrink-0 items-center gap-1.5 px-4 py-2.5 font-display text-[14px] font-semibold"
+        >
+          {def.deed.action}
+          {!touch && (
+            <span className="rounded-md border border-white/40 bg-white/20 px-1.5 font-display text-[12px] font-semibold">E</span>
+          )}
         </button>
       ) : k === 'bounce' ? (
-        <button type="button" onPointerDown={() => (input.hop = true)} className="key shrink-0 px-3.5 py-2 font-display text-[14px] font-semibold">
+        <button type="button" onPointerDown={() => (input.hop = true)} className="key shrink-0 px-4 py-2.5 font-display text-[14px] font-semibold">
           Hop
         </button>
       ) : null}
@@ -667,17 +677,45 @@ function IdleHint() {
   )
 }
 
+type Tip = 'move' | 'hop' | 'berries' | null
+
 export function IslandUI({ grown }: { grown: boolean }) {
-  const { mode, place, ready, found, moved, visit, walk, starCard, starBookOpen } = useIslandStore()
+  const { mode, place, ready, found, moved, hopped, here, visit, walk, starCard, starBookOpen } = useIslandStore()
   const inventory = useGameStore((s) => s.inventory)
+  const lifetimeBerries = useGameStore((s) => s.lifetimeBerries)
   const stars = useGameStore((s) => s.stars)
   const starTotal = starCount(stars)
   const warm = warmthFor(stars)
   const [mapOpen, setMapOpen] = useState(false)
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
   const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
+  const [tip, setTip] = useState<Tip>(() => (useIslandStore.getState().moved ? null : 'move'))
   const walking = mode === 'walk'
   const rail = useRef<HTMLDivElement>(null)
+
+  // First-run tips advance on what the player has actually done, then step aside.
+  useEffect(() => {
+    if (tip !== 'move' || !moved) return
+    setTip('hop')
+  }, [tip, moved])
+  useEffect(() => {
+    if (tip !== 'hop') return
+    if (hopped) {
+      setTip('berries')
+      return
+    }
+    const t = setTimeout(() => setTip((cur) => (cur === 'hop' ? 'berries' : cur)), 7000)
+    return () => clearTimeout(t)
+  }, [tip, hopped])
+  useEffect(() => {
+    if (tip !== 'berries') return
+    if (lifetimeBerries > 0 || here === 'strawberry') {
+      setTip(null)
+      return
+    }
+    const t = setTimeout(() => setTip((cur) => (cur === 'berries' ? null : cur)), 30000)
+    return () => clearTimeout(t)
+  }, [tip, lifetimeBerries, here])
 
   useEffect(() => {
     if (!starCard) return
@@ -790,30 +828,41 @@ export function IslandUI({ grown }: { grown: boolean }) {
       <div className="absolute inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] sm:inset-x-5 sm:bottom-5">
         {walking ? (
           <div className="flex items-end justify-between gap-3">
-            {touch ? (
-              <Stick />
-            ) : (
-              <div className={`panel flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-[14px] transition-opacity duration-700 ${moved ? 'opacity-0' : ''}`}>
-                <span className="flex items-center gap-1">
-                  {['W', 'A', 'S', 'D'].map((k) => (
-                    <Cap key={k}>{k}</Cap>
-                  ))}
-                  <span className="pl-1.5">Walk</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <Cap>Shift</Cap> Run
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <Cap>Space</Cap> Hop
-                </span>
-                {inventory > 0 && (
-                  <span className="flex items-center gap-1.5">
-                    <Cap>E</Cap> Feed Mochi
-                  </span>
-                )}
-                <span>Drag to look around</span>
-              </div>
-            )}
+            <div className="flex min-w-0 flex-col items-start gap-2">
+              {tip && (
+                <div role="status" className="panel flex max-w-[min(100%,440px)] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 text-[14px] leading-snug">
+                  {tip === 'move' &&
+                    (touch ? (
+                      <span>Drag the circle to walk Mochi</span>
+                    ) : (
+                      <>
+                        <span className="flex items-center gap-1">
+                          {['W', 'A', 'S', 'D'].map((k) => (
+                            <Cap key={k}>{k}</Cap>
+                          ))}
+                          <span className="pl-1.5">Walk</span>
+                        </span>
+                        <span>Drag to look around</span>
+                      </>
+                    ))}
+                  {tip === 'hop' &&
+                    (touch ? (
+                      <span>Tap Hop to jump</span>
+                    ) : (
+                      <span className="flex items-center gap-1.5">
+                        <Cap>Space</Cap> Hop
+                      </span>
+                    ))}
+                  {tip === 'berries' && (
+                    <>
+                      <BerryIcon className="size-5 shrink-0" />
+                      <span>Mochi is eyeing the berries — try the Strawberry Garden.</span>
+                    </>
+                  )}
+                </div>
+              )}
+              {touch && <Stick />}
+            </div>
             <div className="pointer-events-auto flex flex-col items-end gap-3">
               <SpotAction />
               {inventory > 0 && (
@@ -824,6 +873,9 @@ export function IslandUI({ grown }: { grown: boolean }) {
                 >
                   <BerryIcon className="size-5" />
                   Feed Mochi
+                  {!touch && (
+                    <span className="rounded-md border border-white/40 bg-white/20 px-1.5 font-display text-[12px] font-semibold">E</span>
+                  )}
                 </button>
               )}
               {touch && (

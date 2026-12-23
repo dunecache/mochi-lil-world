@@ -54,6 +54,15 @@ describe("save schema", () => {
     expect(migrateSave({ version: 0 }, 0).pets).toBe(0);
   });
 
+  it("tracks whether first-run tips were passed and infers it for older saves", () => {
+    expect(defaultSave().started).toBe(false);
+    expect(migrateSave({ version: 0 }, 0).started).toBe(false);
+    expect(migrateSave({ started: true }, SAVE_VERSION).started).toBe(true);
+    expect(migrateSave({ started: "yes" }, SAVE_VERSION).started).toBe(false);
+    expect(migrateSave({ pets: 2 }, 1).started).toBe(true);
+    expect(migrateSave({ lifetimeBerries: 1 }, 1).started).toBe(true);
+  });
+
   it("always returns the current schema version", () => {
     expect(migrateSave({ version: 0 }, 0).version).toBe(SAVE_VERSION);
   });

@@ -379,6 +379,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     if (jumped) {
       trigger = 'jump'
       mochiAudio.play('boing')
+      s.setHopped()
     }
     if (!trigger && walking && !m.carried && machine.current.state === 'sleep') trigger = 'wake'
     if (!trigger && walking && !m.carried && e.since > 2.2 && m.prevCamDist > 0 && now - m.startleAt > 4) {

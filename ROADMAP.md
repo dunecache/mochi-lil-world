@@ -10,9 +10,9 @@ Source of truth: build specification v2 (the project brief). This roadmap turns 
 | 1 | Main island, sky, lighting and Mochi on screen | Done |
 | 2 | Character movement and camera | Done |
 | 3 | Full island and landmarks | Done |
-| 4 | Mochi's personality and animations | Planned |
+| 4 | Mochi's personality and animations | In progress |
 | 5 | Strawberries, feeding and wardrobe | Review |
-| 6 | Secrets, stars and star book | Planned |
+| 6 | Secrets, stars and star book | Review |
 | 7 | Beach hamster-ball course | Planned |
 | 8 | Menus, tutorial, ending, audio | Planned |
 | 9 | Mobile optimization, accessibility, e2e, deploy | Planned |
@@ -143,7 +143,9 @@ Tasks:
 
 Done when: fresh save can collect all 6; star book matches the in-game star list; screenshots of each card.
 
-Verified in the browser (phone tier, 500×760): all six deeds earn their star and card, cards dismiss with Enter/Escape/Space, Star Book shows unlocked entries and locked silhouettes, 6/6 shows the door-open chip and survives reload, the 90 s idle hint appears, and the touch "Do it" button works. Card screenshots: `art/previews/m6-card-{garden,meadow,grove,pond,beach,stars}.png`; extras: `m6-star-book.png`, `m6-warm-6.png`, `m6-hint.png`. `pnpm build` and `pnpm test` (90 tests / 15 files) pass.
+Verified in the browser (phone tier, 500×760): all six deeds earn their star and card, cards dismiss with Enter/Escape/Space, Star Book shows unlocked entries and locked silhouettes, 6/6 shows the door-open chip and survives reload, the 90 s idle hint appears, and the spot action button works on touch. Card screenshots: `art/previews/m6-card-{garden,meadow,grove,pond,beach,stars}.png`; extras: `m6-star-book.png`, `m6-warm-6.png`, `m6-hint.png`.
+
+Mobile pass (Dec 2026): deed notes name only the place (no "Press E"); the spot button is labelled by action (Water / Skip / Pat / Light) with a larger touch target and an `E` badge only on desktop; the star card footer uses touch wording; a test guards deed notes against keyboard-only phrasing. `pnpm build` and `pnpm test` (92 tests / 15 files) pass.
 
 ## Milestone 7 — Beach hamster-ball course
 
@@ -161,7 +163,8 @@ Done when: finishable with keyboard and touch; Mochi visible inside ball; no stu
 ## Milestone 8 — Menus, tutorial, ending, audio
 
 Tasks:
-- [ ] Loading screen (sleeping hamster + progress) → title "Wake up Mochi" (unlocks audio) → yawn/look → 3-step tutorial (move, jump, interact) → island.
+- [x] Instant-play default (landed early, Dec 2026): the island opens straight into walk mode in the Welcome Garden; staged single prompts replace the key legend (move → hop → berries, each only when relevant); the save's `started` flag (v3) makes return visits land in walk mode with no prompts.
+- [ ] Loading screen (sleeping hamster + progress) → wake-up cold open: Mochi asleep in the Welcome Garden with one large "Wake Mochi" button — the click unlocks audio, plays a yawn/look, and settles the camera behind him into walk mode; "Skip" and returning saves go straight to the island (layers on the instant-play default and its prompts).
 - [ ] Main menu (Continue, Wardrobe, Star Book, Settings), Settings (sound, music, quality, reset confirm).
 - [ ] Bundle Fredoka or Nunito locally (OFL); Arabic font + RTL if `language === "ar"`.
 - [ ] Synthesized Web Audio: footsteps, boing, munch, pickup chime, splash, pet chirp, lantern chime, pentatonic music-box loop; separate volumes.

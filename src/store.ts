@@ -37,6 +37,8 @@ const safeStorage: StateStorage = {
 
 interface GameStore extends SaveData {
   reset: () => void;
+  /** Remember that the first-run tips are done so return visits skip them. */
+  markStarted: () => void;
   setSetting: <K extends keyof SaveSettings>(key: K, value: SaveSettings[K]) => void;
   addPet: (amount?: number) => void;
   /** Add a picked strawberry. Returns any outfits this unlocked. */
@@ -54,6 +56,8 @@ export const useGameStore = create<GameStore>()(
     (set, get) => ({
       ...defaultSave(),
       reset: () => set(defaultSave()),
+      markStarted: () =>
+        set((state) => (state.started ? state : { started: true })),
       setSetting: (key, value) =>
         set((state) => ({ settings: { ...state.settings, [key]: value } })),
       addPet: (amount = 1) =>

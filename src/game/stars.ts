@@ -17,7 +17,10 @@ export interface DeedSpec {
   kind: DeedKind;
   /** Actions to perform, or seconds to stand still for `stand`. */
   need: number;
+  /** Short label for the on-screen action button on touch screens. */
+  action: string;
   verb: string;
+  /** Location hint shown in the spot panel; never names a keyboard key. */
   note: string;
 }
 
@@ -43,8 +46,9 @@ export const STAR_DEFS: readonly StarDef[] = [
     deed: {
       kind: "water",
       need: 1,
+      action: "Water",
       verb: "Water the flowers",
-      note: "Press E near the garden blooms",
+      note: "Near the garden blooms",
     },
   },
   {
@@ -58,6 +62,7 @@ export const STAR_DEFS: readonly StarDef[] = [
     deed: {
       kind: "stand",
       need: 2.6,
+      action: "Wait",
       verb: "Wait quietly",
       note: "Stand still among the meadow flowers",
     },
@@ -73,6 +78,7 @@ export const STAR_DEFS: readonly StarDef[] = [
     deed: {
       kind: "bounce",
       need: 3,
+      action: "Hop",
       verb: "Bounce",
       note: "Hop three times in the grove",
     },
@@ -88,8 +94,9 @@ export const STAR_DEFS: readonly StarDef[] = [
     deed: {
       kind: "skip",
       need: 3,
+      action: "Skip",
       verb: "Skip a stone",
-      note: "Press E on the bridge",
+      note: "On the bridge over the pond",
     },
   },
   {
@@ -103,8 +110,9 @@ export const STAR_DEFS: readonly StarDef[] = [
     deed: {
       kind: "pat",
       need: 3,
+      action: "Pat",
       verb: "Pat the sand",
-      note: "Press E on the beach",
+      note: "On the warm beach sand",
     },
   },
   {
@@ -118,8 +126,9 @@ export const STAR_DEFS: readonly StarDef[] = [
     deed: {
       kind: "light",
       need: 3,
+      action: "Light",
       verb: "Light the lanterns",
-      note: "Press E beside the star tree",
+      note: "Beside the star tree",
     },
   },
 ];

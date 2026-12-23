@@ -12,6 +12,7 @@ const snapshot = (): SaveData => {
   const s = state();
   return {
     version: SAVE_VERSION,
+    started: s.started,
     stars: s.stars,
     collectedIds: s.collectedIds,
     inventory: s.inventory,
@@ -108,5 +109,11 @@ describe("game store berries and wardrobe", () => {
     );
     expect(migrated.unlocked).toEqual(["flower_crown", "glasses"]);
     expect(migrated.equipped).toEqual(["glasses"]);
+  });
+
+  it("remembers that the first-run tips are done", () => {
+    expect(state().started).toBe(false);
+    state().markStarted();
+    expect(state().started).toBe(true);
   });
 });

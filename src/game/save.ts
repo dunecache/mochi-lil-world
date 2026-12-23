@@ -14,6 +14,8 @@ export interface SaveSettings {
 
 export interface SaveData {
   version: number;
+  /** True once first-run tips have been passed (or inferred for older saves). */
+  started: boolean;
   stars: string[];
   collectedIds: string[];
   inventory: number;
@@ -29,6 +31,7 @@ export interface SaveData {
 export function defaultSave(): SaveData {
   return {
     version: SAVE_VERSION,
+    started: false,
     stars: [],
     collectedIds: [],
     inventory: 0,
@@ -75,6 +78,7 @@ export function migrateSave(persisted: unknown, _version: number): SaveData {
     : base.settings.quality;
 
   const lifetimeBerries = count(persisted.lifetimeBerries);
+  const pets = count(persisted.pets);
   const unlocked = [
     ...new Set([...accessories(persisted.unlocked), ...unlocksFor(lifetimeBerries)]),
   ];
@@ -84,6 +88,9 @@ export function migrateSave(persisted: unknown, _version: number): SaveData {
 
   return {
     version: SAVE_VERSION,
+    started:
+      persisted.started === true ||
+      (_version < 3 && (lifetimeBerries > 0 || pets > 0)),
     stars: sanitizeStars(persisted.stars),
     collectedIds: stringArray(persisted.collectedIds),
     inventory: count(persisted.inventory),
@@ -91,7 +98,7 @@ export function migrateSave(persisted: unknown, _version: number): SaveData {
     fedCount: count(persisted.fedCount),
     unlocked,
     equipped,
-    pets: count(persisted.pets),
+    pets,
     settings: {
       sound:
         typeof rawSettings.sound === "boolean"
