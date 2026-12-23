@@ -13,13 +13,13 @@ import { Effects } from './Effects'
 import { Explorer } from './Explorer'
 import { Boat, Butterflies, Clouds, Lights, Pollen, Puffs, Stars, Sunbeams } from './Life'
 import { Outfits } from './Outfits'
-import { NIGHT, stepEnvironment, sunPose } from '../game/environment'
+import { NIGHT, stepEnvironment, sunPose, tintForRegion } from '../game/environment'
 import { PALETTE, air, cloudMaterial, glowMaterial, islandClay, pondMaterial, seaMaterial, skyMaterial } from './materials'
 import { envLive, reducedMotion as calmMotion } from './envLive'
 import { Rain } from './Rain'
 import { JournalProbe } from './JournalProbe'
 import { zoneById } from './layout'
-import { nextStreamState, regionsToLoad, type StreamState } from './regions'
+import { nextStreamState, regionAt, regionsToLoad, type StreamState } from './regions'
 import { live, useIslandStore } from './useIslandStore'
 import { getWorld, type World } from './world'
 import { StarWorld, Tactile } from './StarWorld'
@@ -164,6 +164,7 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     }),
     [],
   )
+  const tintCurrent = useMemo(() => new THREE.Color('#FFFFFF'), [])
   useFrame((_, raw) => {
     const dt = Math.min(raw, 1 / 20)
     const env = envLive.state
@@ -200,6 +201,13 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     blend(cloud.uniforms.uShade.value, a.cloudShade, night.mid, n * 0.8)
     blend(cloud.uniforms.uHaze.value, a.haze, night.fog, n)
     if (scene.fog instanceof THREE.Fog) blend(scene.fog.color, a.fog, night.fog, n)
+    // Region atmosphere: lend the current region's tint to fog and haze.
+    const tintHex = tintForRegion(regionAt(live.x, live.z)?.id)
+    if (tintHex && scene.fog instanceof THREE.Fog) {
+      tintCurrent.lerp(c.setStyle(tintHex, THREE.SRGBColorSpace), 0.08)
+      scene.fog.color.lerp(tintCurrent, 0.18)
+      sky.uniforms.uHaze.value.lerp(tintCurrent, 0.12)
+    }
     c.setStyle(a.glow, THREE.SRGBColorSpace).multiplyScalar(1.22 + 0.28 * (warm.current / 6))
     view.glow.color.copy(c)
     c.setStyle(a.lamp, THREE.SRGBColorSpace).multiplyScalar(a.lampPower * (1 + n * 0.9))

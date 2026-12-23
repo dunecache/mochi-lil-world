@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createEnvironment, stepEnvironment, sunPose } from '../../src/game/environment'
+import { createEnvironment, stepEnvironment, sunPose, tintForRegion } from '../../src/game/environment'
 import { seeded } from '../../src/world/random'
 
 describe('environment cycle', () => {
@@ -27,6 +27,30 @@ describe('environment cycle', () => {
     expect(sawRain).toBe(true)
     expect(maxRain).toBeGreaterThan(0.5)
     expect(s.dayT).not.toBe(0.34)
+  })
+
+  it('breeze spells arrive without rain and push the wind up', () => {
+    let sawBreeze = false
+    for (let seed = 0; seed < 40 && !sawBreeze; seed++) {
+      const rng = seeded(seed)
+      const s = createEnvironment(0.34)
+      for (let t = 0; t < 400 && !sawBreeze; t++) {
+        stepEnvironment(s, 1, rng, { reducedMotion: false })
+        if (s.weather === 'breeze') {
+          sawBreeze = true
+          expect(s.rain).toBeLessThanOrEqual(0.05)
+          expect(s.wind).toBeGreaterThan(0.5)
+        }
+      }
+    }
+    expect(sawBreeze).toBe(true)
+  })
+
+  it('region tints exist for the grove and stars, null elsewhere', () => {
+    expect(tintForRegion('grove')).toBeTruthy()
+    expect(tintForRegion('stars')).toBeTruthy()
+    expect(tintForRegion('nowhere')).toBeNull()
+    expect(tintForRegion(null)).toBeNull()
   })
 
   it('reduced motion freezes the day and keeps rain at zero', () => {

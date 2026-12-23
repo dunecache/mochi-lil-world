@@ -6,7 +6,7 @@
  * what the weather *is*, never how it is drawn.
  */
 
-export type Weather = 'clear' | 'rain'
+export type Weather = 'clear' | 'breeze' | 'rain'
 
 export interface EnvironmentState {
   /** 0..1 through the day: 0.25 = 06:00 sunrise, 0.75 = 18:00 sunset. */
@@ -48,9 +48,22 @@ export function stepEnvironment(s: EnvironmentState, dt: number, rng: () => numb
   if (s.weather === 'clear') {
     s.rain = Math.max(0, s.rain - dt / 3)
     if (s.nextChangeIn <= 0 && !opts.reducedMotion) {
-      s.weather = 'rain'
-      s.weatherT = 45 + rng() * 45 // a shower lasts roughly a minute
+      if (rng() < 0.35) {
+        // A fresh breeze: no rain, but the grass/tall things sway harder.
+        s.weather = 'breeze'
+        s.weatherT = 30 + rng() * 30
+      } else {
+        s.weather = 'rain'
+        s.weatherT = 45 + rng() * 45 // a shower lasts roughly a minute
+      }
       s.nextChangeIn = s.weatherT
+    }
+  } else if (s.weather === 'breeze') {
+    s.rain = Math.max(0, s.rain - dt / 3)
+    s.weatherT -= dt
+    if (s.weatherT <= 0) {
+      s.weather = 'clear'
+      s.nextChangeIn = 90 + rng() * 150
     }
   } else {
     s.weatherT -= dt
@@ -63,7 +76,9 @@ export function stepEnvironment(s: EnvironmentState, dt: number, rng: () => numb
     }
   }
 
-  const gustTarget = 0.75 + 0.4 * Math.sin(s.clock * 0.13) + 0.25 * Math.sin(s.clock * 0.041 + 1.7) + s.rain * 0.9
+  const gustTarget =
+    (0.75 + 0.4 * Math.sin(s.clock * 0.13) + 0.25 * Math.sin(s.clock * 0.041 + 1.7) + s.rain * 0.9 + (s.weather === 'breeze' ? 1.1 : 0)) *
+    (opts.reducedMotion ? 0.35 : 1)
   s.wind += (gustTarget - s.wind) * Math.min(dt * 0.8, 1)
 }
 
@@ -86,6 +101,25 @@ export function sunPose(dayT: number): SunPose {
     nightness: 1 - smooth(-0.12, 0.14, elevation),
   }
 }
+
+/**
+ * Per-region atmosphere tint: a whisper of colour lent to the fog/haze when
+ * Mochi is inside a region, so each place feels a touch different (cool
+ * grove shade, lilac starlight, warm beach). Keyed by region id.
+ */
+export const REGION_TINTS: Record<string, string> = {
+  grove: '#9FD8B4',
+  stars: '#B79AE6',
+  beach: '#FFE0B0',
+  pond: '#A8E0E8',
+  meadow: '#FFD9E8',
+  garden: '#DFF3C8',
+  strawberry: '#FFC9C9',
+  cottage: '#FFE4C4',
+}
+
+export const tintForRegion = (regionId: string | null | undefined): string | null =>
+  regionId ? (REGION_TINTS[regionId] ?? null) : null
 
 /** Night palette the day sky blends toward (matches the dusk keys in lighting.ts). */
 export const NIGHT = {
