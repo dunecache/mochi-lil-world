@@ -258,7 +258,11 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     const e = eye.current
     const down = (ev: PointerEvent) => {
       fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
-      el.setPointerCapture(ev.pointerId)
+      try {
+        el.setPointerCapture(ev.pointerId)
+      } catch {
+        // Ignore synthetic/released pointer ids.
+      }
       e.dragging = true
     }
     const move = (ev: PointerEvent) => {
@@ -365,13 +369,18 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       input.plungeUntil = 0
       input.boostUntil = 0
     }
+    const onVisibility = () => {
+      if (document.hidden) clear()
+    }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', clear)
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', clear)
+      document.removeEventListener('visibilitychange', onVisibility)
       clear()
     }
   }, [])

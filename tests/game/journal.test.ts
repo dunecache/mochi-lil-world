@@ -3,6 +3,7 @@ import { COLLECTIBLE_ENTRIES, CREATURE_ENTRIES, OCEAN_BIOME_ENTRIES, POI_DEFS, c
 import { CREATURE_DEFS } from '../../src/game/creatures'
 import { biomeAt } from '../../src/world/layout'
 import { inOcean } from '../../src/world/ocean'
+import { WATER_VOLUMES } from '../../src/world/water'
 
 describe('journal definitions', () => {
   it('every creature kind in the world has a journal entry', () => {
@@ -28,5 +29,19 @@ describe('journal definitions', () => {
   it('countDiscovered counts only listed ids', () => {
     expect(countDiscovered(['a', 'x', 'b'], ['a', 'b', 'c'])).toBe(2)
     expect(countDiscovered([], ['a'])).toBe(0)
+  })
+
+  it('every discovery declared on WATER_VOLUMES matches a real journal entry', () => {
+    const valid = new Set([
+      ...CREATURE_ENTRIES.map((e) => e.id),
+      ...OCEAN_BIOME_ENTRIES.map((e) => e.id),
+      ...POI_DEFS.map((e) => e.id),
+      ...COLLECTIBLE_ENTRIES.map((e) => e.id),
+    ])
+    for (const vol of WATER_VOLUMES) {
+      for (const id of vol.discoveries) {
+        expect(valid.has(id), `${vol.id} discovery '${id}' exists in journal`).toBe(true)
+      }
+    }
   })
 })

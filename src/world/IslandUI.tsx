@@ -30,6 +30,14 @@ const COLOURS: Record<ZoneId, string> = {
   'whispering-meadow': '#C6D94E', 'mushroom-forest': '#5FA88A', 'crystal-creek': '#6FC3D9', 'hidden-blue': '#5B8FE8', 'ancient-hollow': '#9AA8B8',
 }
 
+function safePointerCapture(ev: Press<HTMLElement>) {
+  try {
+    ev.currentTarget.setPointerCapture(ev.pointerId)
+  } catch {
+    // Ignore synthetic or already-released pointers on touch/hybrid browsers.
+  }
+}
+
 function useTouchDevice() {
   const [touch, setTouch] = useState(
     () =>
@@ -1258,7 +1266,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
                       aria-label="Glide boost"
                       onPointerDown={(ev) => {
                         ev.stopPropagation()
-                        ev.currentTarget.setPointerCapture(ev.pointerId)
+                        safePointerCapture(ev)
                         input.glide = true
                         input.boostUntil = Math.max(input.boostUntil, performance.now() + 420)
                       }}
@@ -1266,6 +1274,9 @@ export function IslandUI({ grown }: { grown: boolean }) {
                         input.glide = false
                       }}
                       onPointerCancel={() => {
+                        input.glide = false
+                      }}
+                      onLostPointerCapture={() => {
                         input.glide = false
                       }}
                       className="key size-[64px] touch-none select-none rounded-full! font-display text-[13px] font-semibold [--edge:#3A8C7D] [--face:#B8F7E6] [--rim:#4CA696]"
@@ -1279,7 +1290,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
                           aria-label="Rise toward surface"
                           onPointerDown={(ev) => {
                             ev.stopPropagation()
-                            ev.currentTarget.setPointerCapture(ev.pointerId)
+                            safePointerCapture(ev)
                             input.ascend = true
                             input.descend = false
                             input.plungeUntil = 0
@@ -1288,6 +1299,9 @@ export function IslandUI({ grown }: { grown: boolean }) {
                             input.ascend = false
                           }}
                           onPointerCancel={() => {
+                            input.ascend = false
+                          }}
+                          onLostPointerCapture={() => {
                             input.ascend = false
                           }}
                           className="key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#4E8CA3] [--face:#C8F0FA] [--rim:#5EA0B8]"
@@ -1303,7 +1317,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
                         aria-label={diving ? 'Dive deeper' : 'Dive underwater'}
                         onPointerDown={(ev) => {
                           ev.stopPropagation()
-                          ev.currentTarget.setPointerCapture(ev.pointerId)
+                          safePointerCapture(ev)
                           input.descend = true
                           input.ascend = false
                           if (!diving) input.plungeUntil = performance.now() + 520
@@ -1312,6 +1326,9 @@ export function IslandUI({ grown }: { grown: boolean }) {
                           input.descend = false
                         }}
                         onPointerCancel={() => {
+                          input.descend = false
+                        }}
+                        onLostPointerCapture={() => {
                           input.descend = false
                         }}
                         className={

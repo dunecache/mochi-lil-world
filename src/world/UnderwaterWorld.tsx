@@ -9,20 +9,14 @@ import { useJournalStore } from '../store/useJournalStore'
 import { fx } from './fx'
 import { air, halo, islandClay } from './materials'
 import { seeded } from './random'
-import { UNDERWATER_LANDMARK_BY_ID, buildUnderwaterGeometries } from './underwater'
+import {
+  SLIPSTREAM_RINGS,
+  SLIPSTREAM_RING_RADIUS,
+  UNDERWATER_LANDMARK_BY_ID,
+  buildUnderwaterGeometries,
+} from './underwater'
 import { input, live, useIslandStore } from './useIslandStore'
 import { LAGOON_BASIN, waterFloorAt } from './water'
-
-/** Scenic golden-aqua Slipstream Bubble Rings guiding Mochi from the Beach into all 5 ocean biomes. */
-const SLIPSTREAM_RINGS: readonly { at: readonly [number, number, number]; yaw: number }[] = [
-  { at: [35.0, -1.6, 55.0], yaw: 0.25 },
-  { at: [28.0, -3.2, 74.0], yaw: 0.1 },
-  { at: [4.0, -4.8, 96.0], yaw: -0.55 },
-  { at: [-20.0, -6.5, 114.0], yaw: -0.2 },
-  { at: [38.0, -8.5, 126.0], yaw: 0.35 },
-  { at: [-8.0, -11.5, 154.0], yaw: -0.3 },
-  { at: [18.0, -17.0, 190.0], yaw: 0.15 },
-]
 
 /**
  * Interactive glowing Bubble Current Rings: swim through any ring for a joyful
@@ -33,7 +27,7 @@ function SlipstreamRings() {
   const meshRef = useRef<THREE.InstancedMesh>(null)
   const cooldownRef = useRef<Float32Array>(new Float32Array(SLIPSTREAM_RINGS.length))
   const dummy = useMemo(() => new THREE.Object3D(), [])
-  const geo = useMemo(() => new THREE.TorusGeometry(1.75, 0.13, 8, 22), [])
+  const geo = useMemo(() => new THREE.TorusGeometry(SLIPSTREAM_RING_RADIUS, 0.13, 8, 22), [])
   const mat = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
