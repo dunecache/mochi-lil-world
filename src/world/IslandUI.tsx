@@ -1251,56 +1251,78 @@ export function IslandUI({ grown }: { grown: boolean }) {
               )}
               {touch &&
                 (swimming ? (
-                  <div className="flex flex-col items-end gap-2.5">
-                    {diving && (
-                      <button
-                        type="button"
-                        aria-label="Rise toward surface"
-                        onPointerDown={(ev) => {
-                          ev.stopPropagation()
-                          ev.currentTarget.setPointerCapture(ev.pointerId)
-                          input.ascend = true
-                          input.descend = false
-                          input.plungeUntil = 0
-                        }}
-                        onPointerUp={() => {
-                          input.ascend = false
-                        }}
-                        onPointerCancel={() => {
-                          input.ascend = false
-                        }}
-                        className="key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#4E8CA3] [--face:#C8F0FA] [--rim:#5EA0B8]"
-                      >
-                        ▲ Rise
-                      </button>
-                    )}
-                    {/* Keep one persistent Dive button mounted across Surface -> Diving transitions
-                        so mobile pointer capture never cancels when Mochi slips beneath the waves. */}
+                  <div className="flex items-end gap-2.5">
                     <button
-                      key="mobile-dive-btn"
+                      key="mobile-glide-btn"
                       type="button"
-                      aria-label={diving ? 'Dive deeper' : 'Dive underwater'}
+                      aria-label="Glide boost"
                       onPointerDown={(ev) => {
                         ev.stopPropagation()
                         ev.currentTarget.setPointerCapture(ev.pointerId)
-                        input.descend = true
-                        input.ascend = false
-                        if (!diving) input.plungeUntil = performance.now() + 520
+                        input.glide = true
+                        input.boostUntil = Math.max(input.boostUntil, performance.now() + 420)
                       }}
                       onPointerUp={() => {
-                        input.descend = false
+                        input.glide = false
                       }}
                       onPointerCancel={() => {
-                        input.descend = false
+                        input.glide = false
                       }}
-                      className={
-                        diving
-                          ? 'key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#3A6E8C] [--face:#9CD7EB] [--rim:#4A82A0]'
-                          : 'key size-[72px] touch-none select-none rounded-full! font-display text-[15px] font-semibold [--edge:#6CAFC4] [--face:#D9F4FA] [--rim:#7BBDD1]'
-                      }
+                      className="key size-[64px] touch-none select-none rounded-full! font-display text-[13px] font-semibold [--edge:#3A8C7D] [--face:#B8F7E6] [--rim:#4CA696]"
                     >
-                      {diving ? '▼ Dive' : 'Dive'}
+                      ⚡ Glide
                     </button>
+                    <div className="flex flex-col items-end gap-2.5">
+                      {diving && (
+                        <button
+                          type="button"
+                          aria-label="Rise toward surface"
+                          onPointerDown={(ev) => {
+                            ev.stopPropagation()
+                            ev.currentTarget.setPointerCapture(ev.pointerId)
+                            input.ascend = true
+                            input.descend = false
+                            input.plungeUntil = 0
+                          }}
+                          onPointerUp={() => {
+                            input.ascend = false
+                          }}
+                          onPointerCancel={() => {
+                            input.ascend = false
+                          }}
+                          className="key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#4E8CA3] [--face:#C8F0FA] [--rim:#5EA0B8]"
+                        >
+                          ▲ Rise
+                        </button>
+                      )}
+                      {/* Keep one persistent Dive button mounted across Surface -> Diving transitions
+                          so mobile pointer capture never cancels when Mochi slips beneath the waves. */}
+                      <button
+                        key="mobile-dive-btn"
+                        type="button"
+                        aria-label={diving ? 'Dive deeper' : 'Dive underwater'}
+                        onPointerDown={(ev) => {
+                          ev.stopPropagation()
+                          ev.currentTarget.setPointerCapture(ev.pointerId)
+                          input.descend = true
+                          input.ascend = false
+                          if (!diving) input.plungeUntil = performance.now() + 520
+                        }}
+                        onPointerUp={() => {
+                          input.descend = false
+                        }}
+                        onPointerCancel={() => {
+                          input.descend = false
+                        }}
+                        className={
+                          diving
+                            ? 'key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#3A6E8C] [--face:#9CD7EB] [--rim:#4A82A0]'
+                            : 'key size-[72px] touch-none select-none rounded-full! font-display text-[15px] font-semibold [--edge:#6CAFC4] [--face:#D9F4FA] [--rim:#7BBDD1]'
+                        }
+                      >
+                        {diving ? '▼ Dive' : 'Dive'}
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <button type="button" onPointerDown={() => (input.hop = true)} className="key size-[72px] rounded-full! font-display text-[17px] font-semibold">

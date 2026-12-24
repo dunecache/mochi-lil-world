@@ -66,6 +66,9 @@ describe('creature behaviour', () => {
         'manta-ray',
         'glow-jelly',
         'lantern-fish',
+        'dolphin',
+        'starlight-whale',
+        'octopus',
       ]),
     )
 

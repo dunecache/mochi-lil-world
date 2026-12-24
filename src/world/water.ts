@@ -237,11 +237,11 @@ export const WATER_VOLUMES: readonly WaterVolume[] = [
       [35.2, 31.0],
     ],
     environment: {
-      fogColor: '#5EC0D6',
-      fogNear: 4.5,
-      fogFar: 34,
-      tintHex: '#9CE3F2',
-      bedTone: ['#D4B888', '#EFE0BA'],
+      fogColor: '#6EE2F2',
+      fogNear: 15,
+      fogFar: 78,
+      tintHex: '#AEF0FA',
+      bedTone: ['#E2CCA0', '#F8ECCB'],
     },
     population: {
       fishSpecies: 'lagoon',
@@ -268,11 +268,11 @@ export const WATER_VOLUMES: readonly WaterVolume[] = [
       [20.0, 38.0],
     ],
     environment: {
-      fogColor: '#419FB0',
-      fogNear: 3.5,
-      fogFar: 32,
-      tintHex: '#7AD3E0',
-      bedTone: ['#C5AE82', '#E5D3AB'],
+      fogColor: '#5CD8EA',
+      fogNear: 14,
+      fogFar: 76,
+      tintHex: '#96E8F5',
+      bedTone: ['#DAC599', '#F5E7C4'],
     },
     population: {
       fishSpecies: 'lagoon',

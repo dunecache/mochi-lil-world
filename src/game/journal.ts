@@ -45,6 +45,9 @@ export const CREATURE_ENTRIES: JournalEntry[] = [
   { id: 'creature-manta-ray', title: 'Blue canyon manta', blurb: 'A broad-winged sapphire manta ray banking smoothly over the kelp canopy and Blue Canyon’s stone bridge.' },
   { id: 'creature-glow-jelly', title: 'Cavern glow-jelly', blurb: 'A pulsing lavender-aqua jellyfish drifting like a tiny floating lantern beneath the vaulted Luminous Caverns.' },
   { id: 'creature-lantern-fish', title: 'Abyssal lantern fish', blurb: 'A velvet-indigo deep swimmer carrying a tiny warm golden brow-light through the canyon rift and Forgotten Depths.' },
+  { id: 'creature-dolphin', title: 'Sunlit dolphin', blurb: 'A playful sky-blue dolphin that weaves joyful arcs from the Beach lagoon through Sunlit Coral Reef and chirps when Mochi swims beside it.' },
+  { id: 'creature-octopus', title: 'Coral octopus', blurb: 'A cheerful pastel peach-and-lavender octopus bobbing gently among giant shells, coral arches, and luminous grottoes.' },
+  { id: 'creature-starlight-whale', title: 'Starlight whale', blurb: 'A gentle giant painted in twilight sapphire and glowing stardust speckles, gliding serenely over the Blue Canyon and Forgotten Depths.' },
 ]
 
 export interface PoiDef extends JournalEntry {

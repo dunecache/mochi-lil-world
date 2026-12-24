@@ -23,6 +23,9 @@ export type CreatureKind =
   | 'manta-ray'
   | 'glow-jelly'
   | 'lantern-fish'
+  | 'dolphin'
+  | 'starlight-whale'
+  | 'octopus'
 export type CreatureState = 'idle' | 'wander' | 'eat' | 'sleep' | 'react'
 
 export const isFishCreature = (kind: CreatureKind) =>
@@ -38,14 +41,20 @@ export const isAquaticCreature = (kind: CreatureKind) =>
   kind === 'sea-turtle' ||
   kind === 'seahorse' ||
   kind === 'manta-ray' ||
-  kind === 'glow-jelly'
+  kind === 'glow-jelly' ||
+  kind === 'dolphin' ||
+  kind === 'starlight-whale' ||
+  kind === 'octopus'
 
 export const isCalmCreature = (kind: CreatureKind) =>
   kind === 'bird' ||
   kind === 'sea-turtle' ||
   kind === 'manta-ray' ||
   kind === 'glow-jelly' ||
-  kind === 'seahorse'
+  kind === 'seahorse' ||
+  kind === 'dolphin' ||
+  kind === 'starlight-whale' ||
+  kind === 'octopus'
 
 export interface CreatureDef {
   id: string
@@ -189,13 +198,17 @@ export function stepCreature(sim: CreatureSim, def: CreatureDef, dt: number, rng
         return
       }
       const turnRate =
-        def.kind === 'sea-turtle' || def.kind === 'manta-ray'
-          ? 2.2
-          : def.kind === 'glow-jelly' || def.kind === 'seahorse'
-            ? 2.8
-            : isFishCreature(def.kind)
-              ? 5.2
-              : 6
+        def.kind === 'starlight-whale'
+          ? 0.9
+          : def.kind === 'sea-turtle' || def.kind === 'manta-ray'
+            ? 2.2
+            : def.kind === 'dolphin'
+              ? 3.8
+              : def.kind === 'glow-jelly' || def.kind === 'seahorse' || def.kind === 'octopus'
+                ? 2.8
+                : isFishCreature(def.kind)
+                  ? 5.2
+                  : 6
       sim.heading = turnToward(sim.heading, Math.atan2(dx, dz), dt * turnRate)
       sim.x += Math.sin(sim.heading) * def.speed * dt
       sim.z += Math.cos(sim.heading) * def.speed * dt
@@ -335,4 +348,43 @@ export const CREATURE_DEFS: CreatureDef[] = [
   { id: 'lantern-fish-6', kind: 'lantern-fish', home: [24, 212], range: 9.5, speed: 1.04, depth: 25.5 },
   { id: 'lantern-fish-7', kind: 'lantern-fish', home: [12, 198], range: 8.5, speed: 0.95, depth: 22.8 },
   { id: 'lantern-fish-8', kind: 'lantern-fish', home: [34, 210], range: 9, speed: 1.0, depth: 25.0 },
+  // --- Lush additional schools & charismatic wholesome sea friends -----------------
+  // Extra coastal & Sunlit Reef vibrant fish schools
+  { id: 'sea-edge-fish-5', kind: 'reef-fish', home: [45.0, 28.0], range: 5.0, speed: 1.35, depth: 0.85 },
+  { id: 'sea-edge-fish-6', kind: 'reef-fish', home: [41.0, 34.0], range: 5.0, speed: 1.32, depth: 0.95 },
+  { id: 'reef-fish-9', kind: 'reef-fish', home: [36, 60], range: 8, speed: 1.45, depth: 2.6 },
+  { id: 'reef-fish-10', kind: 'reef-fish', home: [30, 68], range: 8, speed: 1.42, depth: 3.1 },
+  { id: 'reef-fish-11', kind: 'reef-fish', home: [19, 74], range: 7.5, speed: 1.46, depth: 3.4 },
+  { id: 'reef-fish-12', kind: 'reef-fish', home: [33, 76], range: 8, speed: 1.4, depth: 3.7 },
+  { id: 'reef-fish-13', kind: 'reef-fish', home: [26, 86], range: 9, speed: 1.5, depth: 4.5 },
+  { id: 'reef-fish-14', kind: 'reef-fish', home: [14, 82], range: 8, speed: 1.44, depth: 4.1 },
+  // Extra Kelp seahorses & manta rays
+  { id: 'seahorse-7', kind: 'seahorse', home: [-20, 106], range: 6.5, speed: 0.5, depth: 6.2 },
+  { id: 'seahorse-8', kind: 'seahorse', home: [-26, 118], range: 7, speed: 0.48, depth: 7.4 },
+  { id: 'manta-reef', kind: 'manta-ray', home: [24, 92], range: 12, speed: 1.05, depth: 4.8 },
+  { id: 'manta-canyon-3', kind: 'manta-ray', home: [38, 128], range: 13, speed: 1.12, depth: 8.5 },
+  // Extra bioluminescent jellies & lantern fireflies
+  { id: 'glow-jelly-8', kind: 'glow-jelly', home: [-12, 152], range: 7.5, speed: 0.4, depth: 12.0 },
+  { id: 'glow-jelly-9', kind: 'glow-jelly', home: [-20, 164], range: 7.5, speed: 0.42, depth: 14.5 },
+  { id: 'glow-jelly-10', kind: 'glow-jelly', home: [22, 198], range: 8, speed: 0.39, depth: 20.0 },
+  { id: 'glow-jelly-11', kind: 'glow-jelly', home: [30, 206], range: 8, speed: 0.41, depth: 21.5 },
+  { id: 'lantern-fish-9', kind: 'lantern-fish', home: [44, 136], range: 8, speed: 1.02, depth: 15.5 },
+  { id: 'lantern-fish-10', kind: 'lantern-fish', home: [24, 202], range: 10, speed: 0.99, depth: 23.8 },
+  // Playful Baby Dolphins arcing joyfully from the Lagoon into Sunlit Reef & Blue Canyon
+  { id: 'dolphin-lagoon-1', kind: 'dolphin', home: [36, 54], range: 8.5, speed: 2.15, depth: 1.35 },
+  { id: 'dolphin-reef-1', kind: 'dolphin', home: [28, 76], range: 11.0, speed: 2.25, depth: 2.6 },
+  { id: 'dolphin-reef-2', kind: 'dolphin', home: [22, 86], range: 10.5, speed: 2.2, depth: 3.1 },
+  { id: 'dolphin-kelp-1', kind: 'dolphin', home: [-12, 102], range: 11.5, speed: 2.1, depth: 4.5 },
+  { id: 'dolphin-canyon-1', kind: 'dolphin', home: [42, 130], range: 12.5, speed: 2.3, depth: 6.8 },
+  // Cozy Coral Octopuses bobbing gently near pearl beds & reefs
+  { id: 'octopus-lagoon', kind: 'octopus', home: [29.5, 46.0], range: 3.2, speed: 0.58, depth: 1.6 },
+  { id: 'octopus-reef-1', kind: 'octopus', home: [26.0, 82.0], range: 4.5, speed: 0.62, depth: 4.2 },
+  { id: 'octopus-reef-2', kind: 'octopus', home: [15.0, 77.5], range: 4.2, speed: 0.6, depth: 3.8 },
+  { id: 'octopus-kelp', kind: 'octopus', home: [-24.0, 113.0], range: 4.8, speed: 0.56, depth: 8.2 },
+  { id: 'octopus-caverns', kind: 'octopus', home: [-17.0, 166.0], range: 5.0, speed: 0.55, depth: 16.5 },
+  { id: 'octopus-depths', kind: 'octopus', home: [24.0, 203.0], range: 5.5, speed: 0.54, depth: 24.5 },
+  // Gentle Giant Starlight Whales gliding serenely overhead in the deeper ocean biomes
+  { id: 'starlight-whale-canyon', kind: 'starlight-whale', home: [44, 136], range: 16, speed: 0.92, depth: 7.5 },
+  { id: 'starlight-whale-caverns', kind: 'starlight-whale', home: [-14, 152], range: 15, speed: 0.85, depth: 9.8 },
+  { id: 'starlight-whale-depths', kind: 'starlight-whale', home: [26, 202], range: 18, speed: 0.88, depth: 15.5 },
 ]
