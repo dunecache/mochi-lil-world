@@ -62,6 +62,25 @@ describe('ocean geography & five streamed biomes', () => {
         expect(w.depth).toBeGreaterThan(1.2)
       }
     }
+    // Swimming straight out from Beach / Sea Edge reaches Sunlit Reef with zero invisible walls.
+    const beachWaypoints: readonly [number, number][] = [
+      [48, 25],
+      [49, 36],
+      [44, 52],
+      oceanBiomeById['sunlit-reef'].center,
+    ]
+    for (let seg = 0; seg < beachWaypoints.length - 1; seg++) {
+      const [ax, az] = beachWaypoints[seg]
+      const [bx, bz] = beachWaypoints[seg + 1]
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16
+        const x = ax + (bx - ax) * t
+        const z = az + (bz - az) * t
+        const w = waterAt(x, z)
+        expect(w.inVolume, `beach-to-reef seg ${seg} step ${i} at (${x.toFixed(1)}, ${z.toFixed(1)})`).toBe(true)
+        expect(w.depth).toBeGreaterThan(1.2)
+      }
+    }
     // Keeps Hidden Blue biome disc dry/separate from open ocean.
     expect(inOcean(82, 58)).toBe(false)
   })

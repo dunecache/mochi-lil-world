@@ -72,11 +72,11 @@ const { sin, cos, atan2, hypot, min } = Math
 const creekDisc = BIOMES.find((b) => b.id === 'crystal-creek')!
 const hiddenDisc = BIOMES.find((b) => b.id === 'hidden-blue')!
 
-// Angle bounds for the two coastal water volumes along the SE beach & dock.
-export const SEA_EDGE_THETA_MIN = 0.30 // ~17° (south of lighthouse rocks)
+// Angle bounds for the two coastal water volumes along the SE beach, dock & southern cove.
+export const SEA_EDGE_THETA_MIN = 0.16 // ~9° (east lighthouse shore & sandy beach)
 export const SEA_EDGE_THETA_MAX = 0.75 // ~43° (joins Lagoon seamlessly)
 export const LAGOON_THETA_MIN = SEA_EDGE_THETA_MAX
-export const LAGOON_THETA_MAX = 1.36 // ~78° (west of dock cove)
+export const LAGOON_THETA_MAX = 1.65 // ~95° (south & west of dock cove)
 
 /** Center of the deeper sheltered Lagoon basin (for the Sunken Rowboat). */
 export const LAGOON_BASIN: XZ = [34.5, 48.5]
@@ -95,13 +95,13 @@ export function coastalFloor(x: number, z: number): number {
   const base = terrain(x, z)
   const outDist = r - sh
   const ripples = 0.12 * sin(x * 0.38 + 0.6) * cos(z * 0.34 - 0.5)
-  // Gentle shallow shelf (~-1.45 m) across Sea Edge, deepening into the Lagoon basin (~-3.05 m).
-  const shelf = -1.45 + ripples
+  // Smoothly divable sandy shelf (~-1.95 m) across Sea Edge, deepening into the Lagoon basin (~-3.25 m).
+  const shelf = -1.95 + ripples
   const basinDist = hypot(x - LAGOON_BASIN[0], z - LAGOON_BASIN[1])
-  const lagoonBowl = -1.65 * (1 - smooth(2.5, 13.5, basinDist)) * smooth(0.68, 0.84, theta)
-  const outerRise = 0.45 * smooth(R + 11, R + 18, r)
+  const lagoonBowl = -1.35 * (1 - smooth(2.5, 13.5, basinDist)) * smooth(0.68, 0.84, theta)
+  const outerRise = 0.35 * smooth(R + 12, R + 19, r)
   const deep = shelf + lagoonBowl + outerRise
-  const t = smooth(0, 6.5, outDist)
+  const t = smooth(0, 5.5, outDist)
   return mix(base, min(base, deep), t)
 }
 
@@ -244,11 +244,12 @@ export const WATER_VOLUMES: readonly WaterVolume[] = [
       bedTone: ['#D4B888', '#EFE0BA'],
     },
     population: {
-      fishSpecies: null,
-      fishCount: { low: 0, medium: 0, high: 0 },
+      fishSpecies: 'lagoon',
+      fishCount: { low: 4, medium: 6, high: 8 },
+      hasTurtle: true,
     },
-    discoveries: [],
-    contains: (x, z) => inCoastalArc(x, z, SEA_EDGE_THETA_MIN, SEA_EDGE_THETA_MAX, 10.5),
+    discoveries: ['creature-lagoon-fish', 'creature-turtle'],
+    contains: (x, z) => inCoastalArc(x, z, SEA_EDGE_THETA_MIN, SEA_EDGE_THETA_MAX, 14.5),
     floorY: coastalFloor,
   },
   {

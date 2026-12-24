@@ -30,6 +30,21 @@ const COLOURS: Record<ZoneId, string> = {
   'whispering-meadow': '#C6D94E', 'mushroom-forest': '#5FA88A', 'crystal-creek': '#6FC3D9', 'hidden-blue': '#5B8FE8', 'ancient-hollow': '#9AA8B8',
 }
 
+function useTouchDevice() {
+  const [touch, setTouch] = useState(
+    () =>
+      window.matchMedia('(pointer: coarse)').matches ||
+      (typeof navigator !== 'undefined' && (navigator.maxTouchPoints ?? 0) > 0),
+  )
+  useEffect(() => {
+    if (touch) return
+    const onTouch = () => setTouch(true)
+    window.addEventListener('touchstart', onTouch, { passive: true, once: true })
+    return () => window.removeEventListener('touchstart', onTouch)
+  }, [touch])
+  return touch
+}
+
 /** One small picture per place, drawn in the same soft shapes as the island. */
 function ZoneIcon({ id, className }: { id: ZoneId; className?: string }) {
   const art: Record<ZoneId, ReactNode> = {
@@ -498,7 +513,7 @@ function StarCard({ id, onClose }: { id: StarId; onClose: () => void }) {
   const def = STAR_BY_ID[id]
   const count = useGameStore((s) => starCount(s.stars))
   const openBook = useIslandStore((s) => s.openStarBook)
-  const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
+  const touch = useTouchDevice()
   const close = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     close.current?.focus()
@@ -607,7 +622,7 @@ function StarBook({ onClose }: { onClose: () => void }) {
 
 function SpotAction() {
   const [id, setId] = useState<StarId | null>(null)
-  const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
+  const touch = useTouchDevice()
   const mode = useIslandStore((s) => s.mode)
   useEffect(() => {
     let current: StarId | null = null
@@ -939,7 +954,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
       ...COLLECTIBLE_ENTRIES.map((e) => e.id),
     ])
   const journalTotal = ZONES.length + OCEAN_BIOME_ENTRIES.length + CREATURE_ENTRIES.length + POI_DEFS.length + COLLECTIBLE_ENTRIES.length
-  const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
+  const touch = useTouchDevice()
   const [tip, setTip] = useState<Tip>(() => (useIslandStore.getState().moved ? null : 'move'))
   const walking = mode === 'walk'
   const rail = useRef<HTMLDivElement>(null)
@@ -1236,8 +1251,8 @@ export function IslandUI({ grown }: { grown: boolean }) {
               )}
               {touch &&
                 (swimming ? (
-                  diving ? (
-                    <div className="flex flex-col items-end gap-2.5">
+                  <div className="flex flex-col items-end gap-2.5">
+                    {diving && (
                       <button
                         type="button"
                         aria-label="Rise toward surface"
@@ -1246,6 +1261,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
                           ev.currentTarget.setPointerCapture(ev.pointerId)
                           input.ascend = true
                           input.descend = false
+                          input.plungeUntil = 0
                         }}
                         onPointerUp={() => {
                           input.ascend = false
@@ -1257,34 +1273,19 @@ export function IslandUI({ grown }: { grown: boolean }) {
                       >
                         ▲ Rise
                       </button>
-                      <button
-                        type="button"
-                        aria-label="Dive deeper"
-                        onPointerDown={(ev) => {
-                          ev.stopPropagation()
-                          ev.currentTarget.setPointerCapture(ev.pointerId)
-                          input.descend = true
-                          input.ascend = false
-                        }}
-                        onPointerUp={() => {
-                          input.descend = false
-                        }}
-                        onPointerCancel={() => {
-                          input.descend = false
-                        }}
-                        className="key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#3A6E8C] [--face:#9CD7EB] [--rim:#4A82A0]"
-                      >
-                        ▼ Dive
-                      </button>
-                    </div>
-                  ) : (
+                    )}
+                    {/* Keep one persistent Dive button mounted across Surface -> Diving transitions
+                        so mobile pointer capture never cancels when Mochi slips beneath the waves. */}
                     <button
+                      key="mobile-dive-btn"
                       type="button"
-                      aria-label="Dive underwater"
+                      aria-label={diving ? 'Dive deeper' : 'Dive underwater'}
                       onPointerDown={(ev) => {
                         ev.stopPropagation()
                         ev.currentTarget.setPointerCapture(ev.pointerId)
                         input.descend = true
+                        input.ascend = false
+                        if (!diving) input.plungeUntil = performance.now() + 520
                       }}
                       onPointerUp={() => {
                         input.descend = false
@@ -1292,11 +1293,15 @@ export function IslandUI({ grown }: { grown: boolean }) {
                       onPointerCancel={() => {
                         input.descend = false
                       }}
-                      className="key size-[72px] touch-none select-none rounded-full! font-display text-[15px] font-semibold [--edge:#6CAFC4] [--face:#D9F4FA] [--rim:#7BBDD1]"
+                      className={
+                        diving
+                          ? 'key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#3A6E8C] [--face:#9CD7EB] [--rim:#4A82A0]'
+                          : 'key size-[72px] touch-none select-none rounded-full! font-display text-[15px] font-semibold [--edge:#6CAFC4] [--face:#D9F4FA] [--rim:#7BBDD1]'
+                      }
                     >
-                      Dive
+                      {diving ? '▼ Dive' : 'Dive'}
                     </button>
-                  )
+                  </div>
                 ) : (
                   <button type="button" onPointerDown={() => (input.hop = true)} className="key size-[72px] rounded-full! font-display text-[17px] font-semibold">
                     Hop

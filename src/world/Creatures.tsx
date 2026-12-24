@@ -215,7 +215,8 @@ const groundY = (def: CreatureDef, x: number, z: number, phase: number) => {
 
 /** One InstancedMesh per species; matrices recomputed from the shared behaviour sim. */
 export function Creatures() {
-  const material = useMemo(() => islandClay({}), [])
+  // yields: false so swimming right beside fish, turtles, and rabbits never dissolves them.
+  const material = useMemo(() => islandClay({ yields: false }), [])
   const glowMaterial = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }), [])
   const species = useMemo(() => {
     const rng = seeded(77)
@@ -248,10 +249,10 @@ export function Creatures() {
     return entries
   }, [material, glowMaterial])
   const simAcc = useRef(new Float32Array(CREATURE_DEFS.length))
-  // Quality-dependent creature populations: Low draws ~55%, Medium ~85%, High 100%.
+  // Quality-dependent creature populations: Low draws ~75%, Medium ~90%, High 100%.
   const level = useQualityStore((s) => s.level)
   useEffect(() => {
-    const share = level === 'low' ? 0.55 : level === 'medium' ? 0.85 : 1
+    const share = level === 'low' ? 0.75 : level === 'medium' ? 0.9 : 1
     for (const entry of species) entry.mesh.count = Math.max(1, Math.ceil(entry.defs.length * share))
   }, [level, species])
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3() }), [])
@@ -302,6 +303,21 @@ export function Creatures() {
         let roll = 0
         let yaw = sim.heading
         let scaleY = 1
+        // Storybook scale multiplier so underwater creatures read clearly from the follow camera.
+        const baseScale =
+          def.kind === 'seahorse'
+            ? 1.85
+            : def.kind === 'lantern-fish'
+              ? 1.65
+              : def.kind === 'glow-jelly'
+                ? 1.55
+                : isFishCreature(def.kind)
+                  ? 1.6
+                  : def.kind === 'sea-turtle'
+                    ? 1.35
+                    : def.kind === 'manta-ray'
+                      ? 1.3
+                      : 1
         if (def.kind === 'rabbit') {
           if (moving) y += Math.abs(Math.sin(sim.phase * 9)) * 0.16
           if (sim.state === 'eat') { pitch = 0.45 }
@@ -338,7 +354,11 @@ export function Creatures() {
         }
         tmp.e.set(pitch, yaw, roll, 'YXZ')
         tmp.q.setFromEuler(tmp.e)
-        tmp.m.compose(tmp.p.set(sim.x, y, sim.z), tmp.q, tmp.s.set(1, scaleY, 1))
+        tmp.m.compose(
+          tmp.p.set(sim.x, y, sim.z),
+          tmp.q,
+          tmp.s.set(baseScale, baseScale * scaleY, baseScale),
+        )
         entry.mesh.setMatrixAt(i, tmp.m)
       })
       entry.mesh.instanceMatrix.needsUpdate = true

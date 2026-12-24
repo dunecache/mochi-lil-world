@@ -4,7 +4,6 @@ import * as THREE from 'three'
 import { mochiAudio } from '../audio/mochi'
 import { PEARL_PICK_RADIUS, PEARL_SPOTS } from '../game/pearls'
 import { srgb } from '../lib/clay'
-import { useQualityStore } from '../quality/store'
 import { useGameStore } from '../store'
 import { useJournalStore } from '../store/useJournalStore'
 import { fx } from './fx'
@@ -225,7 +224,6 @@ function UnderwaterAtmosphere() {
  * plus the five collectible underwater pearls and gentle underwater sunbeams.
  */
 export function UnderwaterWorld() {
-  const level = useQualityStore((s) => s.level)
   const geo = useMemo(() => buildUnderwaterGeometries(), [])
   const mat = useMemo(() => {
     const landmarkMat = islandClay({ yields: false })
@@ -248,9 +246,9 @@ export function UnderwaterWorld() {
   return (
     <group name="underwater-environments">
       <mesh geometry={geo.landmarks} material={mat.landmarkMat} receiveShadow />
-      {level !== 'low' && <mesh geometry={geo.flora} material={mat.floraMat} />}
+      <mesh geometry={geo.flora} material={mat.floraMat} />
       <mesh geometry={geo.glow} material={mat.glowMat} />
-      {level !== 'low' && <UnderwaterAtmosphere />}
+      <UnderwaterAtmosphere />
       <UnderwaterPearls />
     </group>
   )

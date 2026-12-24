@@ -209,10 +209,13 @@ export const OCEAN_STREAM_RADII: StreamRadii = { load: 50, unload: 80 }
 const { sin, cos, atan2, hypot, max } = Math
 const hiddenBlue = BIOMES.find((b) => b.id === 'hidden-blue')!
 
-/** Connecting corridors ensuring smooth swimming between Lagoon and every ocean biome. */
+/** Connecting corridors ensuring smooth swimming from the entire Beach, Sea Edge, and Lagoon into every ocean biome. */
 const OCEAN_CORRIDORS: readonly [XZ, XZ, number][] = [
-  [[32, 56], [26, 84], 20], // Lagoon -> Sunlit Reef
-  [[44, 48], [32, 74], 16], // Sea Edge -> Sunlit Reef
+  [[49, 28], [44, 52], 14], // Beach / Sea Edge -> open south channel (clears Hidden Blue at [82, 58])
+  [[44, 48], [32, 74], 18], // Sea Edge -> Sunlit Reef
+  [[32, 56], [26, 84], 22], // Lagoon -> Sunlit Reef
+  [[18, 48], [26, 84], 20], // Western Dock cove -> Sunlit Reef
+  [[2, 52], [-24, 114], 20], // Southern cove -> Whispering Kelp Forest
   [[26, 84], [-24, 114], 22], // Sunlit Reef -> Kelp Forest
   [[26, 84], [48, 138], 22], // Sunlit Reef -> Blue Canyon
   [[-24, 114], [48, 138], 22], // Kelp Forest <-> Blue Canyon central basin
@@ -234,7 +237,7 @@ function distToSegment(px: number, pz: number, a: XZ, b: XZ): number {
 /** True when `(x, z)` lies within the navigable five-biome ocean expanse. */
 export function inOcean(x: number, z: number): boolean {
   // Fast outer bounding box rejection.
-  if (z < 46 || z > 252 || x < -68 || x > 96) return false
+  if (z < 22 || z > 252 || x < -68 || x > 96) return false
   const r = hypot(x, z)
   const theta = atan2(z, x)
   // Stay cleanly seaward of the island shoreline.

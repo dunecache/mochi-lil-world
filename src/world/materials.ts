@@ -214,7 +214,7 @@ export function seaMaterial() {
         float eye = distance( vP, cameraPosition );
         foam = max( foam, dash * step( 0.72, rnd ) * ( 0.5 + 0.5 * sin( uTime * 0.8 + rnd * 40.0 ) ) * 0.42 * smoothstep( 8.0, 14.0, d ) * ( 1.0 - smoothstep( 70.0, 170.0, eye ) ) );
         c = mix( c, uFoam, foam * 0.9 );
-        float alpha = mix( 0.64, 0.96, smoothstep( 0.0, 22.0, d ) );
+        float alpha = mix( 0.40, 0.78, smoothstep( 0.0, 52.0, d ) );
         alpha = max( alpha, foam * 0.92 );
         if ( !gl_FrontFacing ) {
           float shimmer = 0.5 + 0.5 * sin( vP.x * 0.9 + uTime * 1.4 ) * cos( vP.z * 0.8 - uTime * 1.1 );
