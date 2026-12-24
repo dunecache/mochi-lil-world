@@ -1,8 +1,8 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerspectiveCamera } from '@react-three/drei'
 import { useQualityStore } from '../quality/store'
-import { markSafeMode } from '../quality/manager'
+import { acquireWebGL2Context, markSafeMode } from '../quality/manager'
 import { lazy } from 'react'
 
 const BloomEffect = lazy(() => import('./BloomEffect'))
@@ -404,20 +404,31 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
     useIslandStore.getState().setReady()
     return () => setFill(0)
   }, [])
+  const createRenderer = useCallback((defaults: { canvas: unknown }) => {
+    const canvas = defaults.canvas as HTMLCanvasElement
+    const context = acquireWebGL2Context(canvas)
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      context,
+      alpha: false,
+      depth: true,
+      stencil: false,
+      antialias: false,
+      // 'high-performance' can fail to bind a context on some Adreno GPUs (Chrome Android).
+      powerPreference: 'default',
+      failIfMajorPerformanceCaveat: false,
+    })
+    renderer.toneMapping = THREE.NoToneMapping
+    renderer.outputColorSpace = THREE.SRGBColorSpace
+    return renderer
+  }, [])
   return (
     <Canvas
       flat
       frameloop={paused ? 'never' : 'always'}
       dpr={[...profile.dpr]}
       shadows={phone ? { type: THREE.PCFSoftShadowMap } : { type: THREE.VSMShadowMap }}
-      gl={{
-        antialias: false,
-        // 'high-performance' can fail to bind a context on some Adreno GPUs (Chrome Android).
-        powerPreference: 'default',
-        failIfMajorPerformanceCaveat: false,
-        toneMapping: THREE.NoToneMapping,
-        outputColorSpace: THREE.SRGBColorSpace,
-      }}
+      gl={createRenderer}
       className="!fixed inset-0 touch-none"
       aria-label="Mochi's Little World, a small island in 3D. Drag to look around, scroll to zoom."
     >

@@ -185,14 +185,95 @@ export function clearSafeMode(env: SafeModeEnv): void {
   }
 }
 
+export class WebGL2UnavailableError extends Error {
+  readonly kind = 'no-webgl2' as const
+  readonly statusMessage: string | null
+  readonly hasWebGL1: boolean
+
+  constructor(options: { statusMessage?: string | null; hasWebGL1?: boolean } = {}) {
+    const status = options.statusMessage?.trim() || null
+    const hasWebGL1 = Boolean(options.hasWebGL1)
+    const detail = status
+      ? `Browser details: ${status}`
+      : hasWebGL1
+        ? 'This browser exposes WebGL 1 only; Mochi’s 3D island requires WebGL 2.'
+        : 'No WebGL 2 context was returned by this browser or embedded frame.'
+    super(detail)
+    this.name = 'WebGL2UnavailableError'
+    this.statusMessage = status
+    this.hasWebGL1 = hasWebGL1
+  }
+}
+
+const WEBGL2_ATTEMPTS: readonly (readonly [string, WebGLContextAttributes | undefined])[] = [
+  ['webgl2', { alpha: false, depth: true, stencil: false, antialias: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false }],
+  ['webgl2', { alpha: false, depth: true, stencil: false, antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false }],
+  ['webgl2', { failIfMajorPerformanceCaveat: false }],
+  ['webgl2', undefined],
+  ['experimental-webgl2', undefined],
+]
+
+/**
+ * Acquire a WebGL 2 context directly on the target canvas without ever creating
+ * and force-losing a throwaway probe context first. Tries progressively simpler
+ * attribute sets so quirky mobile GPUs/WebViews still bind cleanly, and captures
+ * `webglcontextcreationerror` status details if every attempt fails.
+ */
+export function acquireWebGL2Context(canvas: HTMLCanvasElement): WebGL2RenderingContext {
+  let statusMessage: string | null = null
+  const onCreationError = (ev: Event) => {
+    const msg = (ev as Event & { statusMessage?: string }).statusMessage
+    if (typeof msg === 'string' && msg.trim()) statusMessage = msg.trim()
+  }
+  const hasEvents = typeof canvas.addEventListener === 'function' && typeof canvas.removeEventListener === 'function'
+  if (hasEvents) canvas.addEventListener('webglcontextcreationerror', onCreationError)
+  try {
+    for (const [name, attrs] of WEBGL2_ATTEMPTS) {
+      try {
+        const ctx = (attrs ? canvas.getContext(name, attrs) : canvas.getContext(name)) as WebGL2RenderingContext | null
+        if (ctx) return ctx
+      } catch {
+        /* try next fallback tier */
+      }
+    }
+  } finally {
+    if (hasEvents) canvas.removeEventListener('webglcontextcreationerror', onCreationError)
+  }
+
+  let hasWebGL1 = false
+  try {
+    const probe = typeof document !== 'undefined' ? document.createElement('canvas') : null
+    if (probe) {
+      const gl1 = (probe.getContext('webgl') ?? probe.getContext('experimental-webgl')) as WebGLRenderingContext | null
+      if (gl1) {
+        hasWebGL1 = true
+        try {
+          gl1.getExtension('WEBGL_lose_context')?.loseContext()
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  throw new WebGL2UnavailableError({ statusMessage, hasWebGL1 })
+}
+
 /** True when a throwaway WebGL 2 context can be created (released immediately). */
 export function probeWebGL2(makeCanvas: () => HTMLCanvasElement | null = () => (typeof document === 'undefined' ? null : document.createElement('canvas'))): boolean {
   try {
     const canvas = makeCanvas()
     if (!canvas) return false
-    const gl = canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: false }) as WebGL2RenderingContext | null
+    const gl =
+      (canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: false }) as WebGL2RenderingContext | null) ??
+      (canvas.getContext('webgl2') as WebGL2RenderingContext | null)
     if (!gl) return false
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    try {
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
+    } catch {
+      /* ignore */
+    }
     return true
   } catch {
     return false

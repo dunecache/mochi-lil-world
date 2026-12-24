@@ -204,7 +204,7 @@ export const OCEAN_LANDMARKS: readonly OceanLandmarkSpec[] = [
 ] as const
 
 /** Streaming hysteresis radii measured from camera to biome edge (`dist - radius`). */
-export const OCEAN_STREAM_RADII: StreamRadii = { load: 54, unload: 82 }
+export const OCEAN_STREAM_RADII: StreamRadii = { load: 50, unload: 80 }
 
 const { sin, cos, atan2, hypot, max } = Math
 const hiddenBlue = BIOMES.find((b) => b.id === 'hidden-blue')!

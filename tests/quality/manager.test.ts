@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { QualityGovernor, clearSafeMode, detectInitialLevel, markSafeMode, probeWebGL2, readSafeMode, type DeviceSignals, type SafeModeEnv } from '../../src/quality/manager'
+import {
+  QualityGovernor,
+  WebGL2UnavailableError,
+  acquireWebGL2Context,
+  clearSafeMode,
+  detectInitialLevel,
+  markSafeMode,
+  probeWebGL2,
+  readSafeMode,
+  type DeviceSignals,
+  type SafeModeEnv,
+} from '../../src/quality/manager'
 
 const sig = (p: Partial<DeviceSignals>): DeviceSignals => ({
   coarsePointer: false,
@@ -60,6 +71,63 @@ describe('probeWebGL2', () => {
     expect(lost).toBe(true)
     const noGl = { getContext: () => null } as unknown as HTMLCanvasElement
     expect(probeWebGL2(() => noGl)).toBe(false)
+  })
+})
+
+describe('acquireWebGL2Context', () => {
+  it('returns lean Tier-1 context on first try without allocating throwaway contexts', () => {
+    const calls: [string, unknown][] = []
+    const fakeCtx = { isFake: true } as unknown as WebGL2RenderingContext
+    const canvas = {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      getContext: (name: string, attrs?: unknown) => {
+        calls.push([name, attrs])
+        return fakeCtx
+      },
+    } as unknown as HTMLCanvasElement
+    expect(acquireWebGL2Context(canvas)).toBe(fakeCtx)
+    expect(calls.length).toBe(1)
+    expect(calls[0][0]).toBe('webgl2')
+    expect((calls[0][1] as WebGLContextAttributes).alpha).toBe(false)
+    expect((calls[0][1] as WebGLContextAttributes).stencil).toBe(false)
+  })
+
+  it('falls back to bare getContext("webgl2") when custom attributes are rejected', () => {
+    const fakeCtx = { isBare: true } as unknown as WebGL2RenderingContext
+    const canvas = {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      getContext: (name: string, attrs?: unknown) => (name === 'webgl2' && attrs === undefined ? fakeCtx : null),
+    } as unknown as HTMLCanvasElement
+    expect(acquireWebGL2Context(canvas)).toBe(fakeCtx)
+  })
+
+  it('throws WebGL2UnavailableError with browser webglcontextcreationerror details when all tiers fail', () => {
+    let listener: ((ev: Event) => void) | null = null
+    let removed = false
+    const canvas = {
+      addEventListener: (_type: string, fn: (ev: Event) => void) => {
+        listener = fn
+      },
+      removeEventListener: () => {
+        removed = true
+      },
+      getContext: () => {
+        listener?.({ statusMessage: 'GPU process blocked' } as unknown as Event)
+        return null
+      },
+    } as unknown as HTMLCanvasElement
+    let caught: unknown = null
+    try {
+      acquireWebGL2Context(canvas)
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).toBeInstanceOf(WebGL2UnavailableError)
+    expect((caught as WebGL2UnavailableError).statusMessage).toBe('GPU process blocked')
+    expect((caught as WebGL2UnavailableError).message).toContain('GPU process blocked')
+    expect(removed).toBe(true)
   })
 })
 
