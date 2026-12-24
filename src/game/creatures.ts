@@ -276,7 +276,13 @@ export const CREATURE_DEFS: CreatureDef[] = [
   { id: 'lagoon-fish-6', kind: 'lagoon-fish', home: [31.0, 50.2], range: 5.5, speed: 1.26, depth: 1.25 },
   { id: 'lagoon-fish-7', kind: 'lagoon-fish', home: [38.0, 46.5], range: 5.0, speed: 1.32, depth: 1.0 },
   { id: 'lagoon-fish-8', kind: 'lagoon-fish', home: [27.8, 44.2], range: 4.2, speed: 1.18, depth: 0.82 },
+  // Near-shore Beach / Sea Edge welcoming fish school & curious sea turtle
+  { id: 'sea-edge-fish-1', kind: 'lagoon-fish', home: [46.5, 25.5], range: 4.5, speed: 1.25, depth: 0.72 },
+  { id: 'sea-edge-fish-2', kind: 'lagoon-fish', home: [43.5, 31.5], range: 4.8, speed: 1.22, depth: 0.78 },
+  { id: 'sea-edge-fish-3', kind: 'lagoon-fish', home: [40.0, 36.5], range: 4.8, speed: 1.28, depth: 0.85 },
+  { id: 'sea-edge-fish-4', kind: 'lagoon-fish', home: [48.2, 29.8], range: 4.5, speed: 1.3, depth: 0.9 },
   { id: 'sea-turtle-lagoon', kind: 'sea-turtle', home: [34.5, 48.5], range: 6.2, speed: 0.72, depth: 1.25 },
+  { id: 'sea-turtle-shore', kind: 'sea-turtle', home: [41.5, 36.0], range: 5.2, speed: 0.68, depth: 0.95 },
   // Crystal Creek minnows
   { id: 'creek-minnow-1', kind: 'creek-minnow', home: [94.0, -25.5], range: 1.8, speed: 1.25, depth: 0.45 },
   { id: 'creek-minnow-2', kind: 'creek-minnow', home: [91.5, -24.2], range: 1.7, speed: 1.2, depth: 0.42 },

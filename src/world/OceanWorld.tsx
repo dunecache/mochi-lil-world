@@ -137,7 +137,7 @@ export function OceanWorld() {
         <group key={chunk.biomeId} name={`ocean-${chunk.biomeId}`}>
           <mesh geometry={chunk.seabed} material={shared.seabedMat} receiveShadow />
           <mesh geometry={chunk.landmarks} material={shared.landmarkMat} receiveShadow />
-          {!lowQuality && chunk.flora && <mesh geometry={chunk.flora} material={shared.floraMat} />}
+          {chunk.flora && <mesh geometry={chunk.flora} material={shared.floraMat} />}
           {chunk.glow && <mesh geometry={chunk.glow} material={shared.glowMat} />}
           {chunk.kelp.length > 0 && (
             <InstancedKelp

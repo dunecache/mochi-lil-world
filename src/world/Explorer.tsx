@@ -323,11 +323,15 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       } else if (DESCENDS.has(ev.code) && walking && !(ev.target instanceof HTMLButtonElement)) {
         if (isInWater(aquaticRef.current.state)) {
           input.descend = true
+          if (!isSubmerged(aquaticRef.current.state)) input.plungeUntil = performance.now() + 520
           ev.preventDefault()
         }
       } else if (ev.code === 'Space' && walking && !(ev.target instanceof HTMLButtonElement)) {
         if (isInWater(aquaticRef.current.state)) {
-          if (isSubmerged(aquaticRef.current.state)) input.ascend = true
+          if (isSubmerged(aquaticRef.current.state)) {
+            input.ascend = true
+            input.plungeUntil = 0
+          }
         } else {
           input.hop = true
         }
@@ -357,6 +361,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       input.descend = false
       input.ascend = false
       input.surface = false
+      input.plungeUntil = 0
     }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -599,7 +604,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
             pace: touch ? Math.min(1, TOUCH_PACE * 1.15) : 1,
             cameraPitch: e.pitch,
             dive: input.dive || input.diveToggle,
-            descend: input.descend,
+            descend: input.descend || (!input.ascend && performance.now() < input.plungeUntil),
             ascend: input.ascend,
             boost,
             surface: input.surface,
@@ -629,6 +634,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
           input.descend = false
           input.ascend = false
           input.surface = false
+          input.plungeUntil = 0
           m.hop = createHop()
         }
         s.setAquatic(res.state)
