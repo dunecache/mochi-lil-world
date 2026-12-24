@@ -1,6 +1,6 @@
 import { Component, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { FaceIcon } from '../components/icons'
-import { clearSafeMode, markSafeMode, probeWebGL2, readSafeMode } from '../quality/manager'
+import { WebGL2UnavailableError, clearSafeMode, markSafeMode, readSafeMode } from '../quality/manager'
 import IslandScene from './IslandScene'
 import { IslandUI } from './IslandUI'
 import { useIslandStore } from './useIslandStore'
@@ -10,6 +10,19 @@ import { getWorld } from './world'
 const fonts = () => Promise.race([document.fonts.load('600 48px Fredoka'), new Promise((r) => setTimeout(r, 2500))])
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+function isEmbeddedFrame(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.self !== window.top
+  } catch {
+    return true
+  }
+}
+
+type FailureState = {
+  kind: 'no-webgl2' | 'memory'
+  message: string
+}
 
 class SceneBoundary extends Component<{ onFail: (error: unknown) => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -25,29 +38,50 @@ class SceneBoundary extends Component<{ onFail: (error: unknown) => void; childr
   }
 }
 
-function SceneFallback({ message, safe, onSafeMode, onRetry }: { message: string; safe: boolean; onSafeMode: () => void; onRetry: () => void }) {
+function SceneFallback({
+  failure,
+  safe,
+  onSafeMode,
+  onRetry,
+}: {
+  failure: FailureState
+  safe: boolean
+  onSafeMode: () => void
+  onRetry: () => void
+}) {
+  const noWebGL2 = failure.kind === 'no-webgl2'
+  const framed = noWebGL2 && isEmbeddedFrame()
+  const bodyCopy = noWebGL2
+    ? framed
+      ? 'This embedded preview frame did not allow WebGL 2, which Mochi’s 3D island needs. Opening the island in its own browser tab usually fixes this right away.'
+      : 'This browser couldn’t start a WebGL 2 3D context. Turning on hardware acceleration, closing other tabs, or using a recent Chrome, Edge, Firefox, or Safari usually fixes it.'
+    : safe
+      ? 'Lightweight mode already ran out of graphics memory or the browser blocked 3D. Closing other tabs can help — then try again.'
+      : 'This device may be out of graphics memory for the full island. Lightweight mode uses a smaller, simpler island that most phones can handle.'
   return (
     <div role="alert" className="fixed inset-0 grid place-items-center bg-[#c6e9f4] p-4">
       <div className="panel max-w-sm p-6 text-center">
         <FaceIcon mood="Sleepy" className="mx-auto w-16" />
         <h1 className="pt-3 font-display text-xl font-semibold">Mochi’s island couldn’t start</h1>
-        <p className="pt-1.5 text-[14px] leading-snug text-cocoa-soft">
-          {safe
-            ? 'Lightweight mode already ran out of graphics memory or the browser blocked 3D. Closing other tabs can help — then try again.'
-            : 'This device may be out of graphics memory for the full island. Lightweight mode uses a smaller, simpler island that most phones can handle.'}
-        </p>
-        <p className="pt-2 break-words text-[12px] leading-snug text-cocoa-soft/80">{message}</p>
+        <p className="pt-1.5 text-[14px] leading-snug text-cocoa-soft">{bodyCopy}</p>
+        <p className="pt-2 break-words text-[12px] leading-snug text-cocoa-soft/80">{failure.message}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {!safe && (
+          {framed && typeof window !== 'undefined' && (
+            <a
+              href={window.location.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="coral-btn px-5 py-2.5 font-display text-[16px] font-semibold"
+            >
+              Open in a new tab
+            </a>
+          )}
+          {!noWebGL2 && !safe && (
             <button type="button" onClick={onSafeMode} className="coral-btn px-5 py-2.5 font-display text-[16px] font-semibold">
               Try lightweight mode
             </button>
           )}
-          <button
-            type="button"
-            onClick={onRetry}
-            className="key px-5 py-2.5 font-display text-[16px] font-semibold"
-          >
+          <button type="button" onClick={onRetry} className="key px-5 py-2.5 font-display text-[16px] font-semibold">
             Try again
           </button>
         </div>
@@ -75,15 +109,22 @@ function autoSafeReload(): boolean {
 
 export default function IslandPage() {
   const [grown, setGrown] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
+  const [failure, setFailure] = useState<FailureState | null>(null)
   const safe = readSafeMode(globalThis)
   const onFail = useCallback((error: unknown) => {
+    if (error instanceof WebGL2UnavailableError) {
+      setFailure({ kind: 'no-webgl2', message: error.message })
+      return
+    }
     if (autoSafeReload()) return
-    setFailure(errorText(error) || '3D graphics could not start.')
+    setFailure({ kind: 'memory', message: errorText(error) || '3D graphics could not start.' })
   }, [])
   const onLost = useCallback(() => {
     if (autoSafeReload()) return
-    setFailure('The browser lost the 3D graphics context (often out of memory or a closed GPU process).')
+    setFailure({
+      kind: 'memory',
+      message: 'The browser lost the 3D graphics context (often out of memory or a closed GPU process).',
+    })
   }, [])
   const onSafeMode = useCallback(() => {
     markSafeMode(globalThis)
@@ -105,13 +146,11 @@ export default function IslandPage() {
   useEffect(() => {
     let live = true
     document.title = "Mochi's Little World"
-    // Probe first, with a throwaway context we release immediately, so a
-    // browser/frame without WebGL 2 gets a specific message — not a crash
-    // halfway through mounting the real canvas.
-    if (!probeWebGL2()) {
-      setFailure('This browser or frame does not offer WebGL 2, which the island needs. Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration on.')
-      return
-    }
+    // Do NOT allocate and lose a throwaway WebGL 2 context before mounting the
+    // real canvas: on mobile Chromium/WebView, calling loseContext() before the
+    // main Canvas binds can trigger GPU context throttling or waste a context slot.
+    // IslandScene acquires the single WebGL 2 context directly with progressive
+    // fallback attribute tiers and surfaces WebGL2UnavailableError via SceneBoundary.
     void fonts().then(() => {
       // Two frames, so the loading card is on screen before the heavy second.
       requestAnimationFrame(() =>
@@ -121,7 +160,7 @@ export default function IslandPage() {
             getWorld()
           } catch (error) {
             console.error(error)
-            setFailure(errorText(error))
+            setFailure({ kind: 'memory', message: errorText(error) })
             return
           }
           setGrown(true)
@@ -143,7 +182,7 @@ export default function IslandPage() {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
-  if (failure) return <SceneFallback message={failure} safe={safe} onSafeMode={onSafeMode} onRetry={onRetry} />
+  if (failure) return <SceneFallback failure={failure} safe={safe} onSafeMode={onSafeMode} onRetry={onRetry} />
   return (
     <>
       <div className="fixed inset-0 bg-[#c6e9f4]" />
