@@ -266,7 +266,9 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     view.lampGlow.color.copy(c)
     if (sun.current) {
       blend(sun.current.color, a.sun, night.sun, n)
-      sun.current.intensity = a.sunIntensity * (1 - n * 0.82) * depthSun
+      const uw = air.uUnderwater.value
+      const dayLight = Math.max(1 - n * 0.82, uw * 0.58)
+      sun.current.intensity = a.sunIntensity * dayLight * depthSun
       const el = Math.max(pose.elevation, -0.18)
       const dir = c2.set(Math.cos(el) * Math.sin(pose.azimuth), Math.max(Math.sin(el), 0.06) + 0.35, Math.cos(el) * Math.cos(pose.azimuth))
       sun.current.position.copy(dir.multiplyScalar(75))
@@ -281,8 +283,11 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
       hemi.current.color.setStyle(a.hemiSky, THREE.SRGBColorSpace)
       hemi.current.groundColor.setStyle(a.hemiGround, THREE.SRGBColorSpace)
       const uw = air.uUnderwater.value
-      if (uw > 0.01) hemi.current.color.lerp(air.uUnderwaterColor.value, uw * 0.55)
-      hemi.current.intensity = a.hemiIntensity * (1 - n * 0.45) * (0.55 + 0.45 * depthSun)
+      if (uw > 0.01) {
+        hemi.current.color.lerp(air.uUnderwaterColor.value, uw * 0.38)
+        hemi.current.groundColor.lerp(air.uUnderwaterColor.value, uw * 0.28)
+      }
+      hemi.current.intensity = a.hemiIntensity * Math.max(1 - n * 0.45, uw * 0.82) * (0.76 + 0.24 * depthSun)
     }
   })
   return null

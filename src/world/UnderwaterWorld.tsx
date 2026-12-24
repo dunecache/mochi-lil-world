@@ -10,8 +10,93 @@ import { fx } from './fx'
 import { air, halo, islandClay } from './materials'
 import { seeded } from './random'
 import { UNDERWATER_LANDMARK_BY_ID, buildUnderwaterGeometries } from './underwater'
-import { live, useIslandStore } from './useIslandStore'
+import { input, live, useIslandStore } from './useIslandStore'
 import { LAGOON_BASIN, waterFloorAt } from './water'
+
+/** Scenic golden-aqua Slipstream Bubble Rings guiding Mochi from the Beach into all 5 ocean biomes. */
+const SLIPSTREAM_RINGS: readonly { at: readonly [number, number, number]; yaw: number }[] = [
+  { at: [35.0, -1.6, 55.0], yaw: 0.25 },
+  { at: [28.0, -3.2, 74.0], yaw: 0.1 },
+  { at: [4.0, -4.8, 96.0], yaw: -0.55 },
+  { at: [-20.0, -6.5, 114.0], yaw: -0.2 },
+  { at: [38.0, -8.5, 126.0], yaw: 0.35 },
+  { at: [-8.0, -11.5, 154.0], yaw: -0.3 },
+  { at: [18.0, -17.0, 190.0], yaw: 0.15 },
+]
+
+/**
+ * Interactive glowing Bubble Current Rings: swim through any ring for a joyful
+ * 3.2-second Slipstream Glide Boost, musical chime, and sparkling bubble burst.
+ * Drawn as one lightweight InstancedMesh (1 draw call for all 7 rings).
+ */
+function SlipstreamRings() {
+  const meshRef = useRef<THREE.InstancedMesh>(null)
+  const cooldownRef = useRef<Float32Array>(new Float32Array(SLIPSTREAM_RINGS.length))
+  const dummy = useMemo(() => new THREE.Object3D(), [])
+  const geo = useMemo(() => new THREE.TorusGeometry(1.75, 0.13, 8, 22), [])
+  const mat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: srgb('#9CF7FF'),
+        transparent: true,
+        opacity: 0.72,
+        fog: true,
+      }),
+    [],
+  )
+
+  useEffect(() => {
+    return () => {
+      geo.dispose()
+      mat.dispose()
+    }
+  }, [geo, mat])
+
+  useFrame(({ camera }, rawDt) => {
+    const mesh = meshRef.current
+    if (!mesh) return
+    const dt = Math.min(rawDt, 0.1)
+    const t = air.uTime.value
+    const walking = useIslandStore.getState().mode === 'walk'
+    const cx = camera.position.x
+    const cz = camera.position.z
+    let active = 0
+
+    for (let i = 0; i < SLIPSTREAM_RINGS.length; i++) {
+      const cd = cooldownRef.current[i]
+      if (cd > 0) cooldownRef.current[i] = Math.max(0, cd - dt)
+      const [rx, ry, rz] = SLIPSTREAM_RINGS[i].at
+      const dxC = rx - cx
+      const dzC = rz - cz
+      if (dxC * dxC + dzC * dzC > 130 * 130) continue
+
+      const pulse = cd > 0 ? 1.18 + Math.sin(t * 14) * 0.06 : 1 + Math.sin(t * 2.4 + i * 1.1) * 0.05
+      dummy.position.set(rx, ry + Math.sin(t * 1.5 + i) * 0.16, rz)
+      dummy.rotation.set(0, SLIPSTREAM_RINGS[i].yaw, t * 0.55 + i)
+      dummy.scale.setScalar(pulse)
+      dummy.updateMatrix()
+      mesh.setMatrixAt(active++, dummy.matrix)
+
+      if (walking && cd <= 0) {
+        const dx = live.x - rx
+        const dy = live.y + 0.35 - ry
+        const dz = live.z - rz
+        if (dx * dx + dy * dy + dz * dz < 2.35 * 2.35) {
+          cooldownRef.current[i] = 4.5
+          input.boostUntil = performance.now() + 3200
+          fx.emit({ kind: 'sparkle', x: rx, y: ry, z: rz, count: 16, power: 1.15 })
+          fx.emit({ kind: 'bubble', x: rx, y: ry, z: rz, count: 10, power: 1.1 })
+          mochiAudio.play('pickup', Math.max(0, -ry) * 0.45)
+        }
+      }
+    }
+    mesh.count = active
+    mesh.visible = active > 0
+    if (active > 0) mesh.instanceMatrix.needsUpdate = true
+  })
+
+  return <instancedMesh ref={meshRef} name="slipstream-rings" args={[geo, mat, SLIPSTREAM_RINGS.length]} frustumCulled={false} />
+}
 
 /**
  * Five luminous underwater pearls that bob softly at each underwater landmark.
@@ -249,6 +334,7 @@ export function UnderwaterWorld() {
       <mesh geometry={geo.flora} material={mat.floraMat} />
       <mesh geometry={geo.glow} material={mat.glowMat} />
       <UnderwaterAtmosphere />
+      <SlipstreamRings />
       <UnderwaterPearls />
     </group>
   )

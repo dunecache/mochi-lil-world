@@ -64,6 +64,7 @@ export function islandClay({ map, foliage = false, yields = true, side = THREE.F
     shader.uniforms.uTime = air.uTime
     shader.uniforms.uMochi = air.uMochi
     shader.uniforms.uWind = air.uWind
+    shader.uniforms.uBiolum = air.uBiolum
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -108,7 +109,7 @@ export function islandClay({ map, foliage = false, yields = true, side = THREE.F
         '#include <common>',
         `#include <common>
          ${AMBIENCE}
-         uniform vec4 uMochi;
+         uniform vec4 uMochi; uniform float uBiolum;
          float grain( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }`,
       )
       .replace(
@@ -137,6 +138,17 @@ export function islandClay({ map, foliage = false, yields = true, side = THREE.F
         vec3 lit = clamp( outgoingLight / max( diffuseColor.rgb, vec3( 0.004 ) ), 0.0, 1.06 );
         lit = mix( lit, vec3( 1.0 ), 0.24 ); // keep the shaded side friendly
         outgoingLight = clamp( diffuseColor.rgb * pow( lit, 1.0 + 0.7 * ( 1.0 - min( diffuseColor.rgb, vec3( 1.0 ) ) ) ), 0.0, 1.0 );
+        // Sunlit underwater caustics + gentle bioluminescent lift so the sea always feels luminous and alive.
+        float subMask = smoothstep( -0.05, -0.55, vIsland.y );
+        if ( subMask > 0.001 ) {
+          float shallowFade = 1.0 - smoothstep( 4.0, 24.0, -vIsland.y );
+          float c1 = sin( vIsland.x * 0.78 + uTime * 1.15 + sin( vIsland.z * 0.62 - uTime * 0.85 ) );
+          float c2 = cos( vIsland.z * 0.72 - uTime * 0.95 + cos( vIsland.x * 0.58 + uTime * 0.75 ) );
+          float caust = smoothstep( 0.35, 0.96, 0.5 + 0.5 * c1 * c2 );
+          vec3 sunlitLift = vec3( 0.14, 0.26, 0.30 ) * ( 0.45 + 0.85 * caust ) * shallowFade;
+          vec3 biolumLift = vec3( 0.09, 0.22, 0.32 ) * ( 0.35 + 0.65 * uBiolum );
+          outgoingLight = clamp( outgoingLight + ( sunlitLift + biolumLift ) * subMask, 0.0, 1.0 );
+        }
         #include <opaque_fragment>`,
       )
     if (foliage)

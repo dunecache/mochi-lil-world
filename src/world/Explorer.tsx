@@ -361,7 +361,9 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       input.descend = false
       input.ascend = false
       input.surface = false
+      input.glide = false
       input.plungeUntil = 0
+      input.boostUntil = 0
     }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -594,17 +596,27 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         m.vz = 0
       } else {
         const prevAqState = aq.state
-        const boost = Boolean(has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92)
+        const nowMs = performance.now()
+        const ringBoost = nowMs < input.boostUntil
+        const glidePressed = input.glide || ringBoost
+        const boost = Boolean(
+          has('ShiftLeft', 'ShiftRight') || glidePressed || Math.hypot(input.stick.x, input.stick.y) > 0.92,
+        )
+        // If the player taps/holds mobile Glide or hits a Slipstream Ring without steering,
+        // propel Mochi forward smoothly along their current heading.
+        const hasMove = Math.hypot(dirX, dirZ) > 0.05
+        const swimDirX = !hasMove && glidePressed ? Math.sin(m.heading) : dirX
+        const swimDirZ = !hasMove && glidePressed ? Math.cos(m.heading) : dirZ
         const res = stepAquatic(
           aq,
           {
             dt,
-            moveX: dirX,
-            moveZ: dirZ,
-            pace: touch ? Math.min(1, TOUCH_PACE * 1.15) : 1,
+            moveX: swimDirX,
+            moveZ: swimDirZ,
+            pace: ringBoost ? 1.26 : input.glide ? 1.15 : touch ? Math.min(1, TOUCH_PACE * 1.15) : 1,
             cameraPitch: e.pitch,
             dive: input.dive || input.diveToggle,
-            descend: input.descend || (!input.ascend && performance.now() < input.plungeUntil),
+            descend: input.descend || (!input.ascend && nowMs < input.plungeUntil),
             ascend: input.ascend,
             boost,
             surface: input.surface,
@@ -612,6 +624,9 @@ export function Explorer({ solids }: { solids: Solid[] }) {
           },
           probes,
         )
+        if (boost && (hasMove || glidePressed) && Math.random() < dt * (ringBoost ? 22 : 10)) {
+          fx.emit({ kind: ringBoost ? 'sparkle' : 'bubble', x: aq.x, y: aq.y + 0.2, z: aq.z, count: 1, power: 0.7 })
+        }
         if (input.surface && res.state === 'SurfaceSwimming') input.surface = false
         if (prevAqState !== 'Diving' && res.state === 'Diving') mochiAudio.play('dive', Math.max(0, aq.surfaceY - aq.y))
         for (const ev of res.events) emitAquatic(ev)
@@ -634,7 +649,9 @@ export function Explorer({ solids }: { solids: Solid[] }) {
           input.descend = false
           input.ascend = false
           input.surface = false
+          input.glide = false
           input.plungeUntil = 0
+          input.boostUntil = 0
           m.hop = createHop()
         }
         s.setAquatic(res.state)

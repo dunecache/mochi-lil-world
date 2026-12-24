@@ -128,6 +128,9 @@ export const useIslandStore = create<IslandState>((set, get) => ({
     input.descend = false
     input.ascend = false
     input.surface = false
+    input.glide = false
+    input.plungeUntil = 0
+    input.boostUntil = 0
     set({ returningToIsland: true })
   },
   completeReturnToIsland: () => {
@@ -167,7 +170,9 @@ export const useIslandStore = create<IslandState>((set, get) => ({
       input.descend = false
       input.ascend = false
       input.surface = false
+      input.glide = false
       input.plungeUntil = 0
+      input.boostUntil = 0
       input.feed = false
       input.act = false
     }
@@ -188,8 +193,12 @@ export const input = {
   descend: false,
   ascend: false,
   surface: false,
+  /** True while holding the mobile Glide Boost button. */
+  glide: false,
   /** Timestamp (performance.now()) until which a quick surface Dive tap gently plunges Mochi under. */
   plungeUntil: 0,
+  /** Timestamp (performance.now()) until which an underwater Slipstream Ring or Glide tap boosts Mochi. */
+  boostUntil: 0,
   feed: false,
   act: false,
 }

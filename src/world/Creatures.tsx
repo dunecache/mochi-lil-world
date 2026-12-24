@@ -158,6 +158,66 @@ function lanternFishGeometry() {
     .build()
 }
 
+function dolphinGeometry() {
+  return new Kit()
+    // Sleek sky-blue torso with soft cream belly
+    .add(ball(0.32, 1), ['#68B7E8', '#A7DDF7'], { at: [0, 0.04, 0], scale: [0.85, 0.82, 2.25] })
+    .add(ball(0.24, 1), '#F2FAFF', { at: [0, -0.09, 0.08], scale: [0.72, 0.5, 1.95] })
+    // Cheerful tapered snout
+    .add(ball(0.14, 1), ['#7CC6F0', '#CBEBFB'], { at: [0, -0.02, 0.72], scale: [0.7, 0.55, 1.45] })
+    // Curved dorsal fin & side flippers
+    .add(box(0.06, 0.28, 0.26, 0.02), '#59A6DA', { at: [0, 0.3, -0.04], rot: [-0.38, 0, 0] })
+    .add(box(0.46, 0.06, 0.2, 0.02), '#5EAEE0', { at: [-0.36, -0.08, 0.18], rot: [0.08, -0.35, -0.22] })
+    .add(box(0.46, 0.06, 0.2, 0.02), '#5EAEE0', { at: [0.36, -0.08, 0.18], rot: [0.08, 0.35, 0.22] })
+    // Horizontal tail flukes
+    .add(box(0.56, 0.06, 0.22, 0.02), '#5AA8DB', { at: [0, 0.02, -0.82], rot: [0.08, 0, 0] })
+    .add(ball(0.032, 0), '#242A36', { at: [-0.14, 0.05, 0.52] })
+    .add(ball(0.032, 0), '#242A36', { at: [0.14, 0.05, 0.52] })
+    .build()
+}
+
+function octopusGeometry() {
+  const k = new Kit()
+    // Cute round pastel peach-coral mantle head & warm eyes
+    .add(ball(0.32, 1), ['#F79C8E', '#FFD3BE'], { at: [0, 0.26, 0], scale: [0.95, 1.05, 0.95] })
+    .add(ball(0.06, 0), '#FFFDF6', { at: [-0.14, 0.18, 0.24] })
+    .add(ball(0.06, 0), '#FFFDF6', { at: [0.14, 0.18, 0.24] })
+    .add(ball(0.032, 0), '#2E2A26', { at: [-0.14, 0.18, 0.29] })
+    .add(ball(0.032, 0), '#2E2A26', { at: [0.14, 0.18, 0.29] })
+  // Six cozy curling tentacles fanning around the base
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3
+    k.add(box(0.11, 0.36, 0.11, 0.04), ['#EE8982', '#FFBFA8'], {
+      at: [Math.cos(a) * 0.26, -0.06, Math.sin(a) * 0.26],
+      rot: [Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55],
+    })
+  }
+  return k.build()
+}
+
+function starlightWhaleGeometry() {
+  return new Kit()
+    // Serene storybook sapphire whale body with pale moonlit belly
+    .add(ball(1.15, 2, 0.06), ['#3A78B8', '#78B9E8'], { at: [0, 0.12, 0], scale: [0.92, 0.85, 2.35] })
+    .add(ball(0.95, 1), '#DFF3FF', { at: [0, -0.35, 0.15], scale: [0.84, 0.48, 2.05] })
+    // Gentle wide pectoral fins
+    .add(box(1.55, 0.16, 0.65, 0.05), ['#346CA8', '#68AEE0'], { at: [-1.25, -0.22, 0.48], rot: [0.08, -0.4, -0.18] })
+    .add(box(1.55, 0.16, 0.65, 0.05), ['#346CA8', '#68AEE0'], { at: [1.25, -0.22, 0.48], rot: [0.08, 0.4, 0.18] })
+    // Tapered tail peduncle & broad graceful flukes
+    .add(ball(0.55, 1), ['#3974B2', '#6AAEE0'], { at: [0, 0.02, -2.35], scale: [0.75, 0.65, 1.5] })
+    .add(box(2.15, 0.14, 0.72, 0.05), ['#356CA8', '#72B8EA'], { at: [0, 0.08, -3.25], rot: [0.06, 0, 0] })
+    // Luminous starlight speckles crowning the whale's back
+    .add(ball(0.14, 0), '#FFF7C8', { at: [-0.36, 0.96, 0.65] })
+    .add(ball(0.12, 0), '#C8F7FF', { at: [0.42, 0.94, 0.18] })
+    .add(ball(0.13, 0), '#FFF7C8', { at: [-0.28, 0.88, -0.55] })
+    .add(ball(0.11, 0), '#D9E8FF', { at: [0.32, 0.82, -1.15] })
+    .add(ball(0.11, 0), '#FFF7C8', { at: [0, 0.98, 1.25] })
+    // Kind smiling dark eyes
+    .add(ball(0.085, 0), '#1E2A3A', { at: [-0.88, -0.05, 1.55] })
+    .add(ball(0.085, 0), '#1E2A3A', { at: [0.88, -0.05, 1.55] })
+    .build()
+}
+
 function geometryForKind(kind: CreatureKind) {
   switch (kind) {
     case 'rabbit':
@@ -188,6 +248,12 @@ function geometryForKind(kind: CreatureKind) {
       return glowJellyGeometry()
     case 'lantern-fish':
       return lanternFishGeometry()
+    case 'dolphin':
+      return dolphinGeometry()
+    case 'octopus':
+      return octopusGeometry()
+    case 'starlight-whale':
+      return starlightWhaleGeometry()
   }
 }
 
@@ -196,12 +262,31 @@ const groundY = (def: CreatureDef, x: number, z: number, phase: number) => {
     const w = waterAt(x, z)
     const surf = w.inVolume ? w.surfaceY : 0
     const bed = w.floorY
-    const bobAmp = def.kind === 'glow-jelly' ? 0.32 : def.kind === 'manta-ray' ? 0.25 : 0.14
-    const bobFreq = def.kind === 'glow-jelly' ? 1.3 : def.kind === 'sea-turtle' || def.kind === 'manta-ray' ? 0.95 : 2.3
+    const bobAmp =
+      def.kind === 'dolphin'
+        ? 0.55
+        : def.kind === 'starlight-whale'
+          ? 0.45
+          : def.kind === 'glow-jelly' || def.kind === 'octopus'
+            ? 0.34
+            : def.kind === 'manta-ray'
+              ? 0.25
+              : 0.14
+    const bobFreq =
+      def.kind === 'starlight-whale'
+        ? 0.55
+        : def.kind === 'dolphin'
+          ? 2.1
+          : def.kind === 'glow-jelly' || def.kind === 'octopus'
+            ? 1.35
+            : def.kind === 'sea-turtle' || def.kind === 'manta-ray'
+              ? 0.95
+              : 2.3
     const desired = surf - (def.depth ?? 0.65) + Math.sin(phase * bobFreq) * bobAmp
-    const minY = bed + (def.kind === 'sea-turtle' || def.kind === 'manta-ray' ? 0.65 : 0.35)
-    const openTop = surf - (def.kind === 'sea-turtle' || def.kind === 'manta-ray' ? 0.65 : 0.3)
-    const ceilTop = w.ceilingY !== undefined && Number.isFinite(w.ceilingY) ? w.ceilingY - 0.85 : openTop
+    const pad = def.kind === 'starlight-whale' ? 1.8 : def.kind === 'sea-turtle' || def.kind === 'manta-ray' || def.kind === 'dolphin' ? 0.65 : 0.35
+    const minY = bed + pad
+    const openTop = surf - (def.kind === 'starlight-whale' ? 2.2 : def.kind === 'dolphin' ? 0.35 : pad)
+    const ceilTop = w.ceilingY !== undefined && Number.isFinite(w.ceilingY) ? w.ceilingY - (def.kind === 'starlight-whale' ? 1.8 : 0.85) : openTop
     const maxY = Math.min(openTop, ceilTop)
     return maxY > minY ? Math.max(minY, Math.min(maxY, desired)) : (minY + maxY) * 0.5
   }
@@ -213,9 +298,9 @@ const groundY = (def: CreatureDef, x: number, z: number, phase: number) => {
   return footing(x, z).y
 }
 
-/** One InstancedMesh per species; matrices recomputed from the shared behaviour sim. */
+/** One InstancedMesh per species; matrices recomputed with distance-compacted GPU instancing. */
 export function Creatures() {
-  // yields: false so swimming right beside fish, turtles, and rabbits never dissolves them.
+  // yields: false so swimming right beside fish, turtles, dolphins, and whales never dissolves them.
   const material = useMemo(() => islandClay({ yields: false }), [])
   const glowMaterial = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }), [])
   const species = useMemo(() => {
@@ -226,6 +311,8 @@ export function Creatures() {
       kind: CreatureKind
       defs: CreatureDef[]
       sims: CreatureSim[]
+      colors: THREE.Color[]
+      slotToDef: Int16Array
       mesh: THREE.InstancedMesh
       offset: number
     }[] = []
@@ -236,67 +323,93 @@ export function Creatures() {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       mesh.frustumCulled = false
       mesh.castShadow = kind === 'rabbit'
+      const colors: THREE.Color[] = []
       defs.forEach((_def, i) => {
-        if (kind === 'rabbit') mesh.setColorAt(i, srgb(rng.pick(['#FFFFFF', '#EFE3D2', '#D8C3AE', '#CBB9A6'])))
-        else if (kind === 'koi') mesh.setColorAt(i, srgb(rng.pick(['#FFFFFF', '#FFE8D2', '#FFD6B8'])))
-        else if (kind === 'lagoon-fish') mesh.setColorAt(i, srgb(rng.pick(['#FFFFFF', '#E6FBFF', '#FFF3D4'])))
-        else if (kind === 'reef-fish') mesh.setColorAt(i, srgb(rng.pick(['#FFFFFF', '#FFE6C4', '#FFD6E6', '#D8FFF4'])))
-        else if (kind === 'glow-jelly') mesh.setColorAt(i, srgb(rng.pick(['#FFFFFF', '#D8F8FF', '#F2DCFF'])))
+        let hex = '#FFFFFF'
+        if (kind === 'rabbit') hex = rng.pick(['#FFFFFF', '#EFE3D2', '#D8C3AE', '#CBB9A6'])
+        else if (kind === 'koi') hex = rng.pick(['#FFFFFF', '#FFE8D2', '#FFD6B8'])
+        else if (kind === 'lagoon-fish') hex = rng.pick(['#FFFFFF', '#E6FBFF', '#FFF3D4'])
+        else if (kind === 'reef-fish') hex = rng.pick(['#FFFFFF', '#FFE6C4', '#FFD6E6', '#D8FFF4'])
+        else if (kind === 'glow-jelly') hex = rng.pick(['#FFFFFF', '#D8F8FF', '#F2DCFF'])
+        else if (kind === 'octopus') hex = rng.pick(['#FFFFFF', '#FFE2EE', '#FFEAD4', '#E6DCFF'])
+        else if (kind === 'dolphin') hex = rng.pick(['#FFFFFF', '#E8F7FF', '#F2FCFF'])
+        const col = srgb(hex)
+        colors.push(col)
+        mesh.setColorAt(i, col)
       })
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-      entries.push({ kind, defs, sims: defs.map((d) => createCreatureSim(d, rng)), mesh, offset: entries.reduce((n, e) => n + e.defs.length, 0) })
+      const slotToDef = new Int16Array(defs.length)
+      for (let i = 0; i < defs.length; i++) slotToDef[i] = i
+      entries.push({
+        kind,
+        defs,
+        sims: defs.map((d) => createCreatureSim(d, rng)),
+        colors,
+        slotToDef,
+        mesh,
+        offset: entries.reduce((n, e) => n + e.defs.length, 0),
+      })
     }
     return entries
   }, [material, glowMaterial])
   const simAcc = useRef(new Float32Array(CREATURE_DEFS.length))
-  // Quality-dependent creature populations: Low draws ~75%, Medium ~90%, High 100%.
+  const heartCd = useRef(new Float32Array(CREATURE_DEFS.length))
   const level = useQualityStore((s) => s.level)
   useEffect(() => {
-    const share = level === 'low' ? 0.75 : level === 'medium' ? 0.9 : 1
-    for (const entry of species) entry.mesh.count = Math.max(1, Math.ceil(entry.defs.length * share))
-  }, [level, species])
+    return () => {
+      for (const entry of species) entry.mesh.geometry.dispose()
+      material.dispose()
+      glowMaterial.dispose()
+    }
+  }, [species, material, glowMaterial])
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3() }), [])
 
-  const poke = (entry: (typeof species)[number], index: number) => {
-    const sim = entry.sims[index]
-    const def = entry.defs[index]
+  const poke = (entry: (typeof species)[number], slot: number) => {
+    const defIdx = entry.slotToDef[slot] ?? slot
+    const sim = entry.sims[defIdx]
+    const def = entry.defs[defIdx]
+    if (!sim || !def) return
     reactCreature(sim)
     useJournalStore.getState().discover(journalIdForCreature(def.kind))
-    fx.emit({ kind: 'heart', x: sim.x, y: groundY(def, sim.x, sim.z, sim.phase) + 0.8, z: sim.z, count: 3, power: 0.7 })
+    fx.emit({ kind: 'heart', x: sim.x, y: groundY(def, sim.x, sim.z, sim.phase) + 0.8, z: sim.z, count: 4, power: 0.75 })
     mochiAudio.play('chirp')
   }
 
   useFrame(({ camera }, rawDt) => {
-    // Fixed-timestep sim with distance-based visibility culling so distant ocean
-    // biome creatures skip both simulation and GPU matrix updates when out of range.
+    // Distance-compacted GPU instancing & zero-closure tight loops:
+    // only creatures near the camera are simulated and submitted to the GPU.
     const dt = Math.min(rawDt, 0.5)
     const cx = camera.position.x
     const cz = camera.position.z
-    for (const entry of species) {
-      let anyNear = false
-      for (let i = 0; i < entry.defs.length; i++) {
-        const def = entry.defs[i]
-        if (Math.hypot(def.home[0] - cx, def.home[1] - cz) < 115 + def.range) {
-          anyNear = true
-          break
-        }
-      }
-      entry.mesh.visible = anyNear
-      if (!anyNear) continue
+    const share = level === 'low' ? 0.78 : level === 'medium' ? 0.92 : 1
+    const cullR = level === 'low' ? 76 : level === 'medium' ? 102 : 132
 
-      entry.defs.forEach((def, i) => {
-        const sim = entry.sims[i]
-        const dist = Math.hypot(sim.x - live.x, sim.z - live.z)
-        const interval = dist < 25 ? SIM_STEP : dist < 60 ? 0.1 : 0.25
-        simAcc.current[i + entry.offset] += dt
-        while (simAcc.current[i + entry.offset] >= interval) {
-          simAcc.current[i + entry.offset] -= interval
+    for (let eIdx = 0; eIdx < species.length; eIdx++) {
+      const entry = species[eIdx]
+      const defs = entry.defs
+      const sims = entry.sims
+      const maxPop = Math.max(1, Math.ceil(defs.length * share))
+      let visibleCount = 0
+
+      for (let i = 0; i < maxPop; i++) {
+        const def = defs[i]
+        const sim = sims[i]
+        const reach = cullR + def.range
+        const dxC = def.home[0] - cx
+        const dzC = def.home[1] - cz
+        if (dxC * dxC + dzC * dzC > reach * reach) continue
+
+        const gIdx = i + entry.offset
+        const dxP = sim.x - live.x
+        const dzP = sim.z - live.z
+        const distSq = dxP * dxP + dzP * dzP
+        const interval = distSq < 625 ? SIM_STEP : distSq < 3600 ? 0.1 : 0.25
+        simAcc.current[gIdx] += dt
+        while (simAcc.current[gIdx] >= interval) {
+          simAcc.current[gIdx] -= interval
           stepCreature(sim, def, interval, Math.random, { playerX: live.x, playerZ: live.z })
         }
-      })
 
-      entry.defs.forEach((def, i) => {
-        const sim = entry.sims[i]
         const moving = sim.state === 'wander' || sim.state === 'react'
         let y = groundY(def, sim.x, sim.z, sim.phase)
         let pitch = 0
@@ -316,17 +429,25 @@ export function Creatures() {
                   : def.kind === 'sea-turtle'
                     ? 1.35
                     : def.kind === 'manta-ray'
-                      ? 1.3
-                      : 1
+                      ? 1.35
+                      : def.kind === 'dolphin'
+                        ? 1.32
+                        : def.kind === 'octopus'
+                          ? 1.35
+                          : def.kind === 'starlight-whale'
+                            ? 1.65
+                            : 1
         if (def.kind === 'rabbit') {
           if (moving) y += Math.abs(Math.sin(sim.phase * 9)) * 0.16
-          if (sim.state === 'eat') { pitch = 0.45 }
-          if (sim.state === 'sleep') { scaleY = 0.75; pitch = 0.15 }
+          if (sim.state === 'eat') pitch = 0.45
+          if (sim.state === 'sleep') {
+            scaleY = 0.75
+            pitch = 0.15
+          }
         } else if (def.kind === 'bird') {
           y += sim.state === 'react' ? 0.5 : 0
           pitch = moving ? -0.12 : 0.08
         } else if (def.kind === 'duck') {
-          // Gentle dabble-dive when feeding on the surface!
           const dabble = sim.state === 'eat' ? Math.sin(sim.phase * 4.5) * 0.5 + 0.5 : 0
           pitch = dabble > 0.25 ? 0.85 * dabble : Math.sin(sim.phase * 2.1) * 0.04
           y -= dabble * 0.1
@@ -345,6 +466,16 @@ export function Creatures() {
           pitch = Math.cos(sim.phase * 0.95) * 0.14
           roll = Math.sin(sim.phase * 1.1) * 0.18
           scaleY = 1 + Math.sin(sim.phase * 2.4) * 0.12
+        } else if (def.kind === 'dolphin') {
+          // Graceful porpoising dive-and-arc motion!
+          pitch = -Math.cos(sim.phase * 2.1) * 0.28
+          roll = Math.sin(sim.phase * 1.7) * 0.16
+        } else if (def.kind === 'octopus') {
+          scaleY = 0.88 + Math.sin(sim.phase * 2.4) * 0.16
+          roll = Math.sin(sim.phase * 1.2) * 0.12
+        } else if (def.kind === 'starlight-whale') {
+          pitch = Math.cos(sim.phase * 0.55) * 0.08
+          roll = Math.sin(sim.phase * 0.48) * 0.06
         } else if (def.kind === 'glow-jelly') {
           scaleY = 0.86 + Math.sin(sim.phase * 2.2) * 0.2
           roll = Math.sin(sim.phase * 0.9) * 0.09
@@ -352,6 +483,27 @@ export function Creatures() {
           pitch = Math.sin(sim.phase * 2.2) * 0.12
           roll = Math.cos(sim.phase * 1.7) * 0.08
         }
+
+        // Wholesome friendship aura: calm marine friends emit soft hearts when Mochi swims beside them!
+        if (heartCd.current[gIdx] > 0) heartCd.current[gIdx] -= dt
+        const greetR = def.kind === 'starlight-whale' ? 11 : 4.2
+        if (
+          heartCd.current[gIdx] <= 0 &&
+          distSq < greetR * greetR &&
+          (def.kind === 'dolphin' ||
+            def.kind === 'sea-turtle' ||
+            def.kind === 'starlight-whale' ||
+            def.kind === 'manta-ray' ||
+            def.kind === 'octopus')
+        ) {
+          const dyP = y - live.y
+          if (dyP * dyP < greetR * greetR) {
+            heartCd.current[gIdx] = 6.5
+            fx.emit({ kind: 'heart', x: sim.x, y: y + 0.7, z: sim.z, count: 2, power: 0.65 })
+            useJournalStore.getState().discover(journalIdForCreature(def.kind))
+          }
+        }
+
         tmp.e.set(pitch, yaw, roll, 'YXZ')
         tmp.q.setFromEuler(tmp.e)
         tmp.m.compose(
@@ -359,9 +511,18 @@ export function Creatures() {
           tmp.q,
           tmp.s.set(baseScale, baseScale * scaleY, baseScale),
         )
-        entry.mesh.setMatrixAt(i, tmp.m)
-      })
-      entry.mesh.instanceMatrix.needsUpdate = true
+        entry.slotToDef[visibleCount] = i
+        entry.mesh.setMatrixAt(visibleCount, tmp.m)
+        entry.mesh.setColorAt(visibleCount, entry.colors[i])
+        visibleCount++
+      }
+
+      entry.mesh.count = visibleCount
+      entry.mesh.visible = visibleCount > 0
+      if (visibleCount > 0) {
+        entry.mesh.instanceMatrix.needsUpdate = true
+        if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true
+      }
     }
   })
 
