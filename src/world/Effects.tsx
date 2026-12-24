@@ -51,6 +51,7 @@ const heartTones = ['#F598A5', '#F7B0B9', '#FFD3D8']
 const unlockTones = ['#FFD978', '#F598A5', '#D9C4FF', '#BDEBD8', '#FFF1B8']
 const petalTones = ['#F9B6C8', '#FFF4E2', '#FFD978', '#F48FA2', '#D9C6F6']
 const splashTones = ['#C6EFE8', '#FFFFFF', '#9FD8E8', '#E6F3EE']
+const bubbleTones = ['#E3F9FD', '#FFFFFF', '#BBEFF7', '#D6F5FA']
 
 const pick = (tones: readonly string[]) => new THREE.Color(tones[(Math.random() * tones.length) | 0])
 
@@ -118,7 +119,7 @@ export function Effects() {
       }
       return
     }
-    const count = burst.count ?? (burst.kind === 'berry' ? 10 : burst.kind === 'crumb' ? 5 : burst.kind === 'unlock' ? 18 : burst.kind === 'petal' ? 4 : burst.kind === 'splash' ? 7 : 1)
+    const count = burst.count ?? (burst.kind === 'berry' ? 10 : burst.kind === 'crumb' ? 5 : burst.kind === 'unlock' ? 18 : burst.kind === 'petal' ? 4 : burst.kind === 'splash' ? 7 : burst.kind === 'bubble' ? 3 : 1)
     for (let i = 0; i < count; i++) {
       const a = rand(0, TAU)
       if (burst.kind === 'berry') {
@@ -165,6 +166,15 @@ export function Effects() {
           age: 0, life: rand(0.35, 0.65), size: rand(0.035, 0.07) * power,
           gravity: 6, drag: 1.2, twinkle: false, phase: 0,
           color: pick(burst.color ? [burst.color] : splashTones),
+        })
+      } else if (burst.kind === 'bubble') {
+        const speed = rand(0.08, 0.28) * power
+        spawnBit({
+          x: x + rand(-0.18, 0.18), y: y + rand(-0.08, 0.14), z: z + rand(-0.18, 0.18),
+          vx: Math.cos(a) * speed, vy: rand(0.45, 0.92) * power, vz: Math.sin(a) * speed,
+          age: 0, life: rand(0.55, 1.05), size: rand(0.032, 0.068) * power,
+          gravity: -0.75, drag: 1.6, twinkle: true, phase: rand(0, TAU),
+          color: pick(burst.color ? [burst.color] : bubbleTones),
         })
       } else {
         spawnBit({

@@ -49,6 +49,8 @@ interface GameStore extends SaveData {
   toggleEquipped: (id: AccessoryId) => void;
   /** Keep a newly found star. Returns true the first time it is collected. */
   collectStar: (id: StarId) => boolean;
+  /** Record a unique collectible (e.g. underwater pearl). Returns true on first pickup. */
+  collectItem: (id: string) => boolean;
 }
 
 export const useGameStore = create<GameStore>()(
@@ -95,6 +97,11 @@ export const useGameStore = create<GameStore>()(
       collectStar: (id) => {
         if (!isStarId(id) || get().stars.includes(id)) return false;
         set((state) => ({ stars: [...state.stars, id] }));
+        return true;
+      },
+      collectItem: (id) => {
+        if (!id || get().collectedIds.includes(id)) return false;
+        set((state) => ({ collectedIds: [...state.collectedIds, id] }));
         return true;
       },
     }),

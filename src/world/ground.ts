@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { srgb } from '../lib/clay'
 import { POND_LEVEL, STREAM, beachMask, inland, pondEdge, rim, terrain, terrainNormal } from './layout'
 import { SPAN } from './paint'
+import { COASTAL_BED_BOUNDS, LAGOON_BASIN } from './water'
 
 const TAU = Math.PI * 2
 const { sin, cos, abs, PI } = Math
@@ -140,4 +141,49 @@ export function freshWater() {
   g.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1))
   g.setIndex(idx)
   return { geometry: g, splash: [lx + dx * 1.8, 0, lz + dz * 1.8] as [number, number, number] }
+}
+
+/**
+ * Simple sandy underwater floor shelf beneath the Sea Edge and Lagoon volumes.
+ * Uses `COASTAL_BED_BOUNDS.sampleFloor` so visual floor and aquatic collision agree.
+ */
+export function seabedShelf(rings = 26, seg = 52) {
+  const pos: number[] = []
+  const col: number[] = []
+  const idx: number[] = []
+  const shallowSand = srgb('#EAD8AE')
+  const midSand = srgb('#D2C498')
+  const lagoonFloor = srgb('#9BB8A3')
+  const c = new THREE.Color()
+  const { thetaMin, thetaMax, sampleFloor } = COASTAL_BED_BOUNDS
+
+  for (let i = 0; i <= rings; i++) {
+    const s = i / rings
+    for (let j = 0; j <= seg; j++) {
+      const u = j / seg
+      const theta = thetaMin + (thetaMax - thetaMin) * u
+      const { x, y, z } = sampleFloor(theta, s)
+      // Tuck the inner seam slightly under the beach sand mesh to prevent z-fighting.
+      const seamDip = s < 0.08 ? -0.06 * (1 - s / 0.08) : 0
+      pos.push(x, y + seamDip, z)
+      const depthNorm = Math.max(0, Math.min(1, -y / 3.2))
+      const basinMix = Math.max(0, 1 - Math.hypot(x - LAGOON_BASIN[0], z - LAGOON_BASIN[1]) / 16)
+      const ripple = 0.05 * sin(x * 0.7 + z * 0.5)
+      c.copy(shallowSand)
+        .lerp(midSand, Math.min(1, depthNorm * 0.85 + ripple))
+        .lerp(lagoonFloor, basinMix * 0.55)
+      col.push(c.r, c.g, c.b)
+      if (i < rings && j < seg) {
+        const p = i * (seg + 1) + j
+        idx.push(p, p + 1, p + seg + 1, p + 1, p + seg + 2, p + seg + 1)
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.setAttribute('aSway', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
 }

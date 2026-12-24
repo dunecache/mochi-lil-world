@@ -574,8 +574,14 @@ export function creekWater(): THREE.BufferGeometry {
     }
   }
   const g = new THREE.BufferGeometry()
+  const count = positions.length / 3
+  const flow = new Float32Array(count).fill(0.55)
+  const edge = new Float32Array(count)
+  for (let i = 0; i < count; i++) edge[i] = 0.35
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 1))
+  g.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1))
   g.setIndex(idx)
   g.computeVertexNormals()
   return g
@@ -584,9 +590,20 @@ export function creekWater(): THREE.BufferGeometry {
 /** Hidden Blue's lagoon surface (the islet pokes through it). */
 export function hiddenLagoon(): THREE.BufferGeometry {
   const disc = BIOMES.find((b) => b.id === 'hidden-blue')!
-  return new THREE.CircleGeometry(disc.radius * 0.99, 44)
+  const g = new THREE.CircleGeometry(disc.radius * 0.99, 44)
     .rotateX(-Math.PI / 2)
     .translate(disc.center[0], BIOME_WATER_Y, disc.center[1])
+  const pos = g.attributes.position
+  const flow = new Float32Array(pos.count)
+  const edge = new Float32Array(pos.count)
+  for (let i = 0; i < pos.count; i++) {
+    const r = Math.hypot(pos.getX(i) - disc.center[0], pos.getZ(i) - disc.center[1])
+    // Soft shoreline foam near both the islet and outer lip.
+    edge[i] = Math.min(Math.abs(r - 3.3), Math.abs(disc.radius * 0.86 - r)) / 4
+  }
+  g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 1))
+  g.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1))
+  return g
 }
 
 // ---------------------------------------------------------------------------

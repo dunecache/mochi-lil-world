@@ -269,6 +269,8 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     const calm = reducedMotion()
     const state = inspect ? 'idle' : mochiLive.state
     const activity = inspect ? 'none' : mochiLive.activity
+    const aquatic = inspect ? 'Grounded' : mochiLive.aquatic
+    const swimming = aquatic !== 'Grounded'
     const a = act.current
 
     // --- expression weights ------------------------------------------------
@@ -349,9 +351,21 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
         glance = 0
       }
     }
-    a.yaw = damp(a.yaw, targetYaw, 7, dt)
-    a.pitch = damp(a.pitch, targetPitch, 7, dt)
-    const earTiltTarget = state === 'sleep' ? 0.8 : state === 'run' ? 0.32 : state === 'jump' || state === 'fall' ? -0.22 : state === 'look_camera' ? -0.08 : 0
+    a.yaw = damp(a.yaw, swimming ? 0 : targetYaw, 7, dt)
+    a.pitch = damp(a.pitch, swimming ? 0 : targetPitch, 7, dt)
+    const earTiltTarget = swimming
+      ? aquatic === 'Diving' || aquatic === 'UnderwaterSwimming'
+        ? 0.42 + mochiLive.swimGlide * 0.2
+        : 0.24 + mochiLive.swimGlide * 0.14
+      : state === 'sleep'
+        ? 0.8
+        : state === 'run'
+          ? 0.32
+          : state === 'jump' || state === 'fall'
+            ? -0.22
+            : state === 'look_camera'
+              ? -0.08
+              : 0
     a.earTilt = damp(a.earTilt, inspect ? 0 : earTiltTarget, 7, dt)
     if (!inspect) {
       rig.body.rotation.y = a.yaw * 0.5
@@ -428,8 +442,17 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
       place(p.tongue, 0, -0.03 * a.eat, 0)
       p.tongue.scale.set(1, 1 + 1.4 * chew, 1)
     }
-    if (p.tail) place(p.tail, Math.sin(t * (6 + 5 * a.happy)) * (0.015 + 0.02 * a.happy), 0.01 * Math.abs(Math.sin(t * 6)) * a.happy, 0)
-    if (p.paws) place(p.paws, 0, -0.015 * a.sit - 0.008 * Math.abs(Math.sin(t * 11)) * a.move, 0)
+    if (p.tail) {
+      const tailWag = swimming
+        ? Math.sin(mochiLive.swimStride * 2.2) * 0.032
+        : Math.sin(t * (6 + 5 * a.happy)) * (0.015 + 0.02 * a.happy)
+      place(p.tail, tailWag, 0.01 * Math.abs(Math.sin(t * 6)) * a.happy, 0)
+    }
+    if (p.paws) {
+      const paddleY = swimming ? Math.sin(mochiLive.swimStride * 2.4) * 0.026 : 0
+      const paddleZ = swimming ? Math.cos(mochiLive.swimStride * 2.4) * 0.028 : 0
+      place(p.paws, 0, -0.015 * a.sit - 0.008 * Math.abs(Math.sin(t * 11)) * a.move + paddleY, paddleZ)
+    }
     if (p.belly) p.belly.scale.setScalar(1 + Math.sin(t * rate) * 0.008 + 0.02 * a.sleep)
     if (p.mainFur) p.mainFur.scale.setScalar(1 + Math.sin(t * rate) * 0.006 + 0.01 * a.happy)
 
@@ -439,7 +462,31 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
       let rx = 0
       let rz = 0
       if (!inspect) {
-        if (state === 'sleep') {
+        if (swimming) {
+          if (aquatic === 'EnteringWater') {
+            center = 1.08
+            rx = 0.42
+          } else if (aquatic === 'SurfaceSwimming') {
+            center = 1.1
+            rx = 0.22 + Math.min(mochiLive.speed, 3.3) * 0.06
+            rz = Math.sin(mochiLive.swimStride) * 0.1
+          } else if (aquatic === 'Diving') {
+            center = 1.05
+            rx = 0.36 + mochiLive.swimPitch * 0.72
+            rz = Math.sin(mochiLive.swimStride) * 0.08
+          } else if (aquatic === 'UnderwaterSwimming') {
+            center = 1.08
+            rx = 0.26 + mochiLive.swimPitch * 0.78 + mochiLive.swimGlide * 0.12
+            rz = Math.sin(mochiLive.swimStride * 0.9) * (0.1 + mochiLive.swimGlide * 0.04)
+          } else if (aquatic === 'Surfacing') {
+            center = 1.12
+            rx = -0.22 + mochiLive.swimPitch * 0.45
+            rz = Math.sin(mochiLive.swimStride) * 0.07
+          } else if (aquatic === 'ExitingWater') {
+            center = 1.14
+            rx = -0.16
+          }
+        } else if (state === 'sleep') {
           if (mochiLive.pose === 'side') {
             center = 0.58
             rz = -1.25

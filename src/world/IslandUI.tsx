@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as Press, type ReactNode } from 'react'
 import { FaceIcon } from '../components/icons'
+import { isInWater, isSubmerged } from '../game/aquatic'
 import { ACCESSORY_ORDER, UNLOCK_THRESHOLDS, type AccessoryId } from '../game/progression'
 import {
   STAR_BOOK_ENTRIES,
@@ -15,9 +16,12 @@ import { useGameStore } from '../store'
 import { ZONES, zoneById, type ZoneId } from './layout'
 import { drawMap, onMap } from './paint'
 import { spotForDeed } from './starSpots'
-import { COLLECTIBLE_ENTRIES, CREATURE_ENTRIES, POI_DEFS, countDiscovered } from '../game/journal'
+import { COLLECTIBLE_ENTRIES, CREATURE_ENTRIES, OCEAN_BIOME_ENTRIES, POI_DEFS, countDiscovered } from '../game/journal'
 import { useJournalStore } from '../store/useJournalStore'
 import { useQualityStore, type QualityMode } from '../quality/store'
+import { DEPTH_LAYERS } from './depth'
+import { islandBearingFrom } from './navigation'
+import { oceanBiomeById } from './ocean'
 import { input, live, useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
 
@@ -728,8 +732,15 @@ function JournalPanel({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     close.current?.focus()
   }, [])
-  const total = ZONES.length + CREATURE_ENTRIES.length + POI_DEFS.length + COLLECTIBLE_ENTRIES.length
-  const known = found.length + countDiscovered(discovered, [...CREATURE_ENTRIES.map((e) => e.id), ...POI_DEFS.map((e) => e.id), ...COLLECTIBLE_ENTRIES.map((e) => e.id)])
+  const total = ZONES.length + OCEAN_BIOME_ENTRIES.length + CREATURE_ENTRIES.length + POI_DEFS.length + COLLECTIBLE_ENTRIES.length
+  const known =
+    found.length +
+    countDiscovered(discovered, [
+      ...OCEAN_BIOME_ENTRIES.map((e) => e.id),
+      ...CREATURE_ENTRIES.map((e) => e.id),
+      ...POI_DEFS.map((e) => e.id),
+      ...COLLECTIBLE_ENTRIES.map((e) => e.id),
+    ])
   const card = (key: string, title: string, blurb: string, isKnown: boolean) => (
     <article key={key} className={`rounded-3xl border-[1.5px] p-3.5 ${isKnown ? 'border-line bg-card' : 'border-dashed border-[#D8CBB8] bg-[#FBF5EA]'}`}>
       <h3 className="font-display text-[17px] font-semibold leading-tight">{isKnown ? title : 'Not yet discovered'}</h3>
@@ -756,6 +767,7 @@ function JournalPanel({ onClose }: { onClose: () => void }) {
         <h3 className="pt-5 font-display text-[18px] font-semibold">Places</h3>
         <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {ZONES.map((z) => card(z.id, z.name, 'Found while wandering.', found.includes(z.id)))}
+          {OCEAN_BIOME_ENTRIES.map((e) => card(e.id, e.title, e.blurb, discovered.includes(e.id)))}
         </div>
         <h3 className="pt-5 font-display text-[18px] font-semibold">Collected</h3>
         <div className="mt-2 grid gap-3 sm:grid-cols-3">
@@ -832,10 +844,80 @@ function QualityPanel({ onClose }: { onClose: () => void }) {
   )
 }
 
+function OceanCompass() {
+  const oceanBiome = useIslandStore((s) => s.oceanBiome)
+  const canReturn = useIslandStore((s) => s.canReturnToIsland)
+  const arrowRef = useRef<SVGSVGElement>(null)
+  const distRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    if (!oceanBiome && !canReturn) return
+    const update = () => {
+      const b = islandBearingFrom(live.x, live.z, live.camYaw)
+      if (arrowRef.current) arrowRef.current.style.transform = `rotate(${b.screenDegrees.toFixed(1)}deg)`
+      if (distRef.current) distRef.current.textContent = `${b.distanceMeters} m`
+    }
+    update()
+    live.listeners.add(update)
+    return () => {
+      live.listeners.delete(update)
+    }
+  }, [oceanBiome, canReturn])
+
+  if (!oceanBiome && !canReturn) return null
+  const biomeName = oceanBiome ? oceanBiomeById[oceanBiome].name : 'Open Sea'
+  return (
+    <div
+      role="status"
+      aria-label={`${biomeName}, direction toward Mochi’s Island`}
+      className="panel flex items-center gap-2.5 px-3.5 py-1.5 text-[13px] leading-snug text-cocoa"
+    >
+      <span className="font-display font-semibold">{biomeName}</span>
+      <span className="text-cocoa-soft">·</span>
+      <span className="flex items-center gap-1 text-cocoa-soft">
+        <svg
+          ref={arrowRef}
+          viewBox="0 0 16 16"
+          className="size-3.5 shrink-0 text-[#3F8CA6] transition-transform duration-75"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M8 1.5 13 13l-5-2.6L3 13z" />
+        </svg>
+        <span>Island</span>
+        <span ref={distRef} className="tabular-nums font-medium text-cocoa" />
+      </span>
+    </div>
+  )
+}
+
 type Tip = 'move' | 'hop' | 'berries' | null
 
 export function IslandUI({ grown }: { grown: boolean }) {
-  const { mode, place, ready, found, moved, hopped, here, visit, walk, starCard, starBookOpen, paused, togglePaused } = useIslandStore()
+  const {
+    mode,
+    place,
+    ready,
+    found,
+    moved,
+    hopped,
+    here,
+    aquatic,
+    depthMeters,
+    depthZone,
+    canReturnToIsland,
+    returningToIsland,
+    requestReturnToIsland,
+    visit,
+    walk,
+    starCard,
+    starBookOpen,
+    paused,
+    togglePaused,
+  } = useIslandStore()
+  const swimming = isInWater(aquatic)
+  const diving = isSubmerged(aquatic) || aquatic === 'Diving'
+  const depthLabel = DEPTH_LAYERS.find((l) => l.id === depthZone)?.label ?? 'Sunlit Shallows'
   const qualityMode = useQualityStore((s) => s.mode)
   const qualityLevel = useQualityStore((s) => s.level)
   const inventory = useGameStore((s) => s.inventory)
@@ -848,8 +930,15 @@ export function IslandUI({ grown }: { grown: boolean }) {
   const [qualityOpen, setQualityOpen] = useState(false)
   const [journalOpen, setJournalOpen] = useState(false)
   const journalDiscovered = useJournalStore((s) => s.discovered)
-  const journalKnown = found.length + countDiscovered(journalDiscovered, [...CREATURE_ENTRIES.map((e) => e.id), ...POI_DEFS.map((e) => e.id), ...COLLECTIBLE_ENTRIES.map((e) => e.id)])
-  const journalTotal = ZONES.length + CREATURE_ENTRIES.length + POI_DEFS.length + COLLECTIBLE_ENTRIES.length
+  const journalKnown =
+    found.length +
+    countDiscovered(journalDiscovered, [
+      ...OCEAN_BIOME_ENTRIES.map((e) => e.id),
+      ...CREATURE_ENTRIES.map((e) => e.id),
+      ...POI_DEFS.map((e) => e.id),
+      ...COLLECTIBLE_ENTRIES.map((e) => e.id),
+    ])
+  const journalTotal = ZONES.length + OCEAN_BIOME_ENTRIES.length + CREATURE_ENTRIES.length + POI_DEFS.length + COLLECTIBLE_ENTRIES.length
   const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
   const [tip, setTip] = useState<Tip>(() => (useIslandStore.getState().moved ? null : 'move'))
   const walking = mode === 'walk'
@@ -1035,7 +1124,50 @@ export function IslandUI({ grown }: { grown: boolean }) {
         {walking ? (
           <div className="flex items-end justify-between gap-3">
             <div className="flex min-w-0 flex-col items-start gap-2">
-              {tip && (
+              {swimming && <OceanCompass />}
+              {swimming && diving && (
+                <div
+                  role="status"
+                  aria-label={`${depthLabel}, ${depthMeters} metres deep`}
+                  className="panel flex items-center gap-2 px-3.5 py-1.5 text-[13px] leading-snug text-cocoa"
+                >
+                  <span className="size-2.5 rounded-full bg-[#5BBDD4]" />
+                  <span className="font-display font-semibold">{depthLabel}</span>
+                  <span className="text-cocoa-soft">· {depthMeters} m</span>
+                </div>
+              )}
+              {swimming && !touch && (
+                <div role="status" className="panel flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3.5 py-2 text-[13px] leading-snug text-cocoa">
+                  {diving ? (
+                    <>
+                      <span className="flex items-center gap-1.5">
+                        <Cap>Space</Cap>
+                        <span>Rise</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Cap>C</Cap>
+                        <span>Dive deeper</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Cap>Shift</Cap>
+                        <span>Glide</span>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex items-center gap-1.5">
+                        <Cap>C</Cap>
+                        <span>Dive</span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Cap>Shift</Cap>
+                        <span>Glide</span>
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+              {!swimming && tip && (
                 <div role="status" className="panel flex max-w-[min(100%,440px)] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 text-[14px] leading-snug">
                   {tip === 'move' &&
                     (touch ? (
@@ -1071,6 +1203,24 @@ export function IslandUI({ grown }: { grown: boolean }) {
             </div>
             <div className="pointer-events-auto flex flex-col items-end gap-3">
               <SpotAction />
+              {canReturnToIsland && (
+                <button
+                  type="button"
+                  disabled={returningToIsland}
+                  onClick={requestReturnToIsland}
+                  aria-label={touch ? 'Return to Island' : 'Return to Island (R)'}
+                  className="key flex items-center gap-2 whitespace-nowrap px-4 py-2.5 font-display text-[15px] font-semibold [--edge:#5594A8] [--face:#D9F4FA] [--rim:#6EB0C4]"
+                >
+                  <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <path d="M3 3v5h5" />
+                  </svg>
+                  Return to Island
+                  {!touch && (
+                    <span className="rounded-md border border-cocoa/25 bg-card/70 px-1.5 font-display text-[12px] font-semibold">R</span>
+                  )}
+                </button>
+              )}
               {inventory > 0 && (
                 <button
                   type="button"
@@ -1084,11 +1234,74 @@ export function IslandUI({ grown }: { grown: boolean }) {
                   )}
                 </button>
               )}
-              {touch && (
-                <button type="button" onPointerDown={() => (input.hop = true)} className="key size-[72px] rounded-full! font-display text-[17px] font-semibold">
-                  Hop
-                </button>
-              )}
+              {touch &&
+                (swimming ? (
+                  diving ? (
+                    <div className="flex flex-col items-end gap-2.5">
+                      <button
+                        type="button"
+                        aria-label="Rise toward surface"
+                        onPointerDown={(ev) => {
+                          ev.stopPropagation()
+                          ev.currentTarget.setPointerCapture(ev.pointerId)
+                          input.ascend = true
+                          input.descend = false
+                        }}
+                        onPointerUp={() => {
+                          input.ascend = false
+                        }}
+                        onPointerCancel={() => {
+                          input.ascend = false
+                        }}
+                        className="key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#4E8CA3] [--face:#C8F0FA] [--rim:#5EA0B8]"
+                      >
+                        ▲ Rise
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Dive deeper"
+                        onPointerDown={(ev) => {
+                          ev.stopPropagation()
+                          ev.currentTarget.setPointerCapture(ev.pointerId)
+                          input.descend = true
+                          input.ascend = false
+                        }}
+                        onPointerUp={() => {
+                          input.descend = false
+                        }}
+                        onPointerCancel={() => {
+                          input.descend = false
+                        }}
+                        className="key size-[68px] touch-none select-none rounded-full! font-display text-[14px] font-semibold [--edge:#3A6E8C] [--face:#9CD7EB] [--rim:#4A82A0]"
+                      >
+                        ▼ Dive
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label="Dive underwater"
+                      onPointerDown={(ev) => {
+                        ev.stopPropagation()
+                        ev.currentTarget.setPointerCapture(ev.pointerId)
+                        input.descend = true
+                      }}
+                      onPointerUp={() => {
+                        input.descend = false
+                      }}
+                      onPointerCancel={() => {
+                        input.descend = false
+                      }}
+                      className="key size-[72px] touch-none select-none rounded-full! font-display text-[15px] font-semibold [--edge:#6CAFC4] [--face:#D9F4FA] [--rim:#7BBDD1]"
+                    >
+                      Dive
+                    </button>
+                  )
+                ) : (
+                  <button type="button" onPointerDown={() => (input.hop = true)} className="key size-[72px] rounded-full! font-display text-[17px] font-semibold">
+                    Hop
+                  </button>
+                ))}
               <button type="button" onClick={() => visit(null)} className="key whitespace-nowrap px-4 py-3 font-display text-[16px] font-semibold">
                 See the whole island
               </button>
@@ -1131,6 +1344,18 @@ export function IslandUI({ grown }: { grown: boolean }) {
         )}
       </div>
       <IdleHint />
+      {returningToIsland && (
+        <div
+          aria-live="polite"
+          role="status"
+          className="pointer-events-none fixed inset-0 z-30 grid place-items-center bg-[#D8F3F8]/80 backdrop-blur-[4px] transition-opacity duration-300"
+        >
+          <div className="panel flex items-center gap-3 px-5 py-3.5">
+            <FaceIcon mood="Happy" className="w-10" />
+            <span className="font-display text-[17px] font-semibold">Returning to Mochi’s Island…</span>
+          </div>
+        </div>
+      )}
       {paused && (
         <div className="pointer-events-auto fixed inset-0 z-20 grid place-items-center bg-[#4a2a2522] p-4">
           <div className="panel p-6 text-center" role="status">

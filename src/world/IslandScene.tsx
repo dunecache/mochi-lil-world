@@ -25,6 +25,8 @@ import { nextStreamState, regionAt, regionsToLoad, type StreamState } from './re
 import { live, useIslandStore } from './useIslandStore'
 import { getWorld, type World } from './world'
 import { StarWorld, Tactile } from './StarWorld'
+import { OceanWorld } from './OceanWorld'
+import { UnderwaterWorld } from './UnderwaterWorld'
 import { starCount } from '../game/stars'
 import { atmosphereFor } from './lighting'
 import { useGameStore } from '../store'
@@ -142,14 +144,15 @@ function Island({ world, view, tuftDistance }: { world: World; view: View; tuftD
       <mesh material={m.sky} frustumCulled={false} renderOrder={-1}>
         <sphereGeometry args={[400, 32, 20]} />
       </mesh>
-      <mesh material={m.sea} rotation-x={-Math.PI / 2} position-y={0}>
+      <mesh material={m.sea} rotation-x={-Math.PI / 2} position-y={0} renderOrder={2}>
         <circleGeometry args={[900, 64]} />
       </mesh>
       <mesh geometry={world.top} material={m.top} receiveShadow castShadow />
       <mesh geometry={world.edge} material={m.edge} receiveShadow />
-      <mesh geometry={world.water.geometry} material={m.pond} />
-      <mesh geometry={world.creekWater} material={m.pond} />
-      <mesh geometry={world.hiddenWater} material={m.pond} />
+      <mesh geometry={world.seabed} material={m.edge} receiveShadow />
+      <mesh geometry={world.water.geometry} material={m.pond} renderOrder={2} />
+      <mesh geometry={world.creekWater} material={m.pond} renderOrder={2} />
+      <mesh geometry={world.hiddenWater} material={m.pond} renderOrder={2} />
       <WindmillRotor world={world} material={m.solid} />
       <mesh geometry={world.glowGrove.stems} material={m.plain} />
       <mesh geometry={world.glowGrove.caps} material={m.shroomGlow} />
@@ -189,6 +192,7 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
   const warm = useRef(0)
   const applied = useRef(-1)
   const appliedDay = useRef(-1)
+  const appliedDepth = useRef(-1)
   const lastSun = useRef(new THREE.Vector3(1e9, 0, 0))
   const c = useMemo(() => new THREE.Color(), [])
   const c2 = useMemo(() => new THREE.Vector3(), [])
@@ -211,9 +215,16 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     const target = starCount(useGameStore.getState().stars)
     warm.current = THREE.MathUtils.damp(warm.current, target, 0.45, dt)
     const pose = sunPose(env.dayT)
-    if (applied.current >= 0 && Math.abs(warm.current - applied.current) < 0.002 && Math.abs(env.dayT - appliedDay.current) < 0.0004) return
+    const depthSun = air.uDepthSun.value
+    if (
+      applied.current >= 0 &&
+      Math.abs(warm.current - applied.current) < 0.002 &&
+      Math.abs(env.dayT - appliedDay.current) < 0.0004 &&
+      Math.abs(depthSun - appliedDepth.current) < 0.005
+    ) return
     applied.current = warm.current
     appliedDay.current = env.dayT
+    appliedDepth.current = depthSun
     const n = pose.nightness
     const blend = (uniform: THREE.Color, day: string, nightColor: THREE.Color, k: number) => {
       uniform.setStyle(day, THREE.SRGBColorSpace)
@@ -238,13 +249,16 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     blend(cloud.uniforms.uSun.value, a.cloudSun, night.low, n * 0.8)
     blend(cloud.uniforms.uShade.value, a.cloudShade, night.mid, n * 0.8)
     blend(cloud.uniforms.uHaze.value, a.haze, night.fog, n)
-    if (scene.fog instanceof THREE.Fog) blend(scene.fog.color, a.fog, night.fog, n)
+    blend(air.aboveFog, a.fog, night.fog, n)
     // Region atmosphere: lend the current region's tint to fog and haze.
     const tintHex = tintForRegion(regionAt(live.x, live.z)?.id)
-    if (tintHex && scene.fog instanceof THREE.Fog) {
+    if (tintHex) {
       tintCurrent.lerp(c.setStyle(tintHex, THREE.SRGBColorSpace), 0.08)
-      scene.fog.color.lerp(tintCurrent, 0.18)
+      air.aboveFog.lerp(tintCurrent, 0.18)
       sky.uniforms.uHaze.value.lerp(tintCurrent, 0.12)
+    }
+    if (scene.fog instanceof THREE.Fog && air.uUnderwater.value < 0.01) {
+      scene.fog.color.copy(air.aboveFog)
     }
     c.setStyle(a.glow, THREE.SRGBColorSpace).multiplyScalar(1.22 + 0.28 * (warm.current / 6))
     view.glow.color.copy(c)
@@ -252,7 +266,7 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     view.lampGlow.color.copy(c)
     if (sun.current) {
       blend(sun.current.color, a.sun, night.sun, n)
-      sun.current.intensity = a.sunIntensity * (1 - n * 0.82)
+      sun.current.intensity = a.sunIntensity * (1 - n * 0.82) * depthSun
       const el = Math.max(pose.elevation, -0.18)
       const dir = c2.set(Math.cos(el) * Math.sin(pose.azimuth), Math.max(Math.sin(el), 0.06) + 0.35, Math.cos(el) * Math.cos(pose.azimuth))
       sun.current.position.copy(dir.multiplyScalar(75))
@@ -266,7 +280,9 @@ function Climate({ view, sun, hemi }: { view: View; sun: RefObject<THREE.Directi
     if (hemi.current) {
       hemi.current.color.setStyle(a.hemiSky, THREE.SRGBColorSpace)
       hemi.current.groundColor.setStyle(a.hemiGround, THREE.SRGBColorSpace)
-      hemi.current.intensity = a.hemiIntensity * (1 - n * 0.45)
+      const uw = air.uUnderwater.value
+      if (uw > 0.01) hemi.current.color.lerp(air.uUnderwaterColor.value, uw * 0.55)
+      hemi.current.intensity = a.hemiIntensity * (1 - n * 0.45) * (0.55 + 0.45 * depthSun)
     }
   })
   return null
@@ -414,6 +430,8 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       <QualityProbe />
       <JournalProbe />
       <Island world={world} view={view} tuftDistance={profile.tuftDistance} />
+      <UnderwaterWorld />
+      <OceanWorld />
       <Lights world={world} phone={phone} />
       <Clouds material={view.cloud} />
       <Puffs splash={world.water.splash} />

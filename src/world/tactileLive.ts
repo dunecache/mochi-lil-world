@@ -25,7 +25,9 @@ export const tactileLive = {
   step: 0,
 }
 
+export const MAX_RIPPLES = 28
+
 export function spawnRipple(x: number, y: number, z: number, size = 1, life = 1.05) {
-  if (tactileLive.ripples.length > 18) tactileLive.ripples.shift()
+  if (tactileLive.ripples.length >= MAX_RIPPLES) tactileLive.ripples.shift()
   tactileLive.ripples.push({ x, y, z, age: 0, life, size })
 }

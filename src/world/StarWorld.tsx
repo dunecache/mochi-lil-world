@@ -19,7 +19,7 @@ import {
   nearestUncollectedSpot,
 } from './starSpots'
 import { deedProgressOf, resetStarLive, starLive, STAR_PICKUP_TIME } from './starLive'
-import { spawnRipple, tactileLive } from './tactileLive'
+import { MAX_RIPPLES, spawnRipple, tactileLive } from './tactileLive'
 import { live, useIslandStore } from './useIslandStore'
 import { COTTAGE_Y } from './world'
 
@@ -704,14 +704,15 @@ export function Tactile() {
     const rmesh = rippleMesh.current
     if (rmesh) {
       if (ripples.length || hadRipples.current) {
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < MAX_RIPPLES; i++) {
           const r = ripples[i]
           if (r) {
             const t = r.age / r.life
+            const fade = Math.max(0.05, 1 - t * 0.82)
             const s = r.size * (0.28 + 1.65 * t)
             dummy.position.set(r.x, r.y, r.z)
             dummy.rotation.set(0, 0, 0)
-            dummy.scale.setScalar(s)
+            dummy.scale.set(s, 1, s * (0.85 + 0.15 * fade))
           } else {
             dummy.position.set(0, -999, 0)
             dummy.scale.setScalar(0.0001)
@@ -755,7 +756,7 @@ export function Tactile() {
   return (
     <>
       <primitive object={puddles} />
-      <instancedMesh ref={rippleMesh} args={[rippleGeo, rippleMat, 18]} frustumCulled={false} renderOrder={2} />
+      <instancedMesh ref={rippleMesh} args={[rippleGeo, rippleMat, MAX_RIPPLES]} frustumCulled={false} renderOrder={3} />
       <instancedMesh ref={footMesh} args={[footGeo, footMat, 36]} frustumCulled={false} renderOrder={2} />
     </>
   )
