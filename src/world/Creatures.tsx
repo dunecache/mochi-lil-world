@@ -311,7 +311,7 @@ export function Creatures() {
       kind: CreatureKind
       defs: CreatureDef[]
       sims: CreatureSim[]
-      colors: THREE.Color[]
+      colors: THREE.Color[] | null
       slotToDef: Int16Array
       mesh: THREE.InstancedMesh
       offset: number
@@ -323,21 +323,32 @@ export function Creatures() {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       mesh.frustumCulled = false
       mesh.castShadow = kind === 'rabbit'
-      const colors: THREE.Color[] = []
-      defs.forEach((_def, i) => {
-        let hex = '#FFFFFF'
-        if (kind === 'rabbit') hex = rng.pick(['#FFFFFF', '#EFE3D2', '#D8C3AE', '#CBB9A6'])
-        else if (kind === 'koi') hex = rng.pick(['#FFFFFF', '#FFE8D2', '#FFD6B8'])
-        else if (kind === 'lagoon-fish') hex = rng.pick(['#FFFFFF', '#E6FBFF', '#FFF3D4'])
-        else if (kind === 'reef-fish') hex = rng.pick(['#FFFFFF', '#FFE6C4', '#FFD6E6', '#D8FFF4'])
-        else if (kind === 'glow-jelly') hex = rng.pick(['#FFFFFF', '#D8F8FF', '#F2DCFF'])
-        else if (kind === 'octopus') hex = rng.pick(['#FFFFFF', '#FFE2EE', '#FFEAD4', '#E6DCFF'])
-        else if (kind === 'dolphin') hex = rng.pick(['#FFFFFF', '#E8F7FF', '#F2FCFF'])
-        const col = srgb(hex)
-        colors.push(col)
-        mesh.setColorAt(i, col)
-      })
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      const hasColorVar =
+        kind === 'rabbit' ||
+        kind === 'koi' ||
+        kind === 'lagoon-fish' ||
+        kind === 'reef-fish' ||
+        kind === 'glow-jelly' ||
+        kind === 'octopus' ||
+        kind === 'dolphin'
+      let colors: THREE.Color[] | null = null
+      if (hasColorVar) {
+        colors = []
+        for (let i = 0; i < defs.length; i++) {
+          let hex = '#FFFFFF'
+          if (kind === 'rabbit') hex = rng.pick(['#FFFFFF', '#EFE3D2', '#D8C3AE', '#CBB9A6'])
+          else if (kind === 'koi') hex = rng.pick(['#FFFFFF', '#FFE8D2', '#FFD6B8'])
+          else if (kind === 'lagoon-fish') hex = rng.pick(['#FFFFFF', '#E6FBFF', '#FFF3D4'])
+          else if (kind === 'reef-fish') hex = rng.pick(['#FFFFFF', '#FFE6C4', '#FFD6E6', '#D8FFF4'])
+          else if (kind === 'glow-jelly') hex = rng.pick(['#FFFFFF', '#D8F8FF', '#F2DCFF'])
+          else if (kind === 'octopus') hex = rng.pick(['#FFFFFF', '#FFE2EE', '#FFEAD4', '#E6DCFF'])
+          else if (kind === 'dolphin') hex = rng.pick(['#FFFFFF', '#E8F7FF', '#F2FCFF'])
+          const col = srgb(hex)
+          colors.push(col)
+          mesh.setColorAt(i, col)
+        }
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      }
       const slotToDef = new Int16Array(defs.length)
       for (let i = 0; i < defs.length; i++) slotToDef[i] = i
       entries.push({
@@ -513,7 +524,7 @@ export function Creatures() {
         )
         entry.slotToDef[visibleCount] = i
         entry.mesh.setMatrixAt(visibleCount, tmp.m)
-        entry.mesh.setColorAt(visibleCount, entry.colors[i])
+        if (entry.colors) entry.mesh.setColorAt(visibleCount, entry.colors[i])
         visibleCount++
       }
 
@@ -521,7 +532,7 @@ export function Creatures() {
       entry.mesh.visible = visibleCount > 0
       if (visibleCount > 0) {
         entry.mesh.instanceMatrix.needsUpdate = true
-        if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true
+        if (entry.colors && entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true
       }
     }
   })

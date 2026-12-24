@@ -25,6 +25,28 @@ export interface UnderwaterLandmark {
 
 const hiddenCenter = BIOMES.find((b) => b.id === 'hidden-blue')!.center
 
+export const SLIPSTREAM_RING_RADIUS = 1.75
+
+export interface SlipstreamRingSpec {
+  at: readonly [number, number, number]
+  yaw: number
+}
+
+/**
+ * Seven golden-aqua Slipstream Bubble Rings guiding Mochi smoothly from the
+ * Sunlit Reef mouth through every deep ocean biome, verified clear of seabed,
+ * water surface, and Luminous Caverns ceiling.
+ */
+export const SLIPSTREAM_RINGS: readonly SlipstreamRingSpec[] = [
+  { at: [33.0, -2.05, 62.0], yaw: 0.25 },
+  { at: [28.0, -3.2, 74.0], yaw: 0.1 },
+  { at: [4.0, -4.8, 96.0], yaw: -0.55 },
+  { at: [-20.0, -6.5, 114.0], yaw: -0.2 },
+  { at: [38.0, -8.5, 126.0], yaw: 0.35 },
+  { at: [-8.0, -15.5, 154.0], yaw: -0.3 },
+  { at: [18.0, -17.0, 190.0], yaw: 0.15 },
+]
+
 /**
  * Authoritative coordinates for the five distinct underwater landmarks across
  * the island's water volumes. Shared by both 3D geometry and journal probes.

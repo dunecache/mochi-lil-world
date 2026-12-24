@@ -146,7 +146,7 @@ export const WATER_VOLUMES: readonly WaterVolume[] = [
       hasFrog: true,
       hasDucks: true,
     },
-    discoveries: ['creature-pond-fish', 'creature-frog', 'poi-frog-nook'],
+    discoveries: ['creature-koi', 'creature-frog', 'poi-frog-hole-nook'],
     contains: (x, z) => pondDist(x, z) < -0.15 && terrain(x, z) < POND_LEVEL - 0.12,
     floorY: (x, z) => terrain(x, z),
   },
@@ -178,7 +178,7 @@ export const WATER_VOLUMES: readonly WaterVolume[] = [
       fishCount: { low: 4, medium: 8, high: 12 },
       hasDucks: true,
     },
-    discoveries: ['creature-creek-fish', 'poi-crystal-shallows'],
+    discoveries: ['creature-creek-minnow', 'poi-crystal-shallows'],
     contains: (x, z) => {
       const d = hypot(x - creekDisc.center[0], z - creekDisc.center[1])
       if (d >= creekDisc.radius * 0.9) return false
@@ -248,7 +248,7 @@ export const WATER_VOLUMES: readonly WaterVolume[] = [
       fishCount: { low: 4, medium: 6, high: 8 },
       hasTurtle: true,
     },
-    discoveries: ['creature-lagoon-fish', 'creature-turtle'],
+    discoveries: ['creature-lagoon-fish', 'creature-sea-turtle'],
     contains: (x, z) => inCoastalArc(x, z, SEA_EDGE_THETA_MIN, SEA_EDGE_THETA_MAX, 14.5),
     floorY: coastalFloor,
   },
@@ -279,7 +279,7 @@ export const WATER_VOLUMES: readonly WaterVolume[] = [
       fishCount: { low: 5, medium: 9, high: 14 },
       hasTurtle: true,
     },
-    discoveries: ['creature-lagoon-fish', 'creature-turtle', 'poi-sunken-rowboat', 'poi-pearl-bed'],
+    discoveries: ['creature-lagoon-fish', 'creature-sea-turtle', 'poi-sunken-rowboat', 'poi-pearl-bed'],
     contains: (x, z) => inCoastalArc(x, z, LAGOON_THETA_MIN, LAGOON_THETA_MAX, 16.5),
     floorY: coastalFloor,
   },
