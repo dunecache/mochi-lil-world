@@ -390,7 +390,6 @@ function UnlockToast({ onOpen }: { onOpen: () => void }) {
 function Wardrobe({ onClose }: { onClose: () => void }) {
   const inventory = useGameStore((s) => s.inventory)
   const lifetimeBerries = useGameStore((s) => s.lifetimeBerries)
-  const softness = useGameStore((s) => s.softness)
   const fedCount = useGameStore((s) => s.fedCount)
   const unlocked = useGameStore((s) => s.unlocked)
   const equipped = useGameStore((s) => s.equipped)
