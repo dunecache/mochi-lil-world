@@ -343,6 +343,17 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       } else if (ev.code === 'KeyE' && walking && !(ev.target instanceof HTMLButtonElement)) {
         input.act = true
         ev.preventDefault()
+      } else if (ev.code === 'KeyK' && walking && !(ev.target instanceof HTMLButtonElement)) {
+        const result = useGameStore.getState().kiss();
+        if (!result.cooled) {
+          if (fx.emit) fx.emit({ kind: 'heart', x: 0, y: 1, z: 0, count: 8, power: 1 })
+        }
+        ev.preventDefault()
+      } else if (ev.code === 'KeyF' && walking && !(ev.target instanceof HTMLButtonElement) && useGameStore.getState().inventory > 0) {
+        input.feed = true
+        const fed = useGameStore.getState().feedHer();
+        if (fed) if (fx.emit) fx.emit({ kind: 'berry', x: 0, y: 1, z: 0, count: 6, power: 0.9 })
+        ev.preventDefault()
       } else if (ev.code === 'KeyR' && walking && !(ev.target instanceof HTMLButtonElement)) {
         if (useIslandStore.getState().canReturnToIsland) {
           useIslandStore.getState().requestReturnToIsland()
@@ -1234,6 +1245,8 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         </mesh>
       </group>
       <mesh ref={ballShadow} geometry={disc} material={sandShadow} renderOrder={1} scale={1.5} />
+      {/* Mochiko — follows / rests near cottage; separate from player model */}
+      <Her />
     </>
   )
 }
