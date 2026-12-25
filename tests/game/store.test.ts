@@ -23,6 +23,12 @@ const snapshot = (): SaveData => {
     pets: s.pets,
     settings: s.settings,
     endingSeen: s.endingSeen,
+    softness: s.softness,
+    smooches: s.smooches,
+    met: s.met,
+    revives: s.revives,
+    kissedAt: s.kissedAt,
+    carry: s.carry,
   };
 };
 

@@ -88,6 +88,14 @@ const RECIPES: Record<SoundName, (depthMeters: number) => void> = {
     tone({ from: 1180, to: 1560, duration: 0.11, type: 'sine', volume: 0.05, delay: 0.1 })
   },
   thump: () => tone({ from: 95, to: 45, duration: 0.13, type: 'sine', volume: 0.09 }),
+  mwah: () => {
+    tone({ from: 880, to: 1320, duration: 0.18, type: 'sine', volume: 0.06 })
+    tone({ from: 440, to: 660, duration: 0.35, type: 'triangle', volume: 0.04, delay: 0.05 })
+  },
+  revive: () => {
+    tone({ from: 440, to: 880, duration: 0.35, type: 'sine', volume: 0.07 })
+    tone({ from: 660, to: 1320, duration: 0.45, type: 'sine', volume: 0.05, delay: 0.1 })
+  },
 }
 
 export const mochiAudio = {

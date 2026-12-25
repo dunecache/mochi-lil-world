@@ -945,6 +945,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
   const qualityLevel = useQualityStore((s) => s.level)
   const inventory = useGameStore((s) => s.inventory)
   const lifetimeBerries = useGameStore((s) => s.lifetimeBerries)
+  const softness = useGameStore((s) => s.softness)
   const stars = useGameStore((s) => s.stars)
   const starTotal = starCount(stars)
   const warm = warmthFor(stars)
@@ -1055,6 +1056,14 @@ export function IslandUI({ grown }: { grown: boolean }) {
             <span className="font-display text-[17px] font-semibold leading-none">{inventory}</span>
             <span className="text-[13px] leading-none text-cocoa-soft">berries</span>
           </div>
+          {/* Mochiko — Softness chip (color-blind-safe via label, not color) */}
+          <div className="panel flex items-center gap-1.5 py-1.5 pl-2.5 pr-3.5 text-[13px] font-semibold" aria-label={`Mochiko softness ${softness}`}>
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#FFD6E7] ring-1 ring-[#D68BAA]" aria-hidden="true" />
+            <span>Soft {softness}</span>
+          </div>
+          <button type="button" onClick={() => useGameStore.getState().kiss()} aria-label="Kiss Mochiko to restore softness" className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold bg-[#FFE4F0] hover:bg-[#FFCBE0] text-[#A84370]">
+            <span aria-hidden="true">💋</span> Kiss
+          </button>
           <button
             type="button"
             onClick={() => useIslandStore.getState().openStarBook()}
