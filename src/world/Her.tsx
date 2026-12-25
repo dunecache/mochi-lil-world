@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { HamsterModel } from "../components/HamsterModel";
 import { useGameStore } from "../store";
-import { stateOf, type SoftState } from "../game/herMachine";
+import { stateOf } from "../game/herMachine";
 
 /** Her — Mochiko follower.
  * Position: follows player at a fixed offset; carries with player; rests at cottage spot (COTTAGE + offset).
@@ -11,32 +11,17 @@ import { stateOf, type SoftState } from "../game/herMachine";
  * States mirror Softness: soft (idle/look) / stiff (slow) / cracked (nap/sleep pose) / dormant (needs kiss — low position + revival animation).
  * Emotions driven by soft/dormant and kiss event (from store). */
 export function Her({
-  followOffset = [0.7, 0.0, 0.9],
-  restPos = [0.8, 0.0, -2.8], // near cottage door (local +Z front), offset slightly right
-}: {
-  followOffset?: [number, number, number];
-  restPos?: [number, number, number];
-}) {
+  restPos = [0.9, 10.3, -2.3], // near cottage door at COTTAGE_Y (~10.4), front +Z offset
+}: { restPos?: [number, number, number] }) {
   const group = useRef<THREE.Group>(null);
   const softness = useGameStore((s) => s.softness);
   const carry = useGameStore((s) => s.carry);
-  const met = useGameStore((s) => s.met);
+  const state = useMemo(() => stateOf(softness), [softness]);
   const smooches = useGameStore((s) => s.smooches);
   const kissTick = useGameStore((s) => s.kissedAt); // drives revival expression
 
-  // Derive model expression / pose from softness state
-  const expr = useMemo(() => {
-    if (softness <= 15) return "Sleepy"; // Dormant / cracked — sleep expression
-    if (softness <= 40) return "Surprised"; // Stiff — surprised/tense
-    if (softness >= 90) return "Happy"; // Fully soft
-    return "Happy"; // Default soft
-  }, [softness]);
 
-  const state = useMemo<SoftState>(() => stateOf(softness), [softness]);
-
-  // Softness -> pose (sleep when cracked/dormant, idle otherwise)
-  const pose = state === "dormant" || state === "cracked" ? "sleep" : "idle";
-
+  // Softness -> pose (model handles expressions)
   useFrame(({ clock }) => {
     const g = group.current;
     if (!g) return;
@@ -54,7 +39,7 @@ export function Her({
           {/* Same GLB as Mochi; accessory = flower crown to distinguish from player (not color-only) */}
           <HamsterModel
             inspect={false}
-            worn={smooches >= 1 ? (["FlowerCrown"] as any) : []}
+            worn={smooches >= 1 ? (['FlowerCrown'] as ('FlowerCrown')[]) : (['None' as any])}
             onPet={() => { /* kiss / pet handled by Explorer */ }}
             onPickupStart={() => {}}
             onPickupEnd={() => {}}

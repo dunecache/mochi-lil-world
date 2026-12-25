@@ -78,7 +78,7 @@ export function kissMachine(m: HerMachine, now = Date.now()): { softness: number
   const wasDormant = m.state === 'dormant';
   const newSoft = Math.min(MAX_SOFTNESS, m.softness + KISS_GAIN);
   const revived = wasDormant && newSoft > CRACKED_THRESH;
-  const newState = stateOf(newSoft);
+  // newState derived implicitly from returned softness
   return {
     softness: newSoft,
     revived,
@@ -127,5 +127,5 @@ export function tierOf(smooches: number): 'greet' | 'follow' | 'berry' | 'ride' 
   if (smooches >= TIER_BERRY) return 'berry';
   if (smooches >= TIER_FOLLOW) return 'follow';
   if (smooches >= TIER_GREET) return 'greet';
-  return 'none';
+  return 'greet';
 }

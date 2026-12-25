@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mochiAudio } from '../audio/mochi'
 import { ExpressionParticles } from '../components/ExpressionParticles'
+import { Her } from './Her';
 import { HamsterModel } from '../components/HamsterModel'
 import {
   createAquaticMotion,

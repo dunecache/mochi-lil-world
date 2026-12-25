@@ -551,7 +551,9 @@ function DoorGlow() {
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 1 / 20)
     const stars = useGameStore.getState().stars
-    const unlocked = warmthFor(stars).doorUnlocked
+    const starsW = warmthFor(stars)
+    const softness = useGameStore.getState().softness
+    const unlocked = starsW.doorUnlocked && softness > 60
     open.current = damp(open.current, unlocked ? 1 : 0, 2.4, dt)
     material.opacity = open.current * (0.62 + 0.12 * Math.sin(air.uTime.value * 2.2))
     if (sprite.current) sprite.current.visible = open.current > 0.01

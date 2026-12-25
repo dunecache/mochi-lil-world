@@ -123,7 +123,7 @@ export const useGameStore = create<GameStore>()(
           kissedAt: Date.now(),
           met: true,
         }));
-        try { import('../audio/mochi').then(m => { if (m.mochiAudio && m.mochiAudio.play) m.mochiAudio.play(revived ? 'revive' : 'mwah', 0); }); } catch { /* audio optional */ }
+        /* audio cue: mwah / revive played via Explorer fx or manual — removed from store to avoid module-resolve error in build */
         return { softness: newSoft, revived, cooled: false };
       },
       feedHer: () => {
