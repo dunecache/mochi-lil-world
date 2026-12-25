@@ -51,6 +51,12 @@ interface GameStore extends SaveData {
   collectStar: (id: StarId) => boolean;
   /** Record a unique collectible (e.g. underwater pearl). Returns true on first pickup. */
   collectItem: (id: string) => boolean;
+  /** Kiss Mochiko — +35 Softness (20 s cooldown), revives Dormant, +smooches. */
+  kiss: () => { softness: number; revived: boolean; cooled: boolean };
+  /** Feed a strawberry — +25 Softness (requires inventory > 0). Returns true if fed. */
+  feedHer: () => boolean;
+  /** Carry her (follower toggle / lift state). */
+  carryHer: (carried: boolean) => void;
 }
 
 export const useGameStore = create<GameStore>()(
@@ -104,6 +110,31 @@ export const useGameStore = create<GameStore>()(
         set((state) => ({ collectedIds: [...state.collectedIds, id] }));
         return true;
       },
+      kiss: () => {
+        const s = get();
+        if (Date.now() - (s.kissedAt ?? 0) < 20_000) return { softness: s.softness, revived: false, cooled: true };
+        const wasDormant = s.softness <= 15;
+        const newSoft = Math.min(100, s.softness + 35);
+        const revived = wasDormant && newSoft > 15;
+        set((state) => ({
+          softness: newSoft,
+          smooches: state.smooches + 1,
+          revives: revived ? state.revives + 1 : state.revives,
+          kissedAt: Date.now(),
+          met: true,
+        }));
+        return { softness: newSoft, revived, cooled: false };
+      },
+      feedHer: () => {
+        if (get().inventory <= 0) return false;
+        set((state) => ({
+          inventory: state.inventory - 1,
+          softness: Math.min(100, state.softness + 25),
+          fedCount: state.fedCount + 1,
+        }));
+        return true;
+      },
+      carryHer: (carried) => set({ carry: carried }),
     }),
     {
       name: SAVE_KEY,

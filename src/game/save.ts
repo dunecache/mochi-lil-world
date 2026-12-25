@@ -2,7 +2,7 @@ import { unlocksFor, type AccessoryId } from "./progression";
 import { sanitizeStars } from "./stars";
 
 export const SAVE_KEY = "mochi-save";
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type Quality = "low" | "medium" | "high";
 
@@ -24,6 +24,18 @@ export interface SaveData {
   unlocked: AccessoryId[];
   equipped: AccessoryId[];
   pets: number;
+  /** Mochiko — Softness 0..100 (life bar). */
+  softness: number;
+  /** Affection kisses (smooches). */
+  smooches: number;
+  /** Has been met / greeted on first encounter. */
+  met: boolean;
+  /** Revive kisses performed from Dormant. */
+  revives: number;
+  /** Last kiss timestamp (ms), for cooldown. */
+  kissedAt: number;
+  /** Carry / lift state. */
+  carry: boolean;
   settings: SaveSettings;
   endingSeen: boolean;
 }
@@ -40,6 +52,12 @@ export function defaultSave(): SaveData {
     unlocked: [],
     equipped: [],
     pets: 0,
+    softness: 100,
+    smooches: 0,
+    met: false,
+    revives: 0,
+    kissedAt: 0,
+    carry: false,
     settings: { sound: true, music: true, quality: "high" },
     endingSeen: false,
   };
@@ -90,7 +108,7 @@ export function migrateSave(persisted: unknown, _version: number): SaveData {
     version: SAVE_VERSION,
     started:
       persisted.started === true ||
-      (_version < 3 && (lifetimeBerries > 0 || pets > 0)),
+      (_version < 3 && (lifetimeBerries > 0 || pets > 0 || (persisted.softness !== undefined))),
     stars: sanitizeStars(persisted.stars),
     collectedIds: stringArray(persisted.collectedIds),
     inventory: count(persisted.inventory),
@@ -111,5 +129,12 @@ export function migrateSave(persisted: unknown, _version: number): SaveData {
       quality,
     },
     endingSeen: persisted.endingSeen === true,
+    // v4 — Mochiko fields (migrate from v3: full softness, zero smooches, not met, zero revives)
+    softness: typeof persisted.softness === 'number' && Number.isFinite(persisted.softness) ? Math.max(0, Math.min(100, Math.floor(persisted.softness))) : 100,
+    smooches: typeof persisted.smooches === 'number' && Number.isFinite(persisted.smooches) ? Math.max(0, Math.floor(persisted.smooches)) : 0,
+    met: persisted.met === true,
+    revives: typeof persisted.revives === 'number' && Number.isFinite(persisted.revives) ? Math.max(0, Math.floor(persisted.revives)) : 0,
+    kissedAt: typeof persisted.kissedAt === 'number' && Number.isFinite(persisted.kissedAt) ? persisted.kissedAt : 0,
+    carry: persisted.carry === true,
   };
 }

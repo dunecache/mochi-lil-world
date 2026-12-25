@@ -46,7 +46,7 @@ describe("save schema", () => {
   });
 
   it("migrates pets from older saves and sanitizes bad values", () => {
-    expect(SAVE_VERSION).toBe(3);
+    expect(SAVE_VERSION).toBe(4);
     expect(migrateSave({ pets: 7 }, 1).pets).toBe(7);
     expect(migrateSave({ pets: 4.9 }, 1).pets).toBe(4);
     expect(migrateSave({ pets: -2 }, 0).pets).toBe(0);
