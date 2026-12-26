@@ -5,6 +5,7 @@ import { giveFlowerToHer } from './giftAction'
 import { BerryIcon, FlowerIcon } from './hudIcons'
 import { triggerKiss } from './kissAction'
 import { input } from './useIslandStore'
+import { useCanGiveFlowerHere } from './useCanGiveFlowerHere'
 
 export function MochikoActions({
   open,
@@ -20,6 +21,7 @@ export function MochikoActions({
   const inventory = useGameStore((s) => s.inventory)
   const flowers = useGameStore((s) => s.flowers)
   const carry = useGameStore((s) => s.carry)
+  const nearFlowers = useCanGiveFlowerHere()
   const row = 'flex items-center gap-2 px-4 py-2.5 font-display text-[15px] font-semibold'
   return (
     <div className="flex flex-col items-end gap-2">
@@ -64,7 +66,7 @@ export function MochikoActions({
               Share berry
             </button>
           )}
-          {flowers > 0 && !swimming && (
+          {flowers > 0 && !swimming && nearFlowers && (
             <button
               type="button"
               onClick={() => {

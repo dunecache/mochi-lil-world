@@ -6,6 +6,7 @@ import { useGameStore } from '../store'
 import { shareBerryWithHer } from './careAction'
 import { giveFlowerToHer } from './giftAction'
 import { triggerKiss } from './kissAction'
+import { useCanGiveFlowerHere } from './useCanGiveFlowerHere'
 
 export function CarePanel({ onClose }: { onClose: () => void }) {
   const careMoments = useGameStore((s) => s.careMoments)
@@ -13,6 +14,7 @@ export function CarePanel({ onClose }: { onClose: () => void }) {
   const inventory = useGameStore((s) => s.inventory)
   const flowers = useGameStore((s) => s.flowers)
   const carry = useGameStore((s) => s.carry)
+  const nearFlowers = useCanGiveFlowerHere()
   const close = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     close.current?.focus()
@@ -103,9 +105,20 @@ export function CarePanel({ onClose }: { onClose: () => void }) {
                     )
                   ) : id === 'flower' ? (
                     flowers > 0 ? (
-                      <button type="button" onClick={() => runAction(id)} className={actionButton}>
-                        Give flower
-                      </button>
+                      nearFlowers ? (
+                        <button type="button" onClick={() => runAction(id)} className={actionButton}>
+                          Give flower
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          aria-label="Give a flower — only near wildflowers"
+                          className={`${actionButton} opacity-60`}
+                        >
+                          Not near flowers
+                        </button>
+                      )
                     ) : (
                       <button
                         type="button"
