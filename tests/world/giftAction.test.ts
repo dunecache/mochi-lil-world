@@ -28,25 +28,16 @@ afterEach(() => {
 })
 
 describe('canGiveFlowerHere', () => {
-  it('requires both Mochi and Mochiko to be near the same wildflower clump', () => {
-    expect(canGiveFlowerHere(spot.x, spot.z, spot.x + 1, spot.z)).toBe(true)
-    expect(canGiveFlowerHere(spot.x, spot.z, spot.x + FLOWER_GIFT_RADIUS + 1, spot.z)).toBe(false)
-    expect(canGiveFlowerHere(spot.x, spot.z, FLOWER_SPOTS[10].x, FLOWER_SPOTS[10].z)).toBe(false)
+  it('requires Mochi to be near a wildflower clump', () => {
+    expect(canGiveFlowerHere(spot.x, spot.z)).toBe(true)
+    expect(canGiveFlowerHere(spot.x + FLOWER_GIFT_RADIUS + 1, spot.z)).toBe(false)
+    expect(canGiveFlowerHere(FLOWER_SPOTS[10].x, FLOWER_SPOTS[10].z)).toBe(true)
   })
 })
 
 describe('giveFlowerToHer', () => {
   it('refuses when the bag has no flowers', () => {
     expect(giveFlowerToHer()).toBe(false)
-    expect(giftLive.cue).toBeNull()
-  })
-
-  it('refuses when Mochiko is not near the wildflowers with Mochi', () => {
-    useGameStore.setState({ flowers: 2, softness: 60, met: false })
-    live.hx = FLOWER_SPOTS[10].x
-    live.hz = FLOWER_SPOTS[10].z
-    expect(giveFlowerToHer()).toBe(false)
-    expect(useGameStore.getState().flowers).toBe(2)
     expect(giftLive.cue).toBeNull()
   })
 

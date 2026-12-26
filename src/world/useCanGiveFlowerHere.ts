@@ -4,10 +4,10 @@ import { live } from './useIslandStore'
 
 /** Reactively tracks whether Mochi and Mochiko are beside the same wildflower clump. */
 export function useCanGiveFlowerHere(): boolean {
-  const [near, setNear] = useState(() => canGiveFlowerHere(live.x, live.z, live.hx, live.hz))
+  const [near, setNear] = useState(() => canGiveFlowerHere(live.x, live.z))
   useEffect(() => {
     const check = () => {
-      const next = canGiveFlowerHere(live.x, live.z, live.hx, live.hz)
+      const next = canGiveFlowerHere(live.x, live.z)
       setNear((prev) => (prev === next ? prev : next))
     }
     check()

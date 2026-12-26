@@ -38,15 +38,13 @@ export const FLOWER_SPOTS = [
 if (FLOWER_SPOTS.length !== FLOWER_SPOT_COUNT) throw new Error('flower spots out of sync')
 
 export const FLOWER_PICK_RADIUS = 1.3
-/** How near both Mochi and Mochiko must be to a wildflower clump to offer her a flower. */
+/** How near Mochi must be to a wildflower clump to offer her a flower. */
 export const FLOWER_GIFT_RADIUS = 3
 
-/** True when Mochi and Mochiko are both beside the same wildflower clump. */
-export function canGiveFlowerHere(px: number, pz: number, hx: number, hz: number): boolean {
+/** True when Mochi is beside a wildflower clump. */
+export function canGiveFlowerHere(px: number, pz: number): boolean {
   return FLOWER_SPOTS.some(
-    (spot) =>
-      Math.hypot(px - spot.x, pz - spot.z) <= FLOWER_GIFT_RADIUS &&
-      Math.hypot(hx - spot.x, hz - spot.z) <= FLOWER_GIFT_RADIUS,
+    (spot) => Math.hypot(px - spot.x, pz - spot.z) <= FLOWER_GIFT_RADIUS,
   )
 }
 
