@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  GPU_BLOCK_RETRY_MS,
   QualityGovernor,
   WebGL2UnavailableError,
   acquireWebGL2Context,
   clearSafeMode,
   detectInitialLevel,
+  isGpuContextBlockedStatus,
   markSafeMode,
   probeWebGL2,
   readSafeMode,
@@ -25,6 +27,7 @@ describe('detectInitialLevel', () => {
     expect(detectInitialLevel(sig({ coarsePointer: true, maxTouchPoints: 5, hardwareConcurrency: 4, deviceMemoryGb: 3 }))).toBe('low')
     expect(detectInitialLevel(sig({ coarsePointer: true, maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemoryGb: 8 }))).toBe('medium')
     expect(detectInitialLevel(sig({}))).toBe('medium')
+    expect(detectInitialLevel(sig({ embeddedFrame: true, hardwareConcurrency: 8, deviceMemoryGb: 8 }))).toBe('low')
   })
 })
 
@@ -127,7 +130,40 @@ describe('acquireWebGL2Context', () => {
     expect(caught).toBeInstanceOf(WebGL2UnavailableError)
     expect((caught as WebGL2UnavailableError).statusMessage).toBe('GPU process blocked')
     expect((caught as WebGL2UnavailableError).message).toContain('GPU process blocked')
+    expect((caught as WebGL2UnavailableError).blocked).toBe(false)
     expect(removed).toBe(true)
+  })
+
+  it('flags Chromium context-loss blocking as a temporary cooldown', () => {
+    const status = 'Web page caused context loss and was blocked'
+    expect(isGpuContextBlockedStatus(status)).toBe(true)
+    expect(isGpuContextBlockedStatus('GPU process blocked')).toBe(false)
+    const names: string[] = []
+    let listener: ((ev: Event) => void) | null = null
+    const canvas = {
+      addEventListener: (_type: string, fn: (ev: Event) => void) => {
+        listener = fn
+      },
+      removeEventListener: () => {},
+      getContext: (name: string) => {
+        names.push(name)
+        listener?.({ statusMessage: status } as unknown as Event)
+        return null
+      },
+    } as unknown as HTMLCanvasElement
+    let caught: unknown = null
+    try {
+      acquireWebGL2Context(canvas)
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).toBeInstanceOf(WebGL2UnavailableError)
+    const error = caught as WebGL2UnavailableError
+    expect(error.blocked).toBe(true)
+    expect(error.retryAfterMs).toBe(GPU_BLOCK_RETRY_MS)
+    expect(error.statusMessage).toBe(status)
+    expect(names.includes('webgl2')).toBe(true)
+    expect(names.includes('webgl')).toBe(false)
   })
 })
 

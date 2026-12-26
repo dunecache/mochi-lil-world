@@ -393,7 +393,7 @@ function QualityProbe() {
   return null
 }
 
-export default function IslandScene({ onLost }: { onLost?: () => void }) {
+export default function IslandScene({ onLost, onStarted }: { onLost?: () => void; onStarted?: () => void }) {
   const world = getWorld()
   const view = useMemo(() => createView(world), [world])
   const sun = useRef<THREE.DirectionalLight>(null)
@@ -425,8 +425,9 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
     })
     renderer.toneMapping = THREE.NoToneMapping
     renderer.outputColorSpace = THREE.SRGBColorSpace
+    onStarted?.()
     return renderer
-  }, [])
+  }, [onStarted])
   return (
     <Canvas
       flat
