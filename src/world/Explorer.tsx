@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { mochiAudio } from '../audio/mochi'
 import { ExpressionParticles } from '../components/ExpressionParticles'
 import { Her } from './Her';
+import KissDirector from './KissDirector'
+import { triggerKiss } from './kissAction'
 import { HamsterModel } from '../components/HamsterModel'
 import {
   createAquaticMotion,
@@ -345,18 +347,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         input.act = true
         ev.preventDefault()
       } else if (ev.code === 'KeyK' && walking && !(ev.target instanceof HTMLButtonElement)) {
-        const result = useGameStore.getState().kiss();
-        if (!result.cooled) {
-          mochiAudio.play(result.revived ? 'revive' : 'mwah')
-          fx.emit({
-            kind: 'heart',
-            x: live.hx,
-            y: live.hy + 0.7,
-            z: live.hz,
-            count: result.revived ? 12 : 8,
-            power: 1,
-          })
-        }
+        triggerKiss()
         ev.preventDefault()
       } else if (ev.code === 'KeyF' && walking && !(ev.target instanceof HTMLButtonElement) && useGameStore.getState().inventory > 0) {
         input.feed = true
@@ -1257,6 +1248,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         </mesh>
       </group>
       <mesh ref={ballShadow} geometry={disc} material={sandShadow} renderOrder={1} scale={1.5} />
+      <KissDirector />
       {/* Mochiko — follows / rests near cottage; separate from player model */}
       <Her />
     </>

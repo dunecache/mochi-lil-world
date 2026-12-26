@@ -23,7 +23,7 @@ import { useQualityStore, type QualityMode } from '../quality/store'
 import { DEPTH_LAYERS } from './depth'
 import { islandBearingFrom } from './navigation'
 import { oceanBiomeById } from './ocean'
-import { fx } from './fx'
+import { triggerKiss } from './kissAction'
 import { input, live, useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
 
@@ -1067,17 +1067,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
           <button
             type="button"
             onClick={() => {
-              const result = useGameStore.getState().kiss()
-              if (result.cooled) return
-              mochiAudio.play(result.revived ? 'revive' : 'mwah')
-              fx.emit({
-                kind: 'heart',
-                x: live.hx,
-                y: live.hy + 0.7,
-                z: live.hz,
-                count: result.revived ? 12 : 8,
-                power: 1,
-              })
+              triggerKiss()
             }}
             aria-label="Kiss Mochiko to restore softness"
             className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold bg-[#FFE4F0] hover:bg-[#FFCBE0] text-[#A84370]"
