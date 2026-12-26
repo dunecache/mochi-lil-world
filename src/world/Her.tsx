@@ -11,7 +11,9 @@ import { sampleKiss } from "./kissLive";
 /** Same model scale as Mochi (see Explorer MOCHI), so she reads as a peer. */
 const HER_SCALE = 0.46;
 /** How far behind Mochi she trails while following. */
-const FOLLOW_OFFSET = 0.85;
+const FOLLOW_OFFSET = 1.05;
+/** Slightly to his right so she isn't glued to his heels / blocking the camera view. */
+const FOLLOW_SIDE = 0.65;
 /** How far behind/above Mochi she rides while carried. */
 const CARRY_OFFSET = 0.34;
 const CARRY_LIFT = 1.05;
@@ -103,8 +105,10 @@ export function Her({
       damping = 12;
       face = Math.atan2(live.x - tx, live.z - tz);
     } else {
-      tx = live.x - Math.sin(live.heading) * FOLLOW_OFFSET;
-      tz = live.z - Math.cos(live.heading) * FOLLOW_OFFSET;
+      const cos = Math.cos(live.heading);
+      const sin = Math.sin(live.heading);
+      tx = live.x - sin * FOLLOW_OFFSET + cos * FOLLOW_SIDE;
+      tz = live.z - cos * FOLLOW_OFFSET - sin * FOLLOW_SIDE;
       ty = live.y + GROUND_OFFSET + bob;
       damping = 5;
       face = live.heading;
