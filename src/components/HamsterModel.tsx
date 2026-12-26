@@ -8,6 +8,7 @@ import { createClay, getFlat, setFlat, srgb, type ClayMaterial } from '../lib/cl
 import { quadWireframe } from '../lib/quadWire'
 import { selectFocus, useDemoStore, type Accessory, type Expression } from '../store/useDemoStore'
 import { mochiLive } from '../world/mochiLive'
+import { sampleKiss } from '../world/kissLive'
 
 // BASE_URL-relative so the game also works when hosted under a sub-path
 // (a leading slash would 404 the models there and kill the scene).
@@ -177,9 +178,11 @@ export interface HamsterModelProps {
   onPet?: () => void
   onPickupStart?: () => void
   onPickupEnd?: () => void
+  /** Island-only kiss face overrides; the character sheet leaves this unset. */
+  kissRole?: 'mochi' | 'mochiko'
 }
 
-export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPickupEnd }: HamsterModelProps = {}) {
+export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPickupEnd, kissRole }: HamsterModelProps = {}) {
   const character = useGLTF(CHARACTER, DRACO)
   const extras = useGLTF(ACCESSORIES, DRACO)
   const rig = useMemo(() => buildCharacter(character.scene), [character.scene])
@@ -272,12 +275,27 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     const aquatic = inspect ? 'Grounded' : mochiLive.aquatic
     const swimming = aquatic !== 'Grounded'
     const a = act.current
+    const kiss = !inspect && kissRole ? sampleKiss(performance.now()) : null
+    const kf = kiss?.frame ?? null
+    const kcue = kiss?.cue ?? null
+    const kissFace =
+      kf && !(kissRole === 'mochiko' && kcue?.mode === 'far' && !kf.contact) ? kf : null
 
     // --- expression weights ------------------------------------------------
     const w = weights.current
     for (const m of MORPHS) {
       const speed = m === 'Sleepy' ? 5 : m === 'Surprised' ? 22 : 13
-      w[m] = damp(w[m], active === m ? 1 : 0, speed, dt)
+      let target = active === m ? 1 : 0
+      if (kissFace) {
+        if (m === 'Happy') target = Math.max(target, kissFace.happy)
+        if (m === 'Blink') target = Math.max(target, kissFace.eyesClosed)
+      }
+      w[m] = damp(w[m], target, speed, dt)
+    }
+    if (kissFace) {
+      // Match the timeline beat exactly rather than letting eye/blush damping lag behind contact.
+      w.Happy = Math.max(w.Happy, kissFace.happy)
+      w.Blink = Math.max(w.Blink, kissFace.eyesClosed)
     }
 
     // --- idle blink (eyes only) ---------------------------------------------
@@ -303,7 +321,9 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
       const keep = isEye ? 1 - autoBlink : 1
       for (const m of MORPHS) inf[dict[m]] = w[m] * keep
       if (isEye) inf[dict.Blink] = lerp(w.Blink, 1, autoBlink)
-      inf[dict.Squash] = squash
+      inf[dict.Squash] = kissFace
+        ? Math.min(1, squash + kissFace.anticipation * 0.35 + kissFace.squash * 0.55)
+        : squash
       inf[dict.Stretch] = stretch
     }
 
@@ -318,7 +338,7 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     let targetYaw = 0
     let targetPitch = 0
     let glance = 0
-    if (!inspect && group.current) {
+    if (!inspect && group.current && !kissFace) {
       const canTrack = state === 'idle' || state === 'look_camera' || state === 'distracted' || state === 'excited'
       if (canTrack && !mochiLive.held) {
         camLocal.copy(camera.position)
@@ -366,13 +386,17 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
             : state === 'look_camera'
               ? -0.08
               : 0
-    a.earTilt = damp(a.earTilt, inspect ? 0 : earTiltTarget, 7, dt)
+    const earTarget = kissFace ? earTiltTarget - 0.16 * kissFace.faceTurn : earTiltTarget
+    a.earTilt = damp(a.earTilt, inspect ? 0 : earTarget, 7, dt)
     if (!inspect) {
       rig.body.rotation.y = a.yaw * 0.5
       rig.body.rotation.x = -a.pitch * 0.32
     }
     if (!inspect) {
-      const blushTarget = state === 'excited' ? 1 : Math.max(0, Math.min(1, mochiLive.blush))
+      const blushTarget = Math.max(
+        kissFace?.blush ?? 0,
+        state === 'excited' ? 1 : Math.max(0, Math.min(1, mochiLive.blush)),
+      )
       a.blush = damp(a.blush, blushTarget, 7, dt)
     }
 

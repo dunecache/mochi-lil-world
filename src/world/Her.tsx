@@ -1,11 +1,11 @@
-import { useRef, useMemo } from "react";
+import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { HamsterModel } from "../components/HamsterModel";
 import { useGameStore } from "../store";
-import { stateOf } from "../game/herMachine";
 import { live } from "../world/useIslandStore";
 import { footing } from "./layout";
+import { sampleKiss } from "./kissLive";
 
 /** Same model scale as Mochi (see Explorer MOCHI), so she reads as a peer. */
 const HER_SCALE = 0.46;
@@ -27,13 +27,11 @@ export function Her({
   restPos = [0.9, 10.35, -2.7], // waits OUTSIDE cottage door (front +Z, ~0.7 past door)
 }: { restPos?: [number, number, number] }) {
   const group = useRef<THREE.Group>(null);
-  const softness = useGameStore((s) => s.softness);
+  const model = useRef<THREE.Group>(null);
+  const ring = useRef<THREE.Mesh>(null);
   const carry = useGameStore((s) => s.carry);
-  const state = useMemo(() => stateOf(softness), [softness]);
   const smooches = useGameStore((s) => s.smooches);
-  const kissTick = useGameStore((s) => s.kissedAt); // drives revival expression
 
-  // Follow Mochi when not carried; rest outside cottage door when near it
   useFrame(({ clock }, rawDelta) => {
     const g = group.current;
     if (!g) return;
@@ -41,11 +39,19 @@ export function Her({
     const t = clock.getElapsedTime();
     const bob = Math.sin(t * 1.2) * BOB_AMOUNT;
 
+    const kiss = sampleKiss(performance.now());
+    const cue = kiss?.cue ?? null;
+    const frame = kiss?.frame ?? null;
+    const nearKiss = cue?.mode === "near";
+    const carryKiss = cue?.mode === "carry";
+    const farKiss = cue?.mode === "far";
+    const riding = carry || carryKiss;
+
     const restX = restPos[0];
     const restZ = restPos[2];
     const nearRest = Math.hypot(g.position.x - restX, g.position.z - restZ) < REST_RADIUS;
     const nearCottage = Math.abs(live.x) < 3 && Math.abs(live.z + 5) < 3;
-    const resting = !carry && nearCottage && nearRest;
+    const resting = !riding && !nearKiss && !farKiss && nearCottage && nearRest;
 
     let tx: number;
     let tz: number;
@@ -53,11 +59,39 @@ export function Her({
     let damping: number;
     let face: number;
 
-    if (carry) {
+    if (farKiss) {
+      // Hold position while the heart crosses so cue.to stays aligned.
+      tx = g.position.x;
+      tz = g.position.z;
+      ty = footing(tx, tz).y + GROUND_OFFSET + bob;
+      damping = 1;
+      face = Math.atan2(live.x - tx, live.z - tz);
+    } else if (nearKiss) {
+      const calm = cue?.calm ?? false;
+      if (calm || !cue?.spot) {
+        tx = g.position.x;
+        tz = g.position.z;
+      } else {
+        tx = cue.spot.x;
+        tz = cue.spot.z;
+        if (frame) {
+          const ax = tx - live.x;
+          const az = tz - live.z;
+          const al = Math.hypot(ax, az) || 1;
+          const away = frame.recoil * 0.22;
+          tx += (ax / al) * away;
+          tz += (az / al) * away;
+        }
+      }
+      ty = footing(tx, tz).y + GROUND_OFFSET + bob;
+      damping = calm ? 10 : 16;
+      face = Math.atan2(live.x - tx, live.z - tz);
+    } else if (riding) {
       tx = live.x - Math.sin(live.heading) * CARRY_OFFSET;
       tz = live.z - Math.cos(live.heading) * CARRY_OFFSET;
-      ty = live.y + CARRY_LIFT + bob;
+      ty = live.y + CARRY_LIFT + bob + (carryKiss && frame ? frame.hop * 0.05 : 0);
       damping = 14;
+      // Keep her facing forward on Mochi's shoulders; the nuzzle is a lean, not a spin.
       face = live.heading;
     } else if (resting) {
       tx = restX;
@@ -77,13 +111,34 @@ export function Her({
     g.position.x += (tx - g.position.x) * k;
     g.position.z += (tz - g.position.z) * k;
     // Grounded followers track the terrain under their actual position (bridges, hills, star island).
-    if (!carry && !resting) {
-      ty = footing(g.position.x, g.position.z).y + GROUND_OFFSET + bob;
+    if (!riding && !resting) {
+      const lift = frame ? frame.tiptoe * 0.08 + frame.hop * 0.14 : 0;
+      ty = footing(g.position.x, g.position.z).y + GROUND_OFFSET + bob + lift;
     }
     g.position.y += (ty - g.position.y) * k;
 
     const turnTo = Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y));
-    g.rotation.y += turnTo * (1 - Math.exp(-dt * 8));
+    const turnSpeed = nearKiss || farKiss || carryKiss ? 11 : 8;
+    g.rotation.y += turnTo * (1 - Math.exp(-dt * turnSpeed));
+
+    if (model.current) {
+      const m = model.current;
+      const sY = frame ? 1 - 0.08 * frame.anticipation - 0.1 * frame.squash : 1;
+      const sXZ = 1 / Math.sqrt(Math.max(0.6, sY));
+      m.rotation.y = frame ? frame.twirl * Math.PI * 2 : 0;
+      m.rotation.x = frame ? frame.lean * 0.28 : 0;
+      m.scale.set(HER_SCALE * sXZ, HER_SCALE * sY, HER_SCALE * sXZ);
+    }
+
+    if (ring.current) {
+      const showRing = Boolean(cue?.revived && frame && frame.ring > 0);
+      ring.current.visible = showRing;
+      if (showRing && frame) {
+        ring.current.scale.setScalar(1 + frame.ring * 1.4);
+        const mat = ring.current.material as THREE.MeshBasicMaterial;
+        mat.opacity = (1 - frame.ring) * 0.8;
+      }
+    }
 
     // Publish her position for journal proximity and effects without React re-renders.
     live.hx = g.position.x;
@@ -94,23 +149,22 @@ export function Her({
 
   return (
     <group ref={group} name="her" position={restPos} /* waits outside — never enters cottage */>
-      <group scale={HER_SCALE}>
+      <group ref={model} scale={HER_SCALE}>
         {/* Same GLB as Mochi; accessory = flower crown to distinguish from player (not color-only) */}
         <HamsterModel
           inspect={false}
+          kissRole="mochiko"
           worn={smooches >= 1 ? ['FlowerCrown'] : []}
           onPet={() => { /* kiss / pet handled by Explorer */ }}
           onPickupStart={() => {}}
           onPickupEnd={() => {}}
         />
       </group>
-      {/* Revival glow when recently kissed from Dormant */}
-      {state === "dormant" && kissTick > 0 && (
-        <mesh position={[0, 0.85, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.28, 0.4, 24]} />
-          <meshBasicMaterial color="#ffdde8" transparent opacity={0.5} toneMapped={false} />
-        </mesh>
-      )}
+      {/* Revival glow driven by the kiss cue's revived flag */}
+      <mesh ref={ring} position={[0, 0.85, 0]} rotation={[Math.PI / 2, 0, 0]} visible={false}>
+        <ringGeometry args={[0.28, 0.4, 24]} />
+        <meshBasicMaterial color="#FFD978" transparent opacity={0} toneMapped={false} depthWrite={false} />
+      </mesh>
     </group>
   );
 }

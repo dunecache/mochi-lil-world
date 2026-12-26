@@ -6,6 +6,7 @@ import { ExpressionParticles } from '../components/ExpressionParticles'
 import { Her } from './Her';
 import KissDirector from './KissDirector'
 import { triggerKiss } from './kissAction'
+import { sampleKiss } from './kissLive'
 import { HamsterModel } from '../components/HamsterModel'
 import {
   createAquaticMotion,
@@ -446,6 +447,8 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     const walking = s.mode === 'walk'
     const m = mochi.current
     const aq = aquaticRef.current
+    const kiss = sampleKiss(performance.now())
+    const kissFrame = kiss?.frame ?? null
     const e = eye.current
     const f = feed.current
     const qualityLevel = useQualityStore.getState().level
@@ -541,7 +544,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     let grounded = true
 
     if (aq.state === 'Grounded') {
-      const speed = walking && !m.carried && f.t < 0 ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN_SPEED : WALK_SPEED) * (touch ? TOUCH_PACE : 1) : 0
+      const speed = walking && !m.carried && f.t < 0 && !kiss ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN_SPEED : WALK_SPEED) * (touch ? TOUCH_PACE : 1) : 0
       const wantX = (ix * cy - iy * sy) * speed
       const wantZ = (-ix * sy - iy * cy) * speed
       m.vx = damp(m.vx, wantX, 11, dt)
@@ -643,7 +646,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
             ascend: input.ascend,
             boost,
             surface: input.surface,
-            canMove: walking && !m.carried && f.t < 0,
+            canMove: walking && !m.carried && f.t < 0 && !kiss,
           },
           probes,
         )
@@ -682,6 +685,13 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     }
     const swimming = isInWater(aq.state)
     const submerged = isSubmerged(aq.state)
+
+    // Kiss turn: the pair faces each other without changing carry heading.
+    if (kiss && kiss.cue.mode !== 'carry') {
+      const toFace = turn(m.heading, kiss.cue.faceHeading) * (1 - Math.exp(-dt * 14))
+      m.heading += toFace
+      aq.heading = m.heading
+    }
 
     m.blush = damp(m.blush, 0, 0.85, dt)
     m.carry = damp(m.carry, m.carried ? 1 : 0, 12, dt)
@@ -895,6 +905,18 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         const munch = f.t >= 0.48 && f.t < 1.35 ? Math.sin((f.t - 0.48) * 36) * 0.075 : 0
         const squash = 1 + 0.045 * Math.cos(m.stride * 2) * gait + munch
         lean.current.scale.set(MOCHI / Math.sqrt(squash), MOCHI * squash, MOCHI / Math.sqrt(squash))
+      }
+      if (kissFrame && kiss) {
+        const carried = kiss.cue.mode === 'carry'
+        body.current.position.y += kissFrame.hop * (carried ? 0.05 : 0.16)
+        lean.current.rotation.x +=
+          kissFrame.lean * (carried ? 0.18 : 0.34) - kissFrame.recoil * 0.2
+        lean.current.rotation.z += Math.sin(kissFrame.blow * Math.PI) * 0.16
+        const sy = 1 - 0.07 * kissFrame.anticipation - 0.1 * kissFrame.squash
+        const sxz = 1 / Math.sqrt(Math.max(0.6, sy))
+        lean.current.scale.x *= sxz
+        lean.current.scale.y *= sy
+        lean.current.scale.z *= sxz
       }
     }
     if (held.current) {
@@ -1217,7 +1239,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     <>
       <group ref={body}>
         <group ref={lean} scale={MOCHI}>
-          <HamsterModel inspect={false} worn={worn} onPet={pet} onPickupStart={pickupStart} onPickupEnd={pickupEnd} />
+          <HamsterModel inspect={false} kissRole="mochi" worn={worn} onPet={pet} onPickupStart={pickupStart} onPickupEnd={pickupEnd} />
         </group>
         <group ref={held} visible={false}>
           <mesh geometry={berryGeo} material={berryMat} />
