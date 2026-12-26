@@ -8,6 +8,7 @@ import { live } from "../world/useIslandStore";
 import { footing } from "./layout";
 import { sampleKiss } from "./kissLive";
 import { sampleGift } from "./giftLive";
+import { HER_REST, HER_REST_RADIUS } from "./herRest";
 
 /** Same model scale as Mochi (see Explorer MOCHI), so she reads as a peer. */
 const HER_SCALE = 0.46;
@@ -18,7 +19,6 @@ const FOLLOW_SIDE = 0.65;
 /** How far behind/above Mochi she rides while carried. */
 const CARRY_OFFSET = 0.34;
 const CARRY_LIFT = 1.05;
-const REST_RADIUS = 1.8;
 const BOB_AMOUNT = 0.012;
 const GROUND_OFFSET = 0.15;
 
@@ -28,7 +28,7 @@ const GROUND_OFFSET = 0.15;
  * States mirror Softness: soft (idle/look) / stiff (slow) / cracked (nap/sleep pose) / dormant (needs kiss — low position + revival animation).
  * Emotions driven by soft/dormant and kiss event (from store). */
 export function Her({
-  restPos = [0.9, 10.35, -2.7], // waits OUTSIDE cottage door (front +Z, ~0.7 past door)
+  restPos = HER_REST, // waits OUTSIDE cottage door (front +Z, ~0.7 past door)
 }: { restPos?: [number, number, number] }) {
   const group = useRef<THREE.Group>(null);
   const model = useRef<THREE.Group>(null);
@@ -57,7 +57,7 @@ export function Her({
 
     const restX = restPos[0];
     const restZ = restPos[2];
-    const nearRest = Math.hypot(g.position.x - restX, g.position.z - restZ) < REST_RADIUS;
+    const nearRest = Math.hypot(g.position.x - restX, g.position.z - restZ) < HER_REST_RADIUS;
     const nearCottage = Math.abs(live.x) < 3 && Math.abs(live.z + 5) < 3;
     const resting = !riding && !gifting && !nearKiss && !farKiss && nearCottage && nearRest;
 

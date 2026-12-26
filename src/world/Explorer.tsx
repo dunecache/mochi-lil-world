@@ -6,6 +6,7 @@ import { ExpressionParticles } from '../components/ExpressionParticles'
 import { Her } from './Her';
 import GiftDirector from './GiftDirector'
 import KissDirector from './KissDirector'
+import CareDirector from './CareDirector'
 import { triggerKiss } from './kissAction'
 import { sampleKiss } from './kissLive'
 import { giveFlowerToHer } from './giftAction'
@@ -1333,6 +1334,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       <mesh ref={ballShadow} geometry={disc} material={sandShadow} renderOrder={1} scale={1.5} />
       <KissDirector />
       <GiftDirector />
+      <CareDirector />
       {/* Mochiko — follows / rests near cottage; separate from player model */}
       <Her />
     </>

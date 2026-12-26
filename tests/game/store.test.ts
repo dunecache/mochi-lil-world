@@ -277,4 +277,19 @@ describe("Mochiko daily care", () => {
     expect(state().careMoments).toEqual(dealCareDay(3));
     expect(state().careDone).toEqual([]);
   });
+
+  it("deals only one new day per open after a complete day", () => {
+    useGameStore.setState({
+      careDay: 4,
+      careMoments: ["carry", "stroll", "kiss"],
+      careDone: ["carry", "stroll", "kiss"],
+    });
+    state().openCareDay();
+    expect(state().careDay).toBe(5);
+    const moments = state().careMoments;
+    state().openCareDay();
+    expect(state().careDay).toBe(5);
+    expect(state().careMoments).toEqual(moments);
+    expect(state().careDone).toEqual([]);
+  });
 });
