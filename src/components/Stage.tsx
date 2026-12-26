@@ -11,6 +11,7 @@ const { damp } = THREE.MathUtils
 const MUSHROOM = `${import.meta.env.BASE_URL}models/mushroom.glb`
 const TREE = `${import.meta.env.BASE_URL}models/tree.glb`
 const STRAWBERRY = `${import.meta.env.BASE_URL}models/strawberry.glb`
+const HOUSE = `${import.meta.env.BASE_URL}models/house.glb`
 
 /** Seamless cream floor. The background is the exact studio hex, so the floor only carries shadow. */
 function Floor() {
@@ -199,6 +200,7 @@ export function Stage() {
   const mushroom = useGLTF(MUSHROOM)
   const tree = useGLTF(TREE)
   const strawberry = useGLTF(STRAWBERRY)
+  const house = useGLTF(HOUSE)
   return (
     <>
       <Backdrop />
@@ -207,6 +209,7 @@ export function Stage() {
       <primitive object={mushroom.scene} position={[3, 0, 2]} rotation={[0, 0.5, 0]} scale={0.6} />
       <primitive object={tree.scene} position={[-3, 0, 2]} rotation={[0, 0.5, 0]} scale={0.7} />
       <primitive object={strawberry.scene} position={[3, 0, -2]} rotation={[0, 0.5, 0]} scale={0.6} />
+      <primitive object={house.scene} position={[-3, 0, -2]} rotation={[0, 0.5, 0]} scale={0.7} />
     </>
   )
 }
