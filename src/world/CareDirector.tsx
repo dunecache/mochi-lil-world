@@ -31,7 +31,7 @@ export default function CareDirector() {
     prevDayT: envLive.state.dayT,
     reducedClock: 0,
     seenDone: [] as CareMomentId[],
-    pending: null as { id: CareMomentId; full: boolean } | null,
+    pending: [] as CareMomentId[],
   })
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export default function CareDirector() {
     s.prevX = live.x
     s.prevZ = live.z
     s.reducedClock = 0
-    s.pending = null
+    s.pending = []
     return () => clearCareCue()
   }, [])
 
@@ -59,20 +59,23 @@ export default function CareDirector() {
     const dayT = envLive.state.dayT
     let rolled = false
     if (calm) {
-      if (!paused) s.reducedClock += dt
-      if (s.reducedClock >= CARE_REDUCED_DAY_SECONDS) {
-        s.reducedClock = 0
-        rolled = true
+      if (!paused) {
+        s.reducedClock += dt
+        if (s.reducedClock >= CARE_REDUCED_DAY_SECONDS) {
+          s.reducedClock = 0
+          rolled = true
+        }
       }
-    } else if (shouldRollAtDawn(s.prevDayT, dayT)) {
-      rolled = true
+      s.prevDayT = dayT
+    } else if (!paused) {
+      if (shouldRollAtDawn(s.prevDayT, dayT)) rolled = true
+      s.prevDayT = dayT
     }
-    s.prevDayT = dayT
     if (rolled) {
       useGameStore.getState().rollCareDay()
       s.counters = ZERO_COUNTERS
       s.seenDone = []
-      s.pending = null
+      s.pending = []
     }
 
     const current = useGameStore.getState()
@@ -138,15 +141,10 @@ export default function CareDirector() {
       }
     }
 
-    const full = allDone(useGameStore.getState())
-    for (const id of newly) {
-      if (!s.pending && !isBusy()) fire(id, full)
-      else if (!s.pending) s.pending = { id, full }
-      else if (full) s.pending.full = true
-    }
-    if (s.pending && !isBusy()) {
-      fire(s.pending.id, s.pending.full)
-      s.pending = null
+    for (const id of newly) s.pending.push(id)
+    if (s.pending.length > 0 && !isBusy()) {
+      const id = s.pending.shift()!
+      fire(id, allDone(useGameStore.getState()) && s.pending.length === 0)
     }
   })
 

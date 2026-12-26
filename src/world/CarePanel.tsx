@@ -68,8 +68,9 @@ export function CarePanel({ onClose }: { onClose: () => void }) {
             )
           })}
         </ul>
-        <p aria-live="polite" className="pt-4 text-center text-[13px] leading-snug text-cocoa-soft">
-          {full ? 'Her day feels full and warm.' : 'Little things, whenever you like.'}
+        <p aria-live="polite" className="flex items-center justify-center gap-1.5 pt-4 text-[13px] leading-snug text-cocoa-soft">
+          {full && <CareIcon id="kiss" className="size-4 shrink-0" />}
+          <span>{full ? 'Her day feels full and warm.' : 'Little things, whenever you like.'}</span>
         </p>
       </div>
     </div>

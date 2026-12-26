@@ -46,22 +46,25 @@ export function Her({
   const ring = useRef<THREE.Mesh>(null);
   const carry = useGameStore((s) => s.carry);
   const smooches = useGameStore((s) => s.smooches);
-  const [bubble, setBubble] = useState<CareMomentId | null>(null);
+  const [bubble, setBubble] = useState<{ id: CareMomentId; visible: boolean } | null>(null);
   const bubbleTiming = useRef({
+    bubble: null as CareMomentId | null,
+    visible: false,
     shownUntil: 0,
+    hideAt: 0,
     nextAt: performance.now() + CARE_BUBBLE_FIRST_MS,
     index: 0,
   });
 
   useEffect(() => {
     const timing = bubbleTiming.current;
-    const timer = window.setInterval(() => {
-      const now = performance.now();
-      if (now >= timing.shownUntil) setBubble(null);
-      if (now < timing.nextAt) return;
+    const eligibleFor = (id: CareMomentId | null, now: number) => {
       const store = useGameStore.getState();
       const island = useIslandStore.getState();
-      const unfinished = store.careMoments.filter((id) => !store.careDone.includes(id));
+      const unfinished =
+        id === null
+          ? store.careMoments.some((moment) => !store.careDone.includes(moment))
+          : store.careMoments.includes(id) && !store.careDone.includes(id);
       const nearby = Math.hypot(live.x - live.hx, live.z - live.hz) < CARE_BUBBLE_RADIUS;
       const paused = island.paused || island.mode !== "walk";
       const kiss = sampleKiss(now);
@@ -71,22 +74,39 @@ export function Her({
         Boolean(kiss && !kiss.frame.done) ||
         Boolean(gift && !gift.frame.done) ||
         Boolean(care && !care.frame.done);
-      if (
-        canShowCareCue({
-          unfinished: unfinished.length > 0,
-          nearby,
-          paused,
-          busy,
-        })
-      ) {
-        setBubble(unfinished[timing.index % unfinished.length]);
-        timing.index += 1;
-        timing.shownUntil = now + CARE_BUBBLE_SHOW_MS;
-        timing.nextAt = now + CARE_BUBBLE_GAP_MS;
-      } else {
-        timing.nextAt = now + 2000;
+      return {
+        ok: canShowCareCue({ unfinished, nearby, paused, busy }),
+        store,
+      };
+    };
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      if (timing.bubble !== null) {
+        if (timing.visible && (now >= timing.shownUntil || !eligibleFor(timing.bubble, now).ok)) {
+          timing.visible = false;
+          timing.hideAt = now + 350;
+          setBubble({ id: timing.bubble, visible: false });
+        }
+        if (!timing.visible && now >= timing.hideAt) {
+          timing.bubble = null;
+          setBubble(null);
+        }
       }
-    }, 500);
+      if (now < timing.nextAt || timing.bubble !== null) return;
+      const { ok, store } = eligibleFor(null, now);
+      if (!ok) {
+        timing.nextAt = now + 2000;
+        return;
+      }
+      const unfinished = store.careMoments.filter((id) => !store.careDone.includes(id));
+      const id = unfinished[timing.index % unfinished.length];
+      timing.bubble = id;
+      timing.visible = true;
+      timing.index += 1;
+      timing.shownUntil = now + CARE_BUBBLE_SHOW_MS;
+      timing.nextAt = now + CARE_BUBBLE_GAP_MS;
+      setBubble({ id, visible: true });
+    }, 250);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -254,8 +274,11 @@ export function Her({
           zIndexRange={[5, 0]}
           style={{ pointerEvents: "none" }}
         >
-          <div aria-hidden="true" className="flex items-center justify-center rounded-full border-[1.5px] border-line bg-card px-2 py-1.5 text-cocoa shadow-sm">
-            <CareIcon id={bubble} className="size-5" />
+          <div
+            aria-hidden="true"
+            className={`flex items-center justify-center rounded-full border-[1.5px] border-line bg-card px-2 py-1.5 text-cocoa shadow-sm transition-opacity duration-300 ${bubble.visible ? "opacity-100" : "opacity-0"}`}
+          >
+            <CareIcon id={bubble.id} className="size-5" />
           </div>
         </Html>
       )}

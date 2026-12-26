@@ -971,6 +971,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
   const careDone = useGameStore((s) => s.careDone)
   const careTotal = careMoments.length
   const careDoneCount = careMoments.filter((id) => careDone.includes(id)).length
+  const careFull = careTotal > 0 && careDoneCount === careTotal
   const stars = useGameStore((s) => s.stars)
   const starTotal = starCount(stars)
   const warm = warmthFor(stars)
@@ -1098,11 +1099,16 @@ export function IslandUI({ grown }: { grown: boolean }) {
             <button
               type="button"
               onClick={() => setCareOpen(true)}
-              aria-label={`Mochiko's day: ${careDoneCount} of ${careTotal} little things done`}
-              className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
+              aria-label={
+                careFull
+                  ? `Mochiko's day complete: all ${careTotal} little things done`
+                  : `Mochiko's day: ${careDoneCount} of ${careTotal} little things done`
+              }
+              className={`key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold ${careFull ? 'bg-[#FFE4F0] text-[#A84370] hover:bg-[#FFCBE0]' : ''}`}
             >
               <CareIcon id="kiss" className="size-5" />
               <span>Mochiko’s day {careDoneCount}/{careTotal}</span>
+              {careFull && <span aria-hidden="true">♥</span>}
             </button>
           )}
           <button
