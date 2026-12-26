@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type PointerEvent as Press, type ReactNode } from 'react'
-import { mochiAudio } from '../audio/mochi'
 import { FaceIcon } from '../components/icons'
 import { isInWater, isSubmerged } from '../game/aquatic'
 import { ACCESSORY_ORDER, UNLOCK_THRESHOLDS, type AccessoryId } from '../game/progression'
@@ -23,11 +22,11 @@ import { useQualityStore, type QualityMode } from '../quality/store'
 import { DEPTH_LAYERS } from './depth'
 import { islandBearingFrom } from './navigation'
 import { oceanBiomeById } from './ocean'
-import { triggerKiss } from './kissAction'
-import { giveFlowerToHer } from './giftAction'
-import { shareBerryWithHer } from './careAction'
 import { CarePanel } from './CarePanel'
 import { CareIcon } from '../components/CareIcon'
+import { IslandMenu } from './IslandMenu'
+import { MochikoActions } from './MochikoActions'
+import { BerryIcon, FlowerIcon, OutfitIcon, StarIcon } from './hudIcons'
 import { input, live, useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
 
@@ -313,67 +312,6 @@ const OUTFITS: { id: AccessoryId; name: string; blurb: string }[] = [
 
 const outfitName = (id: AccessoryId) => OUTFITS.find((o) => o.id === id)?.name ?? 'Outfit'
 
-function BerryIcon({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M12 21.5C7 19 4 14.5 4.6 10.5 5 7.5 8.5 6.8 12 8c3.5-1.2 7-.5 7.4 2.5.6 4-2.4 8.5-7.4 11z" fill="#EC6A66" />
-      <path d="M12 8.8 7 9.2l2-3.4L12 3l3 2.8 2 3.4z" fill="#7DBE69" stroke="#7DBE69" strokeWidth="1.2" strokeLinejoin="round" />
-      {[[9, 12.5], [14.8, 12.5], [12, 15.5]].map(([x, y]) => (
-        <ellipse key={x} cx={x} cy={y} rx=".7" ry="1.1" fill="#FFE3A6" />
-      ))}
-    </svg>
-  )
-}
-
-function FlowerIcon({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M12 13.5c-.2 3-1.4 5-3.6 6.4" fill="none" stroke="#7DBE69" strokeWidth="2" strokeLinecap="round" />
-      <path d="M12 18.8c1.7-.4 3-1.2 3.8-2.2-1.8-.8-3.2-.4-3.8.4z" fill="#8CCB74" />
-      {[0, 72, 144, 216, 288].map((r) => (
-        <ellipse key={r} cx="12" cy="5.4" rx="2.3" ry="3.4" fill="#F9B6C8" transform={`rotate(${r} 12 9.5)`} />
-      ))}
-      <circle cx="12" cy="9.5" r="2.4" fill="#FFD978" />
-    </svg>
-  )
-}
-
-function OutfitIcon({ id, className = '' }: { id: AccessoryId; className?: string }) {
-  return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      {id === 'flower_crown' && (
-        <>
-          <path d="M9 32c6 5 24 5 30 0" fill="none" stroke="#7DBE69" strokeWidth="4.5" strokeLinecap="round" />
-          {([[13, 27, '#F9B6C8'], [24, 23, '#FFD978'], [35, 27, '#F9B6C8']] as const).map(([x, y, c]) => (
-            <g key={x}>
-              {[0, 72, 144, 216, 288].map((r) => (
-                <ellipse key={r} cx={x} cy={y - 4.6} rx="2.5" ry="3.5" fill={c} transform={`rotate(${r} ${x} ${y})`} />
-              ))}
-              <circle cx={x} cy={y} r="1.9" fill="#FFF4E0" />
-            </g>
-          ))}
-        </>
-      )}
-      {id === 'glasses' && (
-        <>
-          <circle cx="15" cy="25" r="8.5" fill="#E7F4FA" fillOpacity=".7" stroke="#7C5A4D" strokeWidth="3" />
-          <circle cx="33" cy="25" r="8.5" fill="#E7F4FA" fillOpacity=".7" stroke="#7C5A4D" strokeWidth="3" />
-          <path d="M23.5 25h1M6.5 23 3 20M41.5 23 45 20" fill="none" stroke="#7C5A4D" strokeWidth="3" strokeLinecap="round" />
-          <path d="m12 22 3-2M30 22l3-2" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
-        </>
-      )}
-      {id === 'wizard_hat' && (
-        <>
-          <path d="M24 5 11 33c7 3.5 19 3.5 26 0z" fill="#B79AE6" />
-          <path d="M11.5 29c7 3 18 3 25 0l1 4c-7 3.2-20 3.2-27 0z" fill="#9C7FD8" />
-          <ellipse cx="24" cy="36" rx="17" ry="4.5" fill="#A98BEA" />
-          <path d="m27 16 1.7 3.4 3.8.6-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.6z" fill="#FFE08A" />
-        </>
-      )}
-    </svg>
-  )
-}
-
 function UnlockToast({ onOpen }: { onOpen: () => void }) {
   const id = useIslandStore((s) => s.announcement)
   const dismiss = useIslandStore((s) => s.dismissAnnouncement)
@@ -384,7 +322,7 @@ function UnlockToast({ onOpen }: { onOpen: () => void }) {
   }, [id, dismiss])
   if (!id) return null
   return (
-    <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-[154px] flex justify-center px-4 lg:top-24">
+    <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-[176px] flex justify-center px-4 sm:top-[136px]">
       <div className="arrive panel pointer-events-auto flex items-center gap-3 py-2.5 pl-2.5 pr-2.5">
         <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#FFF1DC]">
           <OutfitIcon id={id} className="size-9" />
@@ -493,21 +431,6 @@ const STAR_ZONE: Record<StarId, ZoneId> = {
   pond: 'pond',
   beach: 'beach',
   stars: 'stars',
-}
-
-function StarIcon({ className = '', filled = true }: { className?: string; filled?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path
-        d="M12 2.600l2.900 5.900 6.500.950-4.700 4.580 1.110 6.470L12 17.450 6.190 20.5 7.3 14.03 2.6 9.45l6.5-.95z"
-        fill={filled ? '#FFD56E' : '#E7DCCB'}
-        stroke={filled ? '#E3A94A' : '#CBBBA4'}
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      {filled && <path d="M12 6.4l1.3 2.7 2.9.4-2.1 2.1.5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2.1 2.9-.4z" fill="#FFF4C8" />}
-    </svg>
-  )
 }
 
 function StarArt({ id, locked = false, className = '' }: { id: StarId; locked?: boolean; className?: string }) {
@@ -955,41 +878,26 @@ export function IslandUI({ grown }: { grown: boolean }) {
     starCard,
     starBookOpen,
     paused,
-    togglePaused,
   } = useIslandStore()
   const swimming = isInWater(aquatic)
   const diving = isSubmerged(aquatic) || aquatic === 'Diving'
   const depthLabel = DEPTH_LAYERS.find((l) => l.id === depthZone)?.label ?? 'Sunlit Shallows'
-  const qualityMode = useQualityStore((s) => s.mode)
-  const qualityLevel = useQualityStore((s) => s.level)
   const inventory = useGameStore((s) => s.inventory)
   const flowers = useGameStore((s) => s.flowers)
   const lifetimeBerries = useGameStore((s) => s.lifetimeBerries)
   const softness = useGameStore((s) => s.softness)
-  const carry = useGameStore((s) => s.carry)
   const careMoments = useGameStore((s) => s.careMoments)
   const careDone = useGameStore((s) => s.careDone)
   const careTotal = careMoments.length
   const careDoneCount = careMoments.filter((id) => careDone.includes(id)).length
   const careFull = careTotal > 0 && careDoneCount === careTotal
-  const stars = useGameStore((s) => s.stars)
-  const starTotal = starCount(stars)
-  const warm = warmthFor(stars)
   const [mapOpen, setMapOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [careActionsOpen, setCareActionsOpen] = useState(false)
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
   const [qualityOpen, setQualityOpen] = useState(false)
   const [journalOpen, setJournalOpen] = useState(false)
   const [careOpen, setCareOpen] = useState(false)
-  const journalDiscovered = useJournalStore((s) => s.discovered)
-  const journalKnown =
-    found.length +
-    countDiscovered(journalDiscovered, [
-      ...OCEAN_BIOME_ENTRIES.map((e) => e.id),
-      ...CREATURE_ENTRIES.map((e) => e.id),
-      ...POI_DEFS.map((e) => e.id),
-      ...COLLECTIBLE_ENTRIES.map((e) => e.id),
-    ])
-  const journalTotal = ZONES.length + OCEAN_BIOME_ENTRIES.length + CREATURE_ENTRIES.length + POI_DEFS.length + COLLECTIBLE_ENTRIES.length
   const touch = useTouchDevice()
   const [tip, setTip] = useState<Tip>(() => (useIslandStore.getState().moved ? null : 'move'))
   const walking = mode === 'walk'
@@ -1037,7 +945,17 @@ export function IslandUI({ grown }: { grown: boolean }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       const st = useIslandStore.getState()
-      if (e.code === 'KeyP' && !st.starCard && !st.starBookOpen && !wardrobeOpen && !qualityOpen && !journalOpen && !careOpen) {
+      if (
+        e.code === 'KeyP' &&
+        !st.starCard &&
+        !st.starBookOpen &&
+        !wardrobeOpen &&
+        !qualityOpen &&
+        !journalOpen &&
+        !careOpen &&
+        !menuOpen &&
+        !careActionsOpen
+      ) {
         st.togglePaused()
         return
       }
@@ -1048,12 +966,15 @@ export function IslandUI({ grown }: { grown: boolean }) {
       else if (qualityOpen) setQualityOpen(false)
       else if (journalOpen) setJournalOpen(false)
       else if (careOpen) setCareOpen(false)
+      else if (menuOpen) setMenuOpen(false)
+      else if (careActionsOpen) setCareActionsOpen(false)
+      else if (mapOpen) setMapOpen(false)
       else if (st.paused) st.setPaused(false)
       else if (st.mode === 'walk') visit(null)
     }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [visit, wardrobeOpen, qualityOpen, journalOpen, careOpen])
+  }, [visit, wardrobeOpen, qualityOpen, journalOpen, careOpen, menuOpen, careActionsOpen, mapOpen])
 
   if (!grown || !ready)
     return (
@@ -1067,16 +988,11 @@ export function IslandUI({ grown }: { grown: boolean }) {
 
   return (
     <div className="pointer-events-none fixed inset-0 p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:p-5">
-      {/* top left: title */}
+      {/* top left: wordmark and quiet status */}
       <header className="pointer-events-auto absolute left-3 top-3 sm:left-5 sm:top-5">
         <div className="panel flex items-center gap-2.5 py-2 pl-2.5 pr-4">
           <FaceIcon mood="Happy" className="w-11 shrink-0" />
-          <div>
-            <h1 className="font-display text-[19px] font-semibold leading-[1.1] sm:text-[23px]">Mochi’s Little World</h1>
-            <a href="#sheet" className="text-[13px] text-cocoa-soft underline decoration-line decoration-2 underline-offset-[3px] hover:decoration-fur-edge">
-              Character sheet
-            </a>
-          </div>
+          <h1 className="font-display text-[19px] font-semibold leading-[1.1] sm:text-[23px]">Mochi’s Little World</h1>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <div className="panel flex items-center gap-1.5 py-1.5 pl-2.5 pr-3.5" aria-label={`${inventory} strawberries in the bag`}>
@@ -1111,106 +1027,51 @@ export function IslandUI({ grown }: { grown: boolean }) {
               {careFull && <span aria-hidden="true">♥</span>}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              triggerKiss()
-            }}
-            aria-label="Kiss Mochiko to restore softness"
-            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold bg-[#FFE4F0] hover:bg-[#FFCBE0] text-[#A84370]"
-          >
-            <span aria-hidden="true">💋</span> Kiss
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const next = !useGameStore.getState().carry
-              useGameStore.getState().carryHer(next)
-              mochiAudio.play(next ? 'pickup' : 'thump')
-            }}
-            aria-pressed={carry}
-            aria-label={carry ? 'Put Mochiko down' : 'Carry Mochiko with you'}
-            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
-          >
-            <span aria-hidden="true">{carry ? '🤲' : '🫶'}</span> {carry ? 'Put down' : 'Carry'}
-          </button>
-          <button
-            type="button"
-            onClick={() => useIslandStore.getState().openStarBook()}
-            aria-label={`${starTotal} of ${STAR_DEFS.length} keepsake stars, open Star Book`}
-            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
-          >
-            <StarIcon className="size-5" />
-            <span>{starTotal}/{STAR_DEFS.length}</span>
-            <span className="hidden sm:inline">stars</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setJournalOpen(true)}
-            aria-label={`${journalKnown} of ${journalTotal} journal entries discovered, open journal`}
-            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
-          >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 3.5h13.5v17H5z" />
-              <path d="M8.5 8h6.5M8.5 12h6.5M8.5 16h4" />
-            </svg>
-            <span>{journalKnown}/{journalTotal}</span>
-            <span className="hidden sm:inline">journal</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setWardrobeOpen(true)}
-            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
-          >
-            <OutfitIcon id="flower_crown" className="size-5" />
-            Wardrobe
-          </button>
-          <button
-            type="button"
-            onClick={() => setQualityOpen(true)}
-            aria-label={`Graphics quality: ${qualityMode === 'auto' ? `automatic, currently ${qualityLevel}` : qualityMode}. Open graphics settings`}
-            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
-          >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2" />
-              <circle cx="12" cy="12" r="3.2" />
-            </svg>
-            <span className="capitalize">{qualityMode === 'auto' ? `Auto · ${qualityLevel}` : qualityMode}</span>
-          </button>
-          <button
-            type="button"
-            onClick={togglePaused}
-            aria-pressed={paused}
-            aria-label={paused ? 'Resume the game' : 'Pause the game (P)'}
-            className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
-          >
-            <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true">
-              {paused ? <path d="M8 5.5v13l11-6.5z" /> : <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />}
-            </svg>
-            {paused ? 'Resume' : 'Pause'}
-          </button>
-          {warm.doorUnlocked && (
-            <div className="panel flex items-center gap-1.5 py-1.5 pl-2.5 pr-3.5 text-[13px] font-semibold text-[#8A5B3B]">
-              <span className="size-2 rounded-full bg-[#FFD56E] shadow-[0_0_0_3px_#FFE9B0]" />
-              Cottage door open
-            </div>
-          )}
         </div>
       </header>
 
-      {/* top right: map */}
+      {/* top right: map and island menu */}
       <aside className="pointer-events-auto absolute right-3 top-3 flex flex-col items-end gap-2 sm:right-5 sm:top-5">
-        <button type="button" aria-expanded={mapOpen} aria-label="Map" onClick={() => setMapOpen(!mapOpen)} className="key grid size-14 place-items-center lg:hidden">
-          <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-            <path d="M3 6.500 9 4l6 2.500L21 4v13.500L15 20l-6-2.500L3 20zM9 4v13.500M15 6.500V20" />
-          </svg>
-        </button>
-        <div className={`panel p-2.5 ${mapOpen ? '' : 'max-lg:hidden'}`}>
-          <WorldMap className="w-[232px]" />
-          <p className="pt-1 text-center text-[13px] text-cocoa-soft">
-            {found.length} of {ZONES.length} places found
-          </p>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={mapOpen}
+            aria-label="Map"
+            onClick={() => {
+              setMenuOpen(false)
+              setCareActionsOpen(false)
+              setMapOpen(!mapOpen)
+            }}
+            className="key grid size-14 place-items-center"
+          >
+            <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+              <path d="M3 6.500 9 4l6 2.500L21 4v13.500L15 20l-6-2.500L3 20zM9 4v13.500M15 6.500V20" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls="island-menu"
+            aria-label={menuOpen ? 'Close island menu' : 'Open island menu'}
+            onClick={() => {
+              setMapOpen(false)
+              setMenuOpen(!menuOpen)
+            }}
+            className="key grid size-14 place-items-center"
+          >
+            <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
+              <path d="M4.5 7h15M4.5 12h15M4.5 17h15" />
+            </svg>
+          </button>
         </div>
+        {mapOpen && (
+          <div className="panel p-2.5">
+            <WorldMap className="w-[232px]" />
+            <p className="pt-1 text-center text-[13px] text-cocoa-soft">
+              {found.length} of {ZONES.length} places found
+            </p>
+          </div>
+        )}
       </aside>
 
       <Arrival />
@@ -1323,44 +1184,15 @@ export function IslandUI({ grown }: { grown: boolean }) {
                   )}
                 </button>
               )}
-              {flowers > 0 && !swimming && (
-                <button
-                  type="button"
-                  onClick={() => giveFlowerToHer()}
-                  aria-label={touch ? 'Give a flower to Mochiko' : 'Give a flower to Mochiko (G)'}
-                  className="key flex items-center gap-2 px-4 py-2.5 font-display text-[15px] font-semibold [--edge:#C76B8E] [--face:#FFE4F0] [--rim:#E79AB8]"
-                >
-                  <FlowerIcon className="size-5" />
-                  Give flower
-                  {!touch && (
-                    <span className="rounded-md border border-cocoa/25 bg-card/70 px-1.5 font-display text-[12px] font-semibold">G</span>
-                  )}
-                </button>
-              )}
-              {inventory > 0 && (
-                <button
-                  type="button"
-                  onClick={() => shareBerryWithHer()}
-                  aria-label="Share a berry with Mochiko"
-                  className="key flex items-center gap-2 px-4 py-2.5 font-display text-[15px] font-semibold [--edge:#C76B8E] [--face:#FFE4F0] [--rim:#E79AB8]"
-                >
-                  <BerryIcon className="size-5" />
-                  Share berry
-                </button>
-              )}
-              {inventory > 0 && (
-                <button
-                  type="button"
-                  onClick={() => (input.feed = true)}
-                  className="coral-btn flex items-center gap-2 px-4 py-2.5 font-display text-[15px] font-semibold"
-                >
-                  <BerryIcon className="size-5" />
-                  Feed Mochi
-                  {!touch && (
-                    <span className="rounded-md border border-white/40 bg-white/20 px-1.5 font-display text-[12px] font-semibold">E</span>
-                  )}
-                </button>
-              )}
+              <MochikoActions
+                open={careActionsOpen}
+                onOpenChange={(open) => {
+                  setCareActionsOpen(open)
+                  if (open) setMapOpen(false)
+                }}
+                swimming={swimming}
+                touch={touch}
+              />
               {touch &&
                 (swimming ? (
                   <div className="flex items-end gap-2.5">
@@ -1515,6 +1347,23 @@ export function IslandUI({ grown }: { grown: boolean }) {
             </button>
           </div>
         </div>
+      )}
+      {menuOpen && (
+        <IslandMenu
+          onClose={() => setMenuOpen(false)}
+          onOpenJournal={() => {
+            setMenuOpen(false)
+            setJournalOpen(true)
+          }}
+          onOpenWardrobe={() => {
+            setMenuOpen(false)
+            setWardrobeOpen(true)
+          }}
+          onOpenQuality={() => {
+            setMenuOpen(false)
+            setQualityOpen(true)
+          }}
+        />
       )}
       {journalOpen && <JournalPanel onClose={() => setJournalOpen(false)} />}
       {careOpen && <CarePanel onClose={() => setCareOpen(false)} />}
