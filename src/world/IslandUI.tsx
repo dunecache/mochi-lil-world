@@ -25,6 +25,9 @@ import { islandBearingFrom } from './navigation'
 import { oceanBiomeById } from './ocean'
 import { triggerKiss } from './kissAction'
 import { giveFlowerToHer } from './giftAction'
+import { shareBerryWithHer } from './careAction'
+import { CarePanel } from './CarePanel'
+import { CareIcon } from '../components/CareIcon'
 import { input, live, useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
 
@@ -964,6 +967,10 @@ export function IslandUI({ grown }: { grown: boolean }) {
   const lifetimeBerries = useGameStore((s) => s.lifetimeBerries)
   const softness = useGameStore((s) => s.softness)
   const carry = useGameStore((s) => s.carry)
+  const careMoments = useGameStore((s) => s.careMoments)
+  const careDone = useGameStore((s) => s.careDone)
+  const careTotal = careMoments.length
+  const careDoneCount = careMoments.filter((id) => careDone.includes(id)).length
   const stars = useGameStore((s) => s.stars)
   const starTotal = starCount(stars)
   const warm = warmthFor(stars)
@@ -971,6 +978,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
   const [qualityOpen, setQualityOpen] = useState(false)
   const [journalOpen, setJournalOpen] = useState(false)
+  const [careOpen, setCareOpen] = useState(false)
   const journalDiscovered = useJournalStore((s) => s.discovered)
   const journalKnown =
     found.length +
@@ -1028,7 +1036,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       const st = useIslandStore.getState()
-      if (e.code === 'KeyP' && !st.starCard && !st.starBookOpen && !wardrobeOpen && !qualityOpen && !journalOpen) {
+      if (e.code === 'KeyP' && !st.starCard && !st.starBookOpen && !wardrobeOpen && !qualityOpen && !journalOpen && !careOpen) {
         st.togglePaused()
         return
       }
@@ -1038,12 +1046,13 @@ export function IslandUI({ grown }: { grown: boolean }) {
       else if (wardrobeOpen) setWardrobeOpen(false)
       else if (qualityOpen) setQualityOpen(false)
       else if (journalOpen) setJournalOpen(false)
+      else if (careOpen) setCareOpen(false)
       else if (st.paused) st.setPaused(false)
       else if (st.mode === 'walk') visit(null)
     }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [visit, wardrobeOpen, qualityOpen, journalOpen])
+  }, [visit, wardrobeOpen, qualityOpen, journalOpen, careOpen])
 
   if (!grown || !ready)
     return (
@@ -1084,6 +1093,18 @@ export function IslandUI({ grown }: { grown: boolean }) {
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#FFD6E7] ring-1 ring-[#D68BAA]" aria-hidden="true" />
             <span>Soft {softness}</span>
           </div>
+          {/* Mochiko's day chip — opens the gentle care panel */}
+          {careTotal > 0 && (
+            <button
+              type="button"
+              onClick={() => setCareOpen(true)}
+              aria-label={`Mochiko's day: ${careDoneCount} of ${careTotal} little things done`}
+              className="key flex items-center gap-1.5 px-3 py-2 font-display text-[14px] font-semibold"
+            >
+              <CareIcon id="kiss" className="size-5" />
+              <span>Mochiko’s day {careDoneCount}/{careTotal}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -1313,6 +1334,17 @@ export function IslandUI({ grown }: { grown: boolean }) {
               {inventory > 0 && (
                 <button
                   type="button"
+                  onClick={() => shareBerryWithHer()}
+                  aria-label="Share a berry with Mochiko"
+                  className="key flex items-center gap-2 px-4 py-2.5 font-display text-[15px] font-semibold [--edge:#C76B8E] [--face:#FFE4F0] [--rim:#E79AB8]"
+                >
+                  <BerryIcon className="size-5" />
+                  Share berry
+                </button>
+              )}
+              {inventory > 0 && (
+                <button
+                  type="button"
                   onClick={() => (input.feed = true)}
                   className="coral-btn flex items-center gap-2 px-4 py-2.5 font-display text-[15px] font-semibold"
                 >
@@ -1479,6 +1511,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
         </div>
       )}
       {journalOpen && <JournalPanel onClose={() => setJournalOpen(false)} />}
+      {careOpen && <CarePanel onClose={() => setCareOpen(false)} />}
       {qualityOpen && <QualityPanel onClose={() => setQualityOpen(false)} />}
       {wardrobeOpen && <Wardrobe onClose={() => setWardrobeOpen(false)} />}
       {starBookOpen && <StarBook onClose={() => useIslandStore.getState().closeStarBook()} />}
