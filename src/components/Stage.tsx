@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { ContactShadows } from '@react-three/drei'
+import { ContactShadows, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { PARTS, STUDIO_CREAM } from '../data/palette'
 import { createClay, getFlat, NO_CONTACT_LAYER, srgb } from '../lib/clay'
 import { selectFocus, useDemoStore } from '../store/useDemoStore'
 
 const { damp } = THREE.MathUtils
+
+const MUSHROOM = `${import.meta.env.BASE_URL}models/mushroom.glb`
+const TREE = `${import.meta.env.BASE_URL}models/tree.glb`
+const STRAWBERRY = `${import.meta.env.BASE_URL}models/strawberry.glb`
 
 /** Seamless cream floor. The background is the exact studio hex, so the floor only carries shadow. */
 function Floor() {
@@ -192,11 +196,17 @@ function Backdrop() {
 }
 
 export function Stage() {
+  const mushroom = useGLTF(MUSHROOM)
+  const tree = useGLTF(TREE)
+  const strawberry = useGLTF(STRAWBERRY)
   return (
     <>
       <Backdrop />
       <Meadow />
       <Floor />
+      <primitive object={mushroom.scene} position={[3, 0, 2]} rotation={[0, 0.5, 0]} scale={0.6} />
+      <primitive object={tree.scene} position={[-3, 0, 2]} rotation={[0, 0.5, 0]} scale={0.7} />
+      <primitive object={strawberry.scene} position={[3, 0, -2]} rotation={[0, 0.5, 0]} scale={0.6} />
     </>
   )
 }
