@@ -7,6 +7,7 @@ import { Her } from './Her';
 import KissDirector from './KissDirector'
 import { triggerKiss } from './kissAction'
 import { sampleKiss } from './kissLive'
+import { holdForKiss } from '../game/kissMotion'
 import { HamsterModel } from '../components/HamsterModel'
 import {
   createAquaticMotion,
@@ -549,6 +550,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       const wantZ = (-ix * sy - iy * cy) * speed
       m.vx = damp(m.vx, wantX, 11, dt)
       m.vz = damp(m.vz, wantZ, 11, dt)
+      holdForKiss(Boolean(kiss), m)
       if (m.carried) {
         m.vx = 0
         m.vz = 0
@@ -633,6 +635,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         const hasMove = Math.hypot(dirX, dirZ) > 0.05
         const swimDirX = !hasMove && glidePressed ? Math.sin(m.heading) : dirX
         const swimDirZ = !hasMove && glidePressed ? Math.cos(m.heading) : dirZ
+        holdForKiss(Boolean(kiss), aq)
         const res = stepAquatic(
           aq,
           {

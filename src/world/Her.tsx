@@ -2,6 +2,7 @@ import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { HamsterModel } from "../components/HamsterModel";
+import { faceToward } from "../game/kissMotion";
 import { useGameStore } from "../store";
 import { live } from "../world/useIslandStore";
 import { footing } from "./layout";
@@ -91,8 +92,10 @@ export function Her({
       tz = live.z - Math.cos(live.heading) * CARRY_OFFSET;
       ty = live.y + CARRY_LIFT + bob + (carryKiss && frame ? frame.hop * 0.05 : 0);
       damping = 14;
-      // Keep her facing forward on Mochi's shoulders; the nuzzle is a lean, not a spin.
-      face = live.heading;
+      // Keep her facing forward on Mochi's shoulders; during the kiss she turns toward him for the nuzzle.
+      face = carryKiss
+        ? faceToward(g.position.x, g.position.z, live.x, live.z, live.heading)
+        : live.heading;
     } else if (resting) {
       tx = restX;
       tz = restZ;
