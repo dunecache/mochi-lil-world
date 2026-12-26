@@ -7,7 +7,7 @@ export const BERRY_REGROW_SECONDS = 60;
 
 export const FLOWER_SPOT_COUNT = 12;
 export const FLOWER_REGROW_COUNT = 2;
-export const FLOWER_REGROW_SECONDS = 45;
+export const FLOWER_REGROW_SECONDS = 30;
 
 export const UNLOCK_THRESHOLDS: Record<AccessoryId, number> = {
   flower_crown: 3,

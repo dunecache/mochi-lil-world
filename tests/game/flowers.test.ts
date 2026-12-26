@@ -30,7 +30,7 @@ describe("flower field", () => {
     expect(ripeFlowerCount(field)).toBe(11);
   });
 
-  it("regrows the two oldest picks every 45 seconds", () => {
+  it("regrows the two oldest picks every 30 seconds", () => {
     const field = createFlowerField();
     let clock = 0;
     for (let i = 0; i < 5; i++) {
@@ -59,8 +59,8 @@ describe("flower field", () => {
     for (let i = 0; i < 6; i++) pickFlower(field, i);
     expect(advanceFlowerField(field, 0)).toEqual([]);
     expect(advanceFlowerField(field, -3)).toEqual([]);
-    expect(advanceFlowerField(field, 90)).toEqual([0, 1, 2, 3]);
-    expect(ripeFlowerCount(field)).toBe(10);
+    expect(advanceFlowerField(field, 90)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(ripeFlowerCount(field)).toBe(12);
   });
 
   it("does not spin when every spot is already ripe", () => {
