@@ -1,6 +1,13 @@
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { newlyUnlocked, type AccessoryId } from "./game/progression";
+import {
+  CRACKED_THRESH,
+  FEED_GAIN,
+  KISS_COOLDOWN,
+  KISS_GAIN,
+  MAX_SOFTNESS,
+} from "./game/herMachine";
 import { isStarId, type StarId } from "./game/stars";
 import {
   SAVE_KEY,
@@ -57,6 +64,8 @@ interface GameStore extends SaveData {
   feedHer: () => boolean;
   /** Carry her (follower toggle / lift state). */
   carryHer: (carried: boolean) => void;
+  /** Record that Mochi has greeted Mochiko (unlocks her journal entry). */
+  meetHer: () => void;
 }
 
 export const useGameStore = create<GameStore>()(
@@ -112,10 +121,10 @@ export const useGameStore = create<GameStore>()(
       },
       kiss: () => {
         const s = get();
-        if (Date.now() - (s.kissedAt ?? 0) < 20_000) return { softness: s.softness, revived: false, cooled: true };
-        const wasDormant = s.softness <= 15;
-        const newSoft = Math.min(100, s.softness + 35);
-        const revived = wasDormant && newSoft > 15;
+        if (Date.now() - (s.kissedAt ?? 0) < KISS_COOLDOWN) return { softness: s.softness, revived: false, cooled: true };
+        const wasDormant = s.softness <= CRACKED_THRESH;
+        const newSoft = Math.min(MAX_SOFTNESS, s.softness + KISS_GAIN);
+        const revived = wasDormant && newSoft > CRACKED_THRESH;
         set((state) => ({
           softness: newSoft,
           smooches: state.smooches + 1,
@@ -123,19 +132,22 @@ export const useGameStore = create<GameStore>()(
           kissedAt: Date.now(),
           met: true,
         }));
-        /* audio cue: mwah / revive played via Explorer fx or manual — removed from store to avoid module-resolve error in build */
         return { softness: newSoft, revived, cooled: false };
       },
       feedHer: () => {
         if (get().inventory <= 0) return false;
         set((state) => ({
           inventory: state.inventory - 1,
-          softness: Math.min(100, state.softness + 25),
+          softness: Math.min(MAX_SOFTNESS, state.softness + FEED_GAIN),
           fedCount: state.fedCount + 1,
+          met: true,
         }));
         return true;
       },
       carryHer: (carried) => set({ carry: carried }),
+      meetHer: () => {
+        if (!get().met) set({ met: true });
+      },
     }),
     {
       name: SAVE_KEY,

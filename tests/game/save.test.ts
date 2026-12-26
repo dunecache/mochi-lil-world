@@ -66,4 +66,40 @@ describe("save schema", () => {
   it("always returns the current schema version", () => {
     expect(migrateSave({ version: 0 }, 0).version).toBe(SAVE_VERSION);
   });
+
+  it("migrates v3 saves into v4 Mochiko defaults", () => {
+    const migrated = migrateSave({ version: 3 }, 3);
+    expect(migrated.softness).toBe(100);
+    expect(migrated.smooches).toBe(0);
+    expect(migrated.met).toBe(false);
+    expect(migrated.revives).toBe(0);
+    expect(migrated.kissedAt).toBe(0);
+    expect(migrated.carry).toBe(false);
+  });
+
+  it("sanitizes persisted Mochiko fields", () => {
+    const migrated = migrateSave(
+      {
+        version: 4,
+        softness: 250,
+        smooches: 4.9,
+        met: "yes",
+        revives: -3,
+        kissedAt: Number.NaN,
+        carry: 1,
+      },
+      4,
+    );
+    expect(migrated.softness).toBe(100);
+    expect(migrated.smooches).toBe(4);
+    expect(migrated.met).toBe(false);
+    expect(migrated.revives).toBe(0);
+    expect(migrated.kissedAt).toBe(0);
+    expect(migrated.carry).toBe(false);
+
+    const low = migrateSave({ version: 4, softness: -12, met: true, carry: true }, 4);
+    expect(low.softness).toBe(0);
+    expect(low.met).toBe(true);
+    expect(low.carry).toBe(true);
+  });
 });

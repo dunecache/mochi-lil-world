@@ -213,6 +213,11 @@ export const live = {
   bx: 32.4,
   by: 1.5,
   bz: 26.4,
+  /** Mochiko's live position (updated by Her each frame). */
+  hx: 0.9,
+  hy: 10.35,
+  hz: -2.7,
+  hHeading: 0,
   listeners: new Set<() => void>(),
 }
 

@@ -141,3 +141,46 @@ describe("game store berries and wardrobe", () => {
     expect(state().started).toBe(true);
   });
 });
+
+describe("Mochiko store actions", () => {
+  it("kisses, respects cooldown, and marks her met", () => {
+    useGameStore.setState({ softness: 50, kissedAt: 0, smooches: 0, met: false });
+    const first = state().kiss();
+    expect(first).toEqual({ softness: 85, revived: false, cooled: false });
+    expect(state().smooches).toBe(1);
+    expect(state().met).toBe(true);
+    expect(state().softness).toBe(85);
+    const second = state().kiss();
+    expect(second.cooled).toBe(true);
+    expect(state().smooches).toBe(1);
+  });
+
+  it("revives Mochiko from dormant with a kiss", () => {
+    useGameStore.setState({ softness: 10, kissedAt: 0, revives: 0 });
+    const result = state().kiss();
+    expect(result).toEqual({ softness: 45, revived: true, cooled: false });
+    expect(state().revives).toBe(1);
+  });
+
+  it("feeds Mochiko from the bag and refuses when empty", () => {
+    useGameStore.setState({ softness: 60, met: false });
+    expect(state().feedHer()).toBe(false);
+    state().collectBerry();
+    expect(state().feedHer()).toBe(true);
+    expect(state().inventory).toBe(0);
+    expect(state().softness).toBe(85);
+    expect(state().fedCount).toBe(1);
+    expect(state().met).toBe(true);
+    expect(state().feedHer()).toBe(false);
+  });
+
+  it("toggles carrying and marks her met", () => {
+    expect(state().carry).toBe(false);
+    state().carryHer(true);
+    expect(state().carry).toBe(true);
+    state().carryHer(false);
+    expect(state().carry).toBe(false);
+    state().meetHer();
+    expect(state().met).toBe(true);
+  });
+});

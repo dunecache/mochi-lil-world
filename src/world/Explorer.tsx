@@ -347,13 +347,24 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       } else if (ev.code === 'KeyK' && walking && !(ev.target instanceof HTMLButtonElement)) {
         const result = useGameStore.getState().kiss();
         if (!result.cooled) {
-          if (fx.emit) fx.emit({ kind: 'heart', x: 0, y: 1, z: 0, count: 8, power: 1 })
+          mochiAudio.play(result.revived ? 'revive' : 'mwah')
+          fx.emit({
+            kind: 'heart',
+            x: live.hx,
+            y: live.hy + 0.7,
+            z: live.hz,
+            count: result.revived ? 12 : 8,
+            power: 1,
+          })
         }
         ev.preventDefault()
       } else if (ev.code === 'KeyF' && walking && !(ev.target instanceof HTMLButtonElement) && useGameStore.getState().inventory > 0) {
         input.feed = true
         const fed = useGameStore.getState().feedHer();
-        if (fed) if (fx.emit) fx.emit({ kind: 'berry', x: 0, y: 1, z: 0, count: 6, power: 0.9 })
+        if (fed) {
+          mochiAudio.play('munch')
+          fx.emit({ kind: 'berry', x: live.hx, y: live.hy + 0.7, z: live.hz, count: 6, power: 0.9 })
+        }
         ev.preventDefault()
       } else if (ev.code === 'KeyR' && walking && !(ev.target instanceof HTMLButtonElement)) {
         if (useIslandStore.getState().canReturnToIsland) {

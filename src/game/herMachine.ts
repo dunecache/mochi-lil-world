@@ -122,10 +122,10 @@ export function rebuildHero(m: HerMachine): HerMachine {
 }
 
 /** Tier label for a given smooches count. */
-export function tierOf(smooches: number): 'greet' | 'follow' | 'berry' | 'ride' | 'duet' | 'photo' {
+export function tierOf(smooches: number): 'none' | 'greet' | 'follow' | 'berry' | 'ride' | 'duet' | 'photo' {
   if (smooches >= TIER_RIDE) return 'ride';
   if (smooches >= TIER_BERRY) return 'berry';
   if (smooches >= TIER_FOLLOW) return 'follow';
   if (smooches >= TIER_GREET) return 'greet';
-  return 'greet';
+  return 'none';
 }
