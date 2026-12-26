@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useGameStore } from "../../src/store";
+import { dealCareDay } from "../../src/game/care";
 import {
   migrateSave,
   SAVE_VERSION,
@@ -31,6 +32,9 @@ const snapshot = (): SaveData => {
     revives: s.revives,
     kissedAt: s.kissedAt,
     carry: s.carry,
+    careDay: s.careDay,
+    careMoments: s.careMoments,
+    careDone: s.careDone,
   };
 };
 
@@ -205,5 +209,72 @@ describe("Mochiko store actions", () => {
     expect(state().carry).toBe(false);
     state().meetHer();
     expect(state().met).toBe(true);
+  });
+});
+
+describe("Mochiko daily care", () => {
+  it("deals three moments on open and keeps an unfinished day", () => {
+    state().openCareDay();
+    expect(state().careDay).toBe(1);
+    expect(state().careMoments).toEqual(dealCareDay(1));
+    const moments = state().careMoments;
+    state().openCareDay();
+    expect(state().careDay).toBe(1);
+    expect(state().careMoments).toEqual(moments);
+  });
+
+  it("completes instant moments only on successful matching actions", () => {
+    useGameStore.setState({
+      careDay: 1,
+      careMoments: ["kiss", "carry", "berry"],
+      careDone: [],
+      kissedAt: 0,
+      inventory: 0,
+      softness: 60,
+    });
+    const first = state().kiss();
+    expect(first.cooled).toBe(false);
+    expect(state().careDone).toEqual(["kiss"]);
+    state().kiss();
+    expect(state().careDone).toEqual(["kiss"]);
+    expect(state().feedHer()).toBe(false);
+    expect(state().careDone).toEqual(["kiss"]);
+    state().collectBerry();
+    expect(state().feedHer()).toBe(true);
+    expect(state().careDone).toEqual(["kiss", "berry"]);
+  });
+
+  it("ignores moments that are not part of today and never duplicates", () => {
+    useGameStore.setState({
+      careDay: 1,
+      careMoments: ["carry", "stroll", "kiss"],
+      careDone: [],
+      flowers: 2,
+      softness: 60,
+    });
+    expect(state().noteCareMoment("berry")).toBe(false);
+    expect(state().careDone).toEqual([]);
+    expect(state().noteCareMoment("carry")).toBe(true);
+    expect(state().noteCareMoment("carry")).toBe(false);
+    expect(state().giveFlower()).toBe(true);
+    expect(state().careDone).toEqual(["carry"]);
+  });
+
+  it("rolls a fresh day after a complete day and clears done", () => {
+    useGameStore.setState({
+      careDay: 1,
+      careMoments: ["carry", "stroll", "kiss"],
+      careDone: [],
+    });
+    for (const id of ["carry", "stroll", "kiss"] as const) state().noteCareMoment(id);
+    expect(state().careDone).toEqual(["carry", "stroll", "kiss"]);
+    state().openCareDay();
+    expect(state().careDay).toBe(2);
+    expect(state().careMoments).toEqual(dealCareDay(2));
+    expect(state().careDone).toEqual([]);
+    state().rollCareDay();
+    expect(state().careDay).toBe(3);
+    expect(state().careMoments).toEqual(dealCareDay(3));
+    expect(state().careDone).toEqual([]);
   });
 });

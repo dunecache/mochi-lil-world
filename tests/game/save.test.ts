@@ -46,7 +46,7 @@ describe("save schema", () => {
   });
 
   it("migrates pets from older saves and sanitizes bad values", () => {
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBe(6);
     expect(migrateSave({ pets: 7 }, 1).pets).toBe(7);
     expect(migrateSave({ pets: 4.9 }, 1).pets).toBe(4);
     expect(migrateSave({ pets: -2 }, 0).pets).toBe(0);
@@ -86,6 +86,41 @@ describe("save schema", () => {
     const bad = migrateSave({ version: 4, flowers: -2, flowersGiven: "many" }, 4);
     expect(bad.flowers).toBe(0);
     expect(bad.flowersGiven).toBe(0);
+  });
+
+  it("migrates v5 saves with an empty care day", () => {
+    const migrated = migrateSave({ version: 5, softness: 80 }, 5);
+    expect(migrated.careDay).toBe(0);
+    expect(migrated.careMoments).toEqual([]);
+    expect(migrated.careDone).toEqual([]);
+  });
+
+  it("round-trips a valid care day and sanitizes bad care data", () => {
+    const valid = migrateSave(
+      {
+        version: 6,
+        careDay: 3,
+        careMoments: ["kiss", "carry", "berry"],
+        careDone: ["kiss"],
+      },
+      6,
+    );
+    expect(valid.careDay).toBe(3);
+    expect(valid.careMoments).toEqual(["kiss", "carry", "berry"]);
+    expect(valid.careDone).toEqual(["kiss"]);
+
+    const bad = migrateSave(
+      {
+        version: 6,
+        careDay: -2,
+        careMoments: ["kiss", "nope", "kiss", "berry", "flower", "cozy"],
+        careDone: ["nope", "kiss", "stroll"],
+      },
+      6,
+    );
+    expect(bad.careDay).toBe(0);
+    expect(bad.careMoments).toEqual(["kiss", "berry", "flower"]);
+    expect(bad.careDone).toEqual(["kiss"]);
   });
 
   it("sanitizes persisted Mochiko fields", () => {

@@ -9,6 +9,14 @@ import {
   KISS_GAIN,
   MAX_SOFTNESS,
 } from "./game/herMachine";
+import {
+  completeCareMoment,
+  dealCareDay,
+  nextCareDay,
+  shouldDealOnOpen,
+  type CareMomentId,
+  type CareState,
+} from "./game/care";
 import { isStarId, type StarId } from "./game/stars";
 import {
   SAVE_KEY,
@@ -71,7 +79,19 @@ interface GameStore extends SaveData {
   carryHer: (carried: boolean) => void;
   /** Record that Mochi has greeted Mochiko (unlocks her journal entry). */
   meetHer: () => void;
+  /** Deal the next care day if today's moments are missing or complete. */
+  openCareDay: () => void;
+  /** Deal a fresh 3-moment care day, clearing done moments. */
+  rollCareDay: () => void;
+  /** Mark a care moment complete if it is pending. Returns true when newly completed. */
+  noteCareMoment: (id: CareMomentId) => boolean;
 }
+
+const careOf = (s: SaveData): CareState => ({
+  careDay: s.careDay,
+  careMoments: s.careMoments,
+  careDone: s.careDone,
+});
 
 export const useGameStore = create<GameStore>()(
   persist(
@@ -137,6 +157,7 @@ export const useGameStore = create<GameStore>()(
           kissedAt: Date.now(),
           met: true,
         }));
+        get().noteCareMoment("kiss");
         return { softness: newSoft, revived, cooled: false };
       },
       feedHer: () => {
@@ -147,6 +168,7 @@ export const useGameStore = create<GameStore>()(
           fedCount: state.fedCount + 1,
           met: true,
         }));
+        get().noteCareMoment("berry");
         return true;
       },
       collectFlower: () =>
@@ -159,11 +181,29 @@ export const useGameStore = create<GameStore>()(
           softness: Math.min(MAX_SOFTNESS, state.softness + FLOWER_GAIN),
           met: true,
         }));
+        get().noteCareMoment("flower");
         return true;
       },
       carryHer: (carried) => set({ carry: carried }),
       meetHer: () => {
         if (!get().met) set({ met: true });
+      },
+      rollCareDay: () => {
+        const day = nextCareDay(careOf(get()));
+        set({ careDay: day, careMoments: dealCareDay(day), careDone: [] });
+      },
+      openCareDay: () => {
+        if (shouldDealOnOpen(careOf(get()))) get().rollCareDay();
+      },
+      noteCareMoment: (id) => {
+        const result = completeCareMoment(careOf(get()), id);
+        if (!result.completed) return false;
+        set({
+          careDay: result.care.careDay,
+          careMoments: result.care.careMoments,
+          careDone: result.care.careDone,
+        });
+        return true;
       },
     }),
     {

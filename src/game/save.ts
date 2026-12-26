@@ -1,8 +1,9 @@
 import { unlocksFor, type AccessoryId } from "./progression";
+import { sanitizeCare, type CareMomentId } from "./care";
 import { sanitizeStars } from "./stars";
 
 export const SAVE_KEY = "mochi-save";
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type Quality = "low" | "medium" | "high";
 
@@ -40,6 +41,12 @@ export interface SaveData {
   kissedAt: number;
   /** Carry / lift state. */
   carry: boolean;
+  /** Current Mochiko daily-care day counter. */
+  careDay: number;
+  /** Three care moments dealt for today. */
+  careMoments: CareMomentId[];
+  /** Today's completed care moments. */
+  careDone: CareMomentId[];
   settings: SaveSettings;
   endingSeen: boolean;
 }
@@ -64,6 +71,9 @@ export function defaultSave(): SaveData {
     revives: 0,
     kissedAt: 0,
     carry: false,
+    careDay: 0,
+    careMoments: [],
+    careDone: [],
     settings: { sound: true, music: true, quality: "high" },
     endingSeen: false,
   };
@@ -109,6 +119,7 @@ export function migrateSave(persisted: unknown, _version: number): SaveData {
   const equipped = accessories(persisted.equipped).filter((id) =>
     unlocked.includes(id),
   );
+  const care = sanitizeCare(persisted);
 
   return {
     version: SAVE_VERSION,
@@ -144,5 +155,8 @@ export function migrateSave(persisted: unknown, _version: number): SaveData {
     revives: typeof persisted.revives === 'number' && Number.isFinite(persisted.revives) ? Math.max(0, Math.floor(persisted.revives)) : 0,
     kissedAt: typeof persisted.kissedAt === 'number' && Number.isFinite(persisted.kissedAt) ? persisted.kissedAt : 0,
     carry: persisted.carry === true,
+    careDay: care.careDay,
+    careMoments: care.careMoments,
+    careDone: care.careDone,
   };
 }
