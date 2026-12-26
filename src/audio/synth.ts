@@ -8,7 +8,10 @@ export type SoundName =
   | "bubble"
   | "star"
   | "chirp"
-  | "thump";
+  | "thump"
+  | "mwah"
+  | "revive"
+  | "gift";
 
 export interface AudioEngine {
   unlock(): void;

@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { NO_CONTACT_LAYER, setFill, setFlat, srgb } from '../lib/clay'
 import { useDemoStore } from '../store/useDemoStore'
 import { Berries } from './Berries'
+import { Flowers } from './Flowers'
 import { Creatures } from './Creatures'
 import { Effects } from './Effects'
 import { Explorer } from './Explorer'
@@ -393,7 +394,7 @@ function QualityProbe() {
   return null
 }
 
-export default function IslandScene({ onLost }: { onLost?: () => void }) {
+export default function IslandScene({ onLost, onStarted }: { onLost?: () => void; onStarted?: () => void }) {
   const world = getWorld()
   const view = useMemo(() => createView(world), [world])
   const sun = useRef<THREE.DirectionalLight>(null)
@@ -425,8 +426,9 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
     })
     renderer.toneMapping = THREE.NoToneMapping
     renderer.outputColorSpace = THREE.SRGBColorSpace
+    onStarted?.()
     return renderer
-  }, [])
+  }, [onStarted])
   return (
     <Canvas
       flat
@@ -457,6 +459,7 @@ export default function IslandScene({ onLost }: { onLost?: () => void }) {
       {profile.pollen && <Pollen />}
       <Sunbeams />
       <Berries />
+      <Flowers />
       <Rain />
       <Creatures />
       <Outfits />

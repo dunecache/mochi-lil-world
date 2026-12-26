@@ -20,8 +20,10 @@ function isEmbeddedFrame(): boolean {
 }
 
 type FailureState = {
-  kind: 'no-webgl2' | 'memory'
+  kind: 'no-webgl2' | 'memory' | 'blocked'
   message: string
+  /** When Chromium's post-context-loss WebGL cooldown expires. */
+  retryAt?: number
 }
 
 class SceneBoundary extends Component<{ onFail: (error: unknown) => void; children: ReactNode }, { failed: boolean }> {
@@ -50,20 +52,38 @@ function SceneFallback({
   onRetry: () => void
 }) {
   const noWebGL2 = failure.kind === 'no-webgl2'
+  const blocked = failure.kind === 'blocked'
   const framed = noWebGL2 && isEmbeddedFrame()
-  const bodyCopy = noWebGL2
-    ? framed
-      ? 'This embedded preview frame did not allow WebGL 2, which Mochi’s 3D island needs. Opening the island in its own browser tab usually fixes this right away.'
-      : 'This browser couldn’t start a WebGL 2 3D context. Turning on hardware acceleration, closing other tabs, or using a recent Chrome, Edge, Firefox, or Safari usually fixes it.'
-    : safe
-      ? 'Lightweight mode already ran out of graphics memory or the browser blocked 3D. Closing other tabs can help — then try again.'
-      : 'This device may be out of graphics memory for the full island. Lightweight mode uses a smaller, simpler island that most phones can handle.'
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!blocked || !failure.retryAt) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [blocked, failure.retryAt])
+  const secondsLeft = blocked && failure.retryAt ? Math.max(0, Math.ceil((failure.retryAt - now) / 1000)) : 0
+  const countdown = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`
+  const bodyCopy = blocked
+    ? 'The browser paused 3D for a moment after a graphics reset. This usually clears within about 2 minutes — Mochi will retry automatically. Refreshing from the browser’s reload button can also help.'
+    : noWebGL2
+      ? framed
+        ? 'This embedded preview frame did not allow WebGL 2, which Mochi’s 3D island needs. Opening the island in its own browser tab usually fixes this right away.'
+        : 'This browser couldn’t start a WebGL 2 3D context. Turning on hardware acceleration, closing other tabs, or using a recent Chrome, Edge, Firefox, or Safari usually fixes it.'
+      : safe
+        ? 'Lightweight mode already ran out of graphics memory or the browser blocked 3D. Closing other tabs can help — then try again.'
+        : 'This device may be out of graphics memory for the full island. Lightweight mode uses a smaller, simpler island that most phones can handle.'
   return (
     <div role="alert" className="fixed inset-0 grid place-items-center bg-[#c6e9f4] p-4">
       <div className="panel max-w-sm p-6 text-center">
         <FaceIcon mood="Sleepy" className="mx-auto w-16" />
-        <h1 className="pt-3 font-display text-xl font-semibold">Mochi’s island couldn’t start</h1>
+        <h1 className="pt-3 font-display text-xl font-semibold">
+          {blocked ? 'Mochi’s island is taking a breather' : 'Mochi’s island couldn’t start'}
+        </h1>
         <p className="pt-1.5 text-[14px] leading-snug text-cocoa-soft">{bodyCopy}</p>
+        {blocked && failure.retryAt && (
+          <p className="pt-2 font-display text-[14px] font-semibold text-cocoa">
+            Retrying in {countdown}
+          </p>
+        )}
         <p className="pt-2 break-words text-[12px] leading-snug text-cocoa-soft/80">{failure.message}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {framed && typeof window !== 'undefined' && (
@@ -76,13 +96,13 @@ function SceneFallback({
               Open in a new tab
             </a>
           )}
-          {!noWebGL2 && !safe && (
+          {!noWebGL2 && !blocked && !safe && (
             <button type="button" onClick={onSafeMode} className="coral-btn px-5 py-2.5 font-display text-[16px] font-semibold">
               Try lightweight mode
             </button>
           )}
           <button type="button" onClick={onRetry} className="key px-5 py-2.5 font-display text-[16px] font-semibold">
-            Try again
+            {blocked ? 'Try again now' : 'Try again'}
           </button>
         </div>
       </div>
@@ -91,6 +111,39 @@ function SceneFallback({
 }
 
 const SAFE_TRIED_KEY = 'mochi-safe-tried'
+const GPU_BLOCK_KEY = 'mochi-gpu-blocked-until'
+/** Small buffer past Chromium's 2-minute domain cooldown before retrying. */
+const GPU_BLOCK_BUFFER_MS = 3_000
+
+function storedGpuBlockedUntil(): number {
+  try {
+    const value = Number(sessionStorage.getItem(GPU_BLOCK_KEY))
+    return Number.isFinite(value) && value > 0 ? value : 0
+  } catch {
+    return 0
+  }
+}
+
+function markGpuBlocked(retryAfterMs: number): number {
+  const now = Date.now()
+  const existing = storedGpuBlockedUntil()
+  if (existing > now) return existing
+  const until = now + retryAfterMs + GPU_BLOCK_BUFFER_MS
+  try {
+    sessionStorage.setItem(GPU_BLOCK_KEY, String(until))
+  } catch {
+    /* storage blocked */
+  }
+  return until
+}
+
+function clearGpuBlockedMark() {
+  try {
+    sessionStorage.removeItem(GPU_BLOCK_KEY)
+  } catch {
+    /* storage blocked */
+  }
+}
 
 /** Once per session: reload into lightweight mode instead of showing the error screen. */
 function autoSafeReload(): boolean {
@@ -113,6 +166,16 @@ export default function IslandPage() {
   const safe = readSafeMode(globalThis)
   const onFail = useCallback((error: unknown) => {
     if (error instanceof WebGL2UnavailableError) {
+      if (error.blocked) {
+        // Chromium temporarily blocks WebGL for the domain after repeated GPU
+        // context loss. Wait it out in-page instead of reloading into the block.
+        setFailure({
+          kind: 'blocked',
+          message: error.message,
+          retryAt: markGpuBlocked(error.retryAfterMs),
+        })
+        return
+      }
       setFailure({ kind: 'no-webgl2', message: error.message })
       return
     }
@@ -132,7 +195,13 @@ export default function IslandPage() {
     url.searchParams.set('safe', '1')
     window.location.assign(url.toString())
   }, [])
-  const onRetry = useCallback(() => {
+  const onRetry = useCallback((kind: FailureState['kind']) => {
+    if (kind === 'blocked') {
+      // The error screen unmounted the canvas, so clearing the failure mounts a
+      // fresh Canvas/context without a script-driven page navigation.
+      setFailure(null)
+      return
+    }
     clearSafeMode(globalThis)
     try {
       sessionStorage.removeItem(SAFE_TRIED_KEY)
@@ -143,6 +212,13 @@ export default function IslandPage() {
     url.searchParams.delete('safe')
     window.location.assign(url.toString())
   }, [])
+  const onStarted = useCallback(() => clearGpuBlockedMark(), [])
+  useEffect(() => {
+    if (!failure || failure.kind !== 'blocked' || !failure.retryAt) return
+    const delay = Math.max(0, failure.retryAt - Date.now())
+    const timer = window.setTimeout(() => setFailure(null), delay)
+    return () => window.clearTimeout(timer)
+  }, [failure])
   useEffect(() => {
     let live = true
     document.title = "Mochi's Little World"
@@ -182,14 +258,22 @@ export default function IslandPage() {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
-  if (failure) return <SceneFallback failure={failure} safe={safe} onSafeMode={onSafeMode} onRetry={onRetry} />
+  if (failure)
+    return (
+      <SceneFallback
+        failure={failure}
+        safe={safe}
+        onSafeMode={onSafeMode}
+        onRetry={() => onRetry(failure.kind)}
+      />
+    )
   return (
     <>
       <div className="fixed inset-0 bg-[#c6e9f4]" />
       <div className="fixed inset-0">
         {grown && (
           <SceneBoundary onFail={onFail}>
-            <IslandScene onLost={onLost} />
+            <IslandScene onLost={onLost} onStarted={onStarted} />
           </SceneBoundary>
         )}
       </div>

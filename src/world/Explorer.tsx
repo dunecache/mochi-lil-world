@@ -3,6 +3,15 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mochiAudio } from '../audio/mochi'
 import { ExpressionParticles } from '../components/ExpressionParticles'
+import { Her } from './Her';
+import GiftDirector from './GiftDirector'
+import KissDirector from './KissDirector'
+import CareDirector from './CareDirector'
+import { triggerKiss } from './kissAction'
+import { sampleKiss } from './kissLive'
+import { giveFlowerToHer } from './giftAction'
+import { sampleGift } from './giftLive'
+import { holdForKiss } from '../game/kissMotion'
 import { HamsterModel } from '../components/HamsterModel'
 import {
   createAquaticMotion,
@@ -28,6 +37,7 @@ import { srgb } from '../lib/clay'
 import { useGameStore } from '../store'
 import { useDemoStore, type Expression } from '../store/useDemoStore'
 import { pickBerry } from '../game/berries'
+import { pickFlower } from '../game/flowers'
 import {
   STAR_BY_ID,
   advanceStarStand,
@@ -46,6 +56,8 @@ import {
   stepHop,
 } from '../game/movement'
 import { BERRY_PICK_RADIUS, BERRY_SPOTS, berries, berryY } from './berries'
+import { FLOWER_PICK_RADIUS, FLOWER_SPOTS, flowers, flowerY } from './flowers'
+import { flowerGeometry } from './flowerModels'
 import { hamsterBall } from './builds'
 import { strawberry } from './flora'
 import { fx } from './fx'
@@ -115,6 +127,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     [equipped],
   )
   const held = useRef<THREE.Group>(null)
+  const giftHeld = useRef<THREE.Group>(null)
   const feed = useRef({ t: -1, crumbs: 0 })
 
   const spawn = useMemo(() => pickSleepSpot(), [])
@@ -343,6 +356,20 @@ export function Explorer({ solids }: { solids: Solid[] }) {
       } else if (ev.code === 'KeyE' && walking && !(ev.target instanceof HTMLButtonElement)) {
         input.act = true
         ev.preventDefault()
+      } else if (ev.code === 'KeyK' && walking && !(ev.target instanceof HTMLButtonElement)) {
+        triggerKiss()
+        ev.preventDefault()
+      } else if (ev.code === 'KeyG' && walking && !(ev.target instanceof HTMLButtonElement) && useGameStore.getState().flowers > 0 && !isInWater(aquaticRef.current.state)) {
+        giveFlowerToHer()
+        ev.preventDefault()
+      } else if (ev.code === 'KeyF' && walking && !(ev.target instanceof HTMLButtonElement) && useGameStore.getState().inventory > 0) {
+        input.feed = true
+        const fed = useGameStore.getState().feedHer();
+        if (fed) {
+          mochiAudio.play('munch')
+          fx.emit({ kind: 'berry', x: live.hx, y: live.hy + 0.7, z: live.hz, count: 6, power: 0.9 })
+        }
+        ev.preventDefault()
       } else if (ev.code === 'KeyR' && walking && !(ev.target instanceof HTMLButtonElement)) {
         if (useIslandStore.getState().canReturnToIsland) {
           useIslandStore.getState().requestReturnToIsland()
@@ -432,6 +459,11 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     const walking = s.mode === 'walk'
     const m = mochi.current
     const aq = aquaticRef.current
+    const nowMs = performance.now()
+    const kiss = sampleKiss(nowMs)
+    const kissFrame = kiss?.frame ?? null
+    const gift = sampleGift(nowMs)
+    const giftFrame = gift && !gift.frame.done ? gift.frame : null
     const e = eye.current
     const f = feed.current
     const qualityLevel = useQualityStore.getState().level
@@ -527,11 +559,12 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     let grounded = true
 
     if (aq.state === 'Grounded') {
-      const speed = walking && !m.carried && f.t < 0 ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN_SPEED : WALK_SPEED) * (touch ? TOUCH_PACE : 1) : 0
+      const speed = walking && !m.carried && f.t < 0 && !kiss && !giftFrame ? push * (has('ShiftLeft', 'ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.92 ? RUN_SPEED : WALK_SPEED) * (touch ? TOUCH_PACE : 1) : 0
       const wantX = (ix * cy - iy * sy) * speed
       const wantZ = (-ix * sy - iy * cy) * speed
       m.vx = damp(m.vx, wantX, 11, dt)
       m.vz = damp(m.vz, wantZ, 11, dt)
+      holdForKiss(Boolean(kiss || giftFrame), m)
       if (m.carried) {
         m.vx = 0
         m.vz = 0
@@ -616,6 +649,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         const hasMove = Math.hypot(dirX, dirZ) > 0.05
         const swimDirX = !hasMove && glidePressed ? Math.sin(m.heading) : dirX
         const swimDirZ = !hasMove && glidePressed ? Math.cos(m.heading) : dirZ
+        holdForKiss(Boolean(kiss || giftFrame), aq)
         const res = stepAquatic(
           aq,
           {
@@ -629,7 +663,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
             ascend: input.ascend,
             boost,
             surface: input.surface,
-            canMove: walking && !m.carried && f.t < 0,
+            canMove: walking && !m.carried && f.t < 0 && !kiss && !giftFrame,
           },
           probes,
         )
@@ -669,7 +703,20 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     const swimming = isInWater(aq.state)
     const submerged = isSubmerged(aq.state)
 
-    m.blush = damp(m.blush, 0, 0.85, dt)
+    // Kiss turn: the pair faces each other without changing carry heading.
+    if (kiss && kiss.cue.mode !== 'carry') {
+      const toFace = turn(m.heading, kiss.cue.faceHeading) * (1 - Math.exp(-dt * 14))
+      m.heading += toFace
+      aq.heading = m.heading
+    }
+    // Gift turn: Mochi turns to offer the flower to Mochiko.
+    if (giftFrame && !m.carried) {
+      const toFace = turn(m.heading, Math.atan2(live.hx - m.x, live.hz - m.z)) * (1 - Math.exp(-dt * 12))
+      m.heading += toFace
+      aq.heading = m.heading
+    }
+
+    m.blush = damp(m.blush, giftFrame ? giftFrame.blush : 0, giftFrame ? 8 : 0.85, dt)
     m.carry = damp(m.carry, m.carried ? 1 : 0, 12, dt)
 
     let trigger = pendingTrigger.current ?? undefined
@@ -882,6 +929,26 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         const squash = 1 + 0.045 * Math.cos(m.stride * 2) * gait + munch
         lean.current.scale.set(MOCHI / Math.sqrt(squash), MOCHI * squash, MOCHI / Math.sqrt(squash))
       }
+      if (kissFrame && kiss) {
+        const carried = kiss.cue.mode === 'carry'
+        body.current.position.y += kissFrame.hop * (carried ? 0.05 : 0.16)
+        lean.current.rotation.x +=
+          kissFrame.lean * (carried ? 0.18 : 0.34) - kissFrame.recoil * 0.2
+        lean.current.rotation.z += Math.sin(kissFrame.blow * Math.PI) * 0.16
+        const sy = 1 - 0.07 * kissFrame.anticipation - 0.1 * kissFrame.squash
+        const sxz = 1 / Math.sqrt(Math.max(0.6, sy))
+        lean.current.scale.x *= sxz
+        lean.current.scale.y *= sy
+        lean.current.scale.z *= sxz
+      }
+      if (giftFrame) {
+        lean.current.rotation.x += giftFrame.lean * 0.32
+        const sy = 1 + 0.03 * giftFrame.offer
+        const sxz = 1 / Math.sqrt(sy)
+        lean.current.scale.x *= sxz
+        lean.current.scale.y *= sy
+        lean.current.scale.z *= sxz
+      }
     }
     if (held.current) {
       const show = f.t >= 0 && f.t < 1.36
@@ -893,6 +960,16 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         held.current.position.set(0, 0.63 + 0.16 * Math.sin(lift * Math.PI) - eat * 0.03, 0.64 - lift * 0.28)
         held.current.rotation.y = f.t * 2.4
         held.current.scale.setScalar(0.36 * bite * (0.4 + 0.6 * Math.min(f.t / 0.12, 1)))
+      }
+    }
+    if (giftHeld.current) {
+      const show = Boolean(giftFrame && giftFrame.offer > 0.01)
+      giftHeld.current.visible = show
+      if (show && giftFrame) {
+        const o = giftFrame.offer
+        giftHeld.current.position.set(0, 0.32 + 0.1 * o, 0.46 + 0.18 * o)
+        giftHeld.current.rotation.set(0, Math.sin(giftFrame.elapsedMs * 0.004) * 0.25, 0.18 * o)
+        giftHeld.current.scale.setScalar(0.44 * (0.4 + 0.6 * Math.min(o / 0.35, 1)))
       }
     }
     if (shadow.current) {
@@ -1018,6 +1095,23 @@ export function Explorer({ solids }: { solids: Solid[] }) {
           fx.emit({ kind: 'unlock', x: m.x, y: m.y + 0.95, z: m.z, count: 18 })
           for (const id of unlocked) useIslandStore.getState().announce(id)
         }
+        break
+      }
+    }
+
+    // --- picking wildflowers ----------------------------------------------------------------------
+    if (walking && f.t < 0 && !giftFrame && !kiss) {
+      for (let i = 0; i < FLOWER_SPOTS.length; i++) {
+        if (!flowers.ripe[i]) continue
+        const spot = FLOWER_SPOTS[i]
+        if ((m.x - spot.x) ** 2 + (m.z - spot.z) ** 2 > FLOWER_PICK_RADIUS * FLOWER_PICK_RADIUS) continue
+        if (Math.abs(m.y - flowerY(spot.x, spot.z)) > 2.2) continue
+        if (!pickFlower(flowers, i)) continue
+        useGameStore.getState().collectFlower()
+        const fy = flowerY(spot.x, spot.z)
+        fx.emit({ kind: 'petal', x: spot.x, y: fy + 0.5, z: spot.z, count: 6, power: 0.9 })
+        fx.emit({ kind: 'sparkle', x: spot.x, y: fy + 0.55, z: spot.z, count: 3, power: 0.7 })
+        mochiAudio.play('pickup')
         break
       }
     }
@@ -1193,6 +1287,7 @@ export function Explorer({ solids }: { solids: Solid[] }) {
   const hoops = useMemo(() => hamsterBall(), [])
   const clay = useMemo(() => islandClay({ side: THREE.DoubleSide }), [])
   const berryGeo = useMemo(() => strawberry(), [])
+  const giftFlowerGeo = useMemo(() => flowerGeometry('tulipCoral'), [])
   const berryMat = useMemo(() => islandClay({ foliage: true, yields: false }), [])
   const shell = useMemo(() => new THREE.MeshPhysicalMaterial({ color: srgb('#FFEFF0'), transparent: true, opacity: 0.22, roughness: 0.12, depthWrite: false, side: THREE.DoubleSide }), [])
   const buddyMat = useMemo(() => new THREE.MeshLambertMaterial({ color: srgb('#FFE08A'), emissive: srgb('#8A6414'), emissiveIntensity: 0.35 }), [])
@@ -1203,10 +1298,13 @@ export function Explorer({ solids }: { solids: Solid[] }) {
     <>
       <group ref={body}>
         <group ref={lean} scale={MOCHI}>
-          <HamsterModel inspect={false} worn={worn} onPet={pet} onPickupStart={pickupStart} onPickupEnd={pickupEnd} />
+          <HamsterModel inspect={false} kissRole="mochi" worn={worn} onPet={pet} onPickupStart={pickupStart} onPickupEnd={pickupEnd} />
         </group>
         <group ref={held} visible={false}>
           <mesh geometry={berryGeo} material={berryMat} />
+        </group>
+        <group ref={giftHeld} visible={false}>
+          <mesh geometry={giftFlowerGeo} material={berryMat} />
         </group>
       </group>
       <ExpressionParticles anchor={body} scale={MOCHI * 1.5} />
@@ -1234,6 +1332,11 @@ export function Explorer({ solids }: { solids: Solid[] }) {
         </mesh>
       </group>
       <mesh ref={ballShadow} geometry={disc} material={sandShadow} renderOrder={1} scale={1.5} />
+      <KissDirector />
+      <GiftDirector />
+      <CareDirector />
+      {/* Mochiko — follows / rests near cottage; separate from player model */}
+      <Her />
     </>
   )
 }

@@ -34,7 +34,13 @@ export function JournalProbe() {
     }
     if (envLive.state.rain > 0.4) discover('weather-first-rain')
     if (envLive.state.weather === 'breeze') discover('weather-breeze')
+    if (save.met) discover('mochiko')
     if (useIslandStore.getState().mode !== 'walk') return
+    // Greeting Mochiko up close marks her as met and unlocks her journal entry.
+    if (!save.met && Math.hypot(live.x - live.hx, live.z - live.hz) < 2.6 && Math.abs(live.y - live.hy) < 3) {
+      useGameStore.getState().meetHer()
+      discover('mochiko')
+    }
     const oceanBiome = oceanBiomeAt(live.x, live.z)
     if (oceanBiome) discover(journalIdForOceanBiome(oceanBiome.id))
     for (const def of CREATURE_DEFS) {

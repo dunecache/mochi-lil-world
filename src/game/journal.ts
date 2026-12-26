@@ -48,6 +48,7 @@ export const CREATURE_ENTRIES: JournalEntry[] = [
   { id: 'creature-dolphin', title: 'Sunlit dolphin', blurb: 'A playful sky-blue dolphin that weaves joyful arcs from the Beach lagoon through Sunlit Coral Reef and chirps when Mochi swims beside it.' },
   { id: 'creature-octopus', title: 'Coral octopus', blurb: 'A cheerful pastel peach-and-lavender octopus bobbing gently among giant shells, coral arches, and luminous grottoes.' },
   { id: 'creature-starlight-whale', title: 'Starlight whale', blurb: 'A gentle giant painted in twilight sapphire and glowing stardust speckles, gliding serenely over the Blue Canyon and Forgotten Depths.' },
+  { id: 'mochiko', title: 'Mochiko', blurb: 'A mochi girl who stays soft with kisses and rests near the cottage hearth. When she is warm she follows; when she stiffens she needs a strawberry or a kiss.' },
 ]
 
 export interface PoiDef extends JournalEntry {

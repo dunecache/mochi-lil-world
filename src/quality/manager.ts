@@ -42,10 +42,20 @@ export interface DeviceSignals {
   deviceMemoryGb?: number
   hardwareConcurrency?: number
   devicePixelRatio: number
+  /** Running inside a preview iframe, which often has a tighter GPU budget. */
+  embeddedFrame?: boolean
+}
+
+function inEmbeddedFrame(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.self !== window.top
+  } catch {
+    return true
+  }
 }
 
 export function deviceSignals(): DeviceSignals {
-  if (typeof window === 'undefined') return { coarsePointer: false, maxTouchPoints: 0, devicePixelRatio: 1 }
+  if (typeof window === 'undefined') return { coarsePointer: false, maxTouchPoints: 0, devicePixelRatio: 1, embeddedFrame: false }
   const nav = navigator as Navigator & { deviceMemory?: number }
   return {
     coarsePointer: window.matchMedia('(pointer: coarse)').matches,
@@ -53,6 +63,7 @@ export function deviceSignals(): DeviceSignals {
     deviceMemoryGb: nav.deviceMemory,
     hardwareConcurrency: nav.hardwareConcurrency,
     devicePixelRatio: window.devicePixelRatio || 1,
+    embeddedFrame: inEmbeddedFrame(),
   }
 }
 
@@ -68,6 +79,9 @@ export function detectInitialLevel(s: DeviceSignals): QualityLevel {
   // Weak signals: few cores, little RAM, or a dense screen behind a touch pointer.
   const weak = (cores !== undefined && cores <= 4) || (mem !== undefined && mem <= 3)
   const strong = cores !== undefined && cores >= 8 && (mem === undefined || mem >= 6)
+  // Embedded previews share a GPU with the host page; start light and let the
+  // governor climb once real frame times prove there is headroom.
+  if (s.embeddedFrame) return 'low'
   if (touchy && (weak || (mem !== undefined && mem <= 4))) return 'low'
   if (!touchy && strong) return 'high'
   if (!touchy && cores !== undefined && cores >= 6) return 'high'
@@ -185,10 +199,21 @@ export function clearSafeMode(env: SafeModeEnv): void {
   }
 }
 
+/** How long Chromium keeps a domain blocked after repeated GPU context losses. */
+export const GPU_BLOCK_RETRY_MS = 120_000
+
+/** True when Chromium's domain blocklist is refusing new WebGL contexts. */
+export function isGpuContextBlockedStatus(status: string | null | undefined): boolean {
+  return Boolean(status && /caused context loss and was blocked/i.test(status))
+}
+
 export class WebGL2UnavailableError extends Error {
   readonly kind = 'no-webgl2' as const
   readonly statusMessage: string | null
   readonly hasWebGL1: boolean
+  /** Temporary Chromium cooldown after repeated GPU/context loss, not missing WebGL 2. */
+  readonly blocked: boolean
+  readonly retryAfterMs: number
 
   constructor(options: { statusMessage?: string | null; hasWebGL1?: boolean } = {}) {
     const status = options.statusMessage?.trim() || null
@@ -202,6 +227,8 @@ export class WebGL2UnavailableError extends Error {
     this.name = 'WebGL2UnavailableError'
     this.statusMessage = status
     this.hasWebGL1 = hasWebGL1
+    this.blocked = isGpuContextBlockedStatus(status)
+    this.retryAfterMs = this.blocked ? GPU_BLOCK_RETRY_MS : 0
   }
 }
 
@@ -240,19 +267,19 @@ export function acquireWebGL2Context(canvas: HTMLCanvasElement): WebGL2Rendering
     if (hasEvents) canvas.removeEventListener('webglcontextcreationerror', onCreationError)
   }
 
+  // Chromium's context-loss blocklist refuses every new context for a couple
+  // of minutes. Don't probe/lose another context while blocked; the caller
+  // handles this as a temporary wait instead of a missing-WebGL error.
+  if (isGpuContextBlockedStatus(statusMessage)) {
+    throw new WebGL2UnavailableError({ statusMessage, hasWebGL1: false })
+  }
+
   let hasWebGL1 = false
   try {
     const probe = typeof document !== 'undefined' ? document.createElement('canvas') : null
     if (probe) {
       const gl1 = (probe.getContext('webgl') ?? probe.getContext('experimental-webgl')) as WebGLRenderingContext | null
-      if (gl1) {
-        hasWebGL1 = true
-        try {
-          gl1.getExtension('WEBGL_lose_context')?.loseContext()
-        } catch {
-          /* ignore */
-        }
-      }
+      if (gl1) hasWebGL1 = true
     }
   } catch {
     /* ignore */
