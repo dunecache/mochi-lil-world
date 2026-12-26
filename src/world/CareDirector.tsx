@@ -18,7 +18,7 @@ import { sampleGift } from './giftLive'
 import { sampleKiss } from './kissLive'
 import { mochiLive } from './mochiLive'
 import { live, useIslandStore } from './useIslandStore'
-import { HER_REST, HER_REST_RADIUS } from './herRest'
+import { isHerResting } from './herRest'
 
 const ZERO_COUNTERS: CareCounters = { carry: 0, stroll: 0, cozy: 0 }
 
@@ -82,9 +82,7 @@ export default function CareDirector() {
         active.push(id)
       }
     }
-    const nearRest = Math.hypot(live.hx - HER_REST[0], live.hz - HER_REST[2]) < HER_REST_RADIUS
-    const nearCottage = Math.abs(live.x) < 3 && Math.abs(live.z + 5) < 3
-    const herResting = !carry && nearRest && nearCottage
+    const herResting = isHerResting({ px: live.x, pz: live.z, hx: live.hx, hz: live.hz, carry })
     const following = !carry && !herResting && mochiLive.aquatic === 'Grounded'
     const distance = Math.hypot(live.x - s.prevX, live.z - s.prevZ)
     s.prevX = live.x

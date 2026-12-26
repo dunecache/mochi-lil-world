@@ -19,7 +19,7 @@ import { footing } from "./layout";
 import { sampleKiss } from "./kissLive";
 import { sampleGift } from "./giftLive";
 import { sampleCare } from "./careLive";
-import { HER_REST, HER_REST_RADIUS } from "./herRest";
+import { HER_REST, isHerResting } from "./herRest";
 
 /** Same model scale as Mochi (see Explorer MOCHI), so she reads as a peer. */
 const HER_SCALE = 0.46;
@@ -113,9 +113,12 @@ export function Her({
 
     const restX = restPos[0];
     const restZ = restPos[2];
-    const nearRest = Math.hypot(g.position.x - restX, g.position.z - restZ) < HER_REST_RADIUS;
-    const nearCottage = Math.abs(live.x) < 3 && Math.abs(live.z + 5) < 3;
-    const resting = !riding && !gifting && !nearKiss && !farKiss && nearCottage && nearRest;
+    const resting =
+      !riding &&
+      !gifting &&
+      !nearKiss &&
+      !farKiss &&
+      isHerResting({ px: live.x, pz: live.z, hx: g.position.x, hz: g.position.z, carry });
 
     let tx: number;
     let tz: number;
