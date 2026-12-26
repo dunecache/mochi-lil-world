@@ -41,6 +41,7 @@ export const CRACKED_THRESH = 15; // Cracked → Dormant passes below
 export const KISS_COOLDOWN = 20_000; // ms
 export const KISS_GAIN = 35;
 export const FEED_GAIN = 25;
+export const FLOWER_GAIN = 15;
 
 /** Tier thresholds for affection (smooches). */
 export const TIER_GREET = 1;

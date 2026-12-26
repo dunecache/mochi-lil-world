@@ -18,6 +18,8 @@ const snapshot = (): SaveData => {
     inventory: s.inventory,
     lifetimeBerries: s.lifetimeBerries,
     fedCount: s.fedCount,
+    flowers: s.flowers,
+    flowersGiven: s.flowersGiven,
     unlocked: s.unlocked,
     equipped: s.equipped,
     pets: s.pets,
@@ -89,6 +91,8 @@ describe("game store berries and wardrobe", () => {
     for (let i = 0; i < 7; i++) state().collectBerry();
     state().feedBerry();
     state().feedBerry();
+    state().collectFlower();
+    state().giveFlower();
     state().toggleEquipped("flower_crown");
     state().toggleEquipped("glasses");
     state().setSetting("sound", false);
@@ -99,6 +103,8 @@ describe("game store berries and wardrobe", () => {
     expect(restored.inventory).toBe(5);
     expect(restored.lifetimeBerries).toBe(7);
     expect(restored.fedCount).toBe(2);
+    expect(restored.flowers).toBe(0);
+    expect(restored.flowersGiven).toBe(1);
     expect(restored.unlocked).toEqual(["flower_crown", "glasses"]);
     expect(restored.equipped).toEqual(["flower_crown", "glasses"]);
     expect(restored.settings.sound).toBe(false);
@@ -172,6 +178,23 @@ describe("Mochiko store actions", () => {
     expect(state().fedCount).toBe(1);
     expect(state().met).toBe(true);
     expect(state().feedHer()).toBe(false);
+  });
+
+  it("collects wildflowers and gives them to Mochiko for softness", () => {
+    useGameStore.setState({ softness: 60, met: false, flowers: 0, flowersGiven: 0 });
+    expect(state().giveFlower()).toBe(false);
+    state().collectFlower();
+    state().collectFlower();
+    expect(state().flowers).toBe(2);
+    expect(state().giveFlower()).toBe(true);
+    expect(state().flowers).toBe(1);
+    expect(state().flowersGiven).toBe(1);
+    expect(state().softness).toBe(75);
+    expect(state().met).toBe(true);
+    useGameStore.setState({ softness: 95 });
+    expect(state().giveFlower()).toBe(true);
+    expect(state().softness).toBe(100);
+    expect(state().giveFlower()).toBe(false);
   });
 
   it("toggles carrying and marks her met", () => {

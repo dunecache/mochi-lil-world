@@ -46,7 +46,7 @@ describe("save schema", () => {
   });
 
   it("migrates pets from older saves and sanitizes bad values", () => {
-    expect(SAVE_VERSION).toBe(4);
+    expect(SAVE_VERSION).toBe(5);
     expect(migrateSave({ pets: 7 }, 1).pets).toBe(7);
     expect(migrateSave({ pets: 4.9 }, 1).pets).toBe(4);
     expect(migrateSave({ pets: -2 }, 0).pets).toBe(0);
@@ -75,6 +75,17 @@ describe("save schema", () => {
     expect(migrated.revives).toBe(0);
     expect(migrated.kissedAt).toBe(0);
     expect(migrated.carry).toBe(false);
+    expect(migrated.flowers).toBe(0);
+    expect(migrated.flowersGiven).toBe(0);
+  });
+
+  it("migrates v4 saves with empty flower counts and sanitizes flower values", () => {
+    const migrated = migrateSave({ version: 4, flowers: 3, flowersGiven: 2 }, 4);
+    expect(migrated.flowers).toBe(3);
+    expect(migrated.flowersGiven).toBe(2);
+    const bad = migrateSave({ version: 4, flowers: -2, flowersGiven: "many" }, 4);
+    expect(bad.flowers).toBe(0);
+    expect(bad.flowersGiven).toBe(0);
   });
 
   it("sanitizes persisted Mochiko fields", () => {

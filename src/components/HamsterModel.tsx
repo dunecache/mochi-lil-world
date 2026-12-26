@@ -9,6 +9,7 @@ import { quadWireframe } from '../lib/quadWire'
 import { selectFocus, useDemoStore, type Accessory, type Expression } from '../store/useDemoStore'
 import { mochiLive } from '../world/mochiLive'
 import { sampleKiss } from '../world/kissLive'
+import { sampleGift } from '../world/giftLive'
 
 // BASE_URL-relative so the game also works when hosted under a sub-path
 // (a leading slash would 404 the models there and kill the scene).
@@ -275,11 +276,14 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     const aquatic = inspect ? 'Grounded' : mochiLive.aquatic
     const swimming = aquatic !== 'Grounded'
     const a = act.current
-    const kiss = !inspect && kissRole ? sampleKiss(performance.now()) : null
+    const nowMs = performance.now()
+    const kiss = !inspect && kissRole ? sampleKiss(nowMs) : null
     const kf = kiss?.frame ?? null
     const kcue = kiss?.cue ?? null
     const kissFace =
       kf && !(kissRole === 'mochiko' && kcue?.mode === 'far' && !kf.contact) ? kf : null
+    const giftFrame = !inspect ? (sampleGift(nowMs)?.frame ?? null) : null
+    const giftFace = giftFrame && !giftFrame.done ? giftFrame : null
 
     // --- expression weights ------------------------------------------------
     const w = weights.current
@@ -290,12 +294,20 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
         if (m === 'Happy') target = Math.max(target, kissFace.happy)
         if (m === 'Blink') target = Math.max(target, kissFace.eyesClosed)
       }
+      if (giftFace) {
+        if (m === 'Happy') target = Math.max(target, giftFace.happy)
+        if (m === 'Blink') target = Math.max(target, giftFace.eyesClosed)
+      }
       w[m] = damp(w[m], target, speed, dt)
     }
     if (kissFace) {
       // Match the timeline beat exactly rather than letting eye/blush damping lag behind contact.
       w.Happy = Math.max(w.Happy, kissFace.happy)
       w.Blink = Math.max(w.Blink, kissFace.eyesClosed)
+    }
+    if (giftFace) {
+      w.Happy = Math.max(w.Happy, giftFace.happy)
+      w.Blink = Math.max(w.Blink, giftFace.eyesClosed)
     }
 
     // --- idle blink (eyes only) ---------------------------------------------
@@ -338,7 +350,7 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     let targetYaw = 0
     let targetPitch = 0
     let glance = 0
-    if (!inspect && group.current && !kissFace) {
+    if (!inspect && group.current && !kissFace && !giftFace) {
       const canTrack = state === 'idle' || state === 'look_camera' || state === 'distracted' || state === 'excited'
       if (canTrack && !mochiLive.held) {
         camLocal.copy(camera.position)
@@ -395,6 +407,7 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     if (!inspect) {
       const blushTarget = Math.max(
         kissFace?.blush ?? 0,
+        giftFace?.blush ?? 0,
         state === 'excited' ? 1 : Math.max(0, Math.min(1, mochiLive.blush)),
       )
       a.blush = damp(a.blush, blushTarget, 7, dt)

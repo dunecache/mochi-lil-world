@@ -24,6 +24,7 @@ import { DEPTH_LAYERS } from './depth'
 import { islandBearingFrom } from './navigation'
 import { oceanBiomeById } from './ocean'
 import { triggerKiss } from './kissAction'
+import { giveFlowerToHer } from './giftAction'
 import { input, live, useIslandStore } from './useIslandStore'
 import { getWorld } from './world'
 
@@ -317,6 +318,19 @@ function BerryIcon({ className = '' }: { className?: string }) {
       {[[9, 12.5], [14.8, 12.5], [12, 15.5]].map(([x, y]) => (
         <ellipse key={x} cx={x} cy={y} rx=".7" ry="1.1" fill="#FFE3A6" />
       ))}
+    </svg>
+  )
+}
+
+function FlowerIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path d="M12 13.5c-.2 3-1.4 5-3.6 6.4" fill="none" stroke="#7DBE69" strokeWidth="2" strokeLinecap="round" />
+      <path d="M12 18.8c1.7-.4 3-1.2 3.8-2.2-1.8-.8-3.2-.4-3.8.4z" fill="#8CCB74" />
+      {[0, 72, 144, 216, 288].map((r) => (
+        <ellipse key={r} cx="12" cy="5.4" rx="2.3" ry="3.4" fill="#F9B6C8" transform={`rotate(${r} 12 9.5)`} />
+      ))}
+      <circle cx="12" cy="9.5" r="2.4" fill="#FFD978" />
     </svg>
   )
 }
@@ -946,6 +960,7 @@ export function IslandUI({ grown }: { grown: boolean }) {
   const qualityMode = useQualityStore((s) => s.mode)
   const qualityLevel = useQualityStore((s) => s.level)
   const inventory = useGameStore((s) => s.inventory)
+  const flowers = useGameStore((s) => s.flowers)
   const lifetimeBerries = useGameStore((s) => s.lifetimeBerries)
   const softness = useGameStore((s) => s.softness)
   const carry = useGameStore((s) => s.carry)
@@ -1058,6 +1073,11 @@ export function IslandUI({ grown }: { grown: boolean }) {
             <BerryIcon className="size-6" />
             <span className="font-display text-[17px] font-semibold leading-none">{inventory}</span>
             <span className="text-[13px] leading-none text-cocoa-soft">berries</span>
+          </div>
+          <div className="panel flex items-center gap-1.5 py-1.5 pl-2.5 pr-3.5" aria-label={`${flowers} wildflowers in the bag`}>
+            <FlowerIcon className="size-6" />
+            <span className="font-display text-[17px] font-semibold leading-none">{flowers}</span>
+            <span className="text-[13px] leading-none text-cocoa-soft">flowers</span>
           </div>
           {/* Mochiko — Softness chip (color-blind-safe via label, not color) */}
           <div className="panel flex items-center gap-1.5 py-1.5 pl-2.5 pr-3.5 text-[13px] font-semibold" aria-label={`Mochiko softness ${softness}`}>
@@ -1273,6 +1293,20 @@ export function IslandUI({ grown }: { grown: boolean }) {
                   Return to Island
                   {!touch && (
                     <span className="rounded-md border border-cocoa/25 bg-card/70 px-1.5 font-display text-[12px] font-semibold">R</span>
+                  )}
+                </button>
+              )}
+              {flowers > 0 && !swimming && (
+                <button
+                  type="button"
+                  onClick={() => giveFlowerToHer()}
+                  aria-label={touch ? 'Give a flower to Mochiko' : 'Give a flower to Mochiko (G)'}
+                  className="key flex items-center gap-2 px-4 py-2.5 font-display text-[15px] font-semibold [--edge:#C76B8E] [--face:#FFE4F0] [--rim:#E79AB8]"
+                >
+                  <FlowerIcon className="size-5" />
+                  Give flower
+                  {!touch && (
+                    <span className="rounded-md border border-cocoa/25 bg-card/70 px-1.5 font-display text-[12px] font-semibold">G</span>
                   )}
                 </button>
               )}

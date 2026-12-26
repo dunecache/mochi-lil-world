@@ -7,6 +7,7 @@ import { useGameStore } from "../store";
 import { live } from "../world/useIslandStore";
 import { footing } from "./layout";
 import { sampleKiss } from "./kissLive";
+import { sampleGift } from "./giftLive";
 
 /** Same model scale as Mochi (see Explorer MOCHI), so she reads as a peer. */
 const HER_SCALE = 0.46;
@@ -42,9 +43,13 @@ export function Her({
     const t = clock.getElapsedTime();
     const bob = Math.sin(t * 1.2) * BOB_AMOUNT;
 
-    const kiss = sampleKiss(performance.now());
+    const nowMs = performance.now();
+    const kiss = sampleKiss(nowMs);
     const cue = kiss?.cue ?? null;
     const frame = kiss?.frame ?? null;
+    const gift = sampleGift(nowMs);
+    const giftFrame = gift && !gift.frame.done ? gift.frame : null;
+    const gifting = Boolean(giftFrame);
     const nearKiss = cue?.mode === "near";
     const carryKiss = cue?.mode === "carry";
     const farKiss = cue?.mode === "far";
@@ -54,7 +59,7 @@ export function Her({
     const restZ = restPos[2];
     const nearRest = Math.hypot(g.position.x - restX, g.position.z - restZ) < REST_RADIUS;
     const nearCottage = Math.abs(live.x) < 3 && Math.abs(live.z + 5) < 3;
-    const resting = !riding && !nearKiss && !farKiss && nearCottage && nearRest;
+    const resting = !riding && !gifting && !nearKiss && !farKiss && nearCottage && nearRest;
 
     let tx: number;
     let tz: number;
@@ -92,12 +97,19 @@ export function Her({
     } else if (riding) {
       tx = live.x - Math.sin(live.heading) * CARRY_OFFSET;
       tz = live.z - Math.cos(live.heading) * CARRY_OFFSET;
-      ty = live.y + CARRY_LIFT + bob + (carryKiss && frame ? frame.hop * 0.05 : 0);
+      ty = live.y + CARRY_LIFT + bob + (carryKiss && frame ? frame.hop * 0.05 : 0) + (giftFrame ? giftFrame.hop * 0.08 : 0);
       damping = 14;
-      // Keep her facing forward on Mochi's shoulders; during the kiss she turns toward him for the nuzzle.
-      face = carryKiss
+      // Keep her facing forward on Mochi's shoulders; during a kiss or gift she turns toward him.
+      face = carryKiss || gifting
         ? faceToward(g.position.x, g.position.z, live.x, live.z, live.heading)
         : live.heading;
+    } else if (gifting) {
+      // Pause and turn to Mochi while she accepts the flower.
+      tx = g.position.x;
+      tz = g.position.z;
+      ty = footing(tx, tz).y + GROUND_OFFSET + bob + (giftFrame ? giftFrame.hop * 0.22 : 0);
+      damping = 16;
+      face = Math.atan2(live.x - tx, live.z - tz);
     } else if (resting) {
       tx = restX;
       tz = restZ;
@@ -119,21 +131,28 @@ export function Her({
     g.position.z += (tz - g.position.z) * k;
     // Grounded followers track the terrain under their actual position (bridges, hills, star island).
     if (!riding && !resting) {
-      const lift = frame ? frame.tiptoe * 0.08 + frame.hop * 0.14 : 0;
+      const lift =
+        (frame ? frame.tiptoe * 0.08 + frame.hop * 0.14 : 0) +
+        (giftFrame ? giftFrame.hop * 0.22 : 0);
       ty = footing(g.position.x, g.position.z).y + GROUND_OFFSET + bob + lift;
     }
     g.position.y += (ty - g.position.y) * k;
 
     const turnTo = Math.atan2(Math.sin(face - g.rotation.y), Math.cos(face - g.rotation.y));
-    const turnSpeed = nearKiss || farKiss || carryKiss ? 11 : 8;
+    const turnSpeed = nearKiss || farKiss || carryKiss || gifting ? 11 : 8;
     g.rotation.y += turnTo * (1 - Math.exp(-dt * turnSpeed));
 
     if (model.current) {
       const m = model.current;
-      const sY = frame ? 1 - 0.08 * frame.anticipation - 0.1 * frame.squash : 1;
+      const sY =
+        (frame ? 1 - 0.08 * frame.anticipation - 0.1 * frame.squash : 1) *
+        (giftFrame ? 1 + 0.05 * giftFrame.hop : 1);
       const sXZ = 1 / Math.sqrt(Math.max(0.6, sY));
-      m.rotation.y = frame ? frame.twirl * Math.PI * 2 : 0;
-      m.rotation.x = frame ? frame.lean * 0.28 : 0;
+      m.rotation.y =
+        (frame ? frame.twirl * Math.PI * 2 : 0) +
+        (giftFrame ? giftFrame.twirl * Math.PI * 2 : 0);
+      m.rotation.x =
+        (frame ? frame.lean * 0.28 : 0) + (giftFrame ? giftFrame.lean * 0.18 : 0);
       m.scale.set(HER_SCALE * sXZ, HER_SCALE * sY, HER_SCALE * sXZ);
     }
 

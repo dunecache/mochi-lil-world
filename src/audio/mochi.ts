@@ -96,6 +96,11 @@ const RECIPES: Record<SoundName, (depthMeters: number) => void> = {
     tone({ from: 440, to: 880, duration: 0.35, type: 'sine', volume: 0.07 })
     tone({ from: 660, to: 1320, duration: 0.45, type: 'sine', volume: 0.05, delay: 0.1 })
   },
+  gift: () => {
+    tone({ from: 784, duration: 0.14, type: 'sine', volume: 0.055 })
+    tone({ from: 988, duration: 0.16, type: 'sine', volume: 0.05, delay: 0.09 })
+    tone({ from: 1318, duration: 0.3, type: 'sine', volume: 0.05, delay: 0.18 })
+  },
 }
 
 export const mochiAudio = {

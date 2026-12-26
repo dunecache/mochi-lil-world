@@ -4,6 +4,7 @@ import { newlyUnlocked, type AccessoryId } from "./game/progression";
 import {
   CRACKED_THRESH,
   FEED_GAIN,
+  FLOWER_GAIN,
   KISS_COOLDOWN,
   KISS_GAIN,
   MAX_SOFTNESS,
@@ -62,6 +63,10 @@ interface GameStore extends SaveData {
   kiss: () => { softness: number; revived: boolean; cooled: boolean };
   /** Feed a strawberry — +25 Softness (requires inventory > 0). Returns true if fed. */
   feedHer: () => boolean;
+  /** Add a picked wildflower to the bag. */
+  collectFlower: () => void;
+  /** Give a wildflower to Mochiko — +15 Softness (requires flowers > 0). Returns true if given. */
+  giveFlower: () => boolean;
   /** Carry her (follower toggle / lift state). */
   carryHer: (carried: boolean) => void;
   /** Record that Mochi has greeted Mochiko (unlocks her journal entry). */
@@ -140,6 +145,18 @@ export const useGameStore = create<GameStore>()(
           inventory: state.inventory - 1,
           softness: Math.min(MAX_SOFTNESS, state.softness + FEED_GAIN),
           fedCount: state.fedCount + 1,
+          met: true,
+        }));
+        return true;
+      },
+      collectFlower: () =>
+        set((state) => ({ flowers: state.flowers + 1 })),
+      giveFlower: () => {
+        if (get().flowers <= 0) return false;
+        set((state) => ({
+          flowers: state.flowers - 1,
+          flowersGiven: state.flowersGiven + 1,
+          softness: Math.min(MAX_SOFTNESS, state.softness + FLOWER_GAIN),
           met: true,
         }));
         return true;

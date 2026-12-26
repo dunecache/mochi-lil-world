@@ -10,7 +10,8 @@ export type SoundName =
   | "chirp"
   | "thump"
   | "mwah"
-  | "revive";
+  | "revive"
+  | "gift";
 
 export interface AudioEngine {
   unlock(): void;

@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { NO_CONTACT_LAYER, setFill, setFlat, srgb } from '../lib/clay'
 import { useDemoStore } from '../store/useDemoStore'
 import { Berries } from './Berries'
+import { Flowers } from './Flowers'
 import { Creatures } from './Creatures'
 import { Effects } from './Effects'
 import { Explorer } from './Explorer'
@@ -458,6 +459,7 @@ export default function IslandScene({ onLost, onStarted }: { onLost?: () => void
       {profile.pollen && <Pollen />}
       <Sunbeams />
       <Berries />
+      <Flowers />
       <Rain />
       <Creatures />
       <Outfits />

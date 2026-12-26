@@ -2,7 +2,7 @@ import { unlocksFor, type AccessoryId } from "./progression";
 import { sanitizeStars } from "./stars";
 
 export const SAVE_KEY = "mochi-save";
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type Quality = "low" | "medium" | "high";
 
@@ -21,6 +21,10 @@ export interface SaveData {
   inventory: number;
   lifetimeBerries: number;
   fedCount: number;
+  /** Picked wildflowers in the bag. */
+  flowers: number;
+  /** Wildflowers given to Mochiko. */
+  flowersGiven: number;
   unlocked: AccessoryId[];
   equipped: AccessoryId[];
   pets: number;
@@ -49,6 +53,8 @@ export function defaultSave(): SaveData {
     inventory: 0,
     lifetimeBerries: 0,
     fedCount: 0,
+    flowers: 0,
+    flowersGiven: 0,
     unlocked: [],
     equipped: [],
     pets: 0,
@@ -114,6 +120,8 @@ export function migrateSave(persisted: unknown, _version: number): SaveData {
     inventory: count(persisted.inventory),
     lifetimeBerries,
     fedCount: count(persisted.fedCount),
+    flowers: count(persisted.flowers),
+    flowersGiven: count(persisted.flowersGiven),
     unlocked,
     equipped,
     pets,
