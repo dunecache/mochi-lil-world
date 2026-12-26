@@ -10,6 +10,7 @@ import { selectFocus, useDemoStore, type Accessory, type Expression } from '../s
 import { mochiLive } from '../world/mochiLive'
 import { sampleKiss } from '../world/kissLive'
 import { sampleGift } from '../world/giftLive'
+import { sampleCare } from '../world/careLive'
 
 // BASE_URL-relative so the game also works when hosted under a sub-path
 // (a leading slash would 404 the models there and kill the scene).
@@ -284,6 +285,8 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
       kf && !(kissRole === 'mochiko' && kcue?.mode === 'far' && !kf.contact) ? kf : null
     const giftFrame = !inspect ? (sampleGift(nowMs)?.frame ?? null) : null
     const giftFace = giftFrame && !giftFrame.done ? giftFrame : null
+    const careFrame = !inspect && kissRole === 'mochiko' ? (sampleCare(nowMs)?.frame ?? null) : null
+    const careFace = careFrame && !careFrame.done ? careFrame : null
 
     // --- expression weights ------------------------------------------------
     const w = weights.current
@@ -298,6 +301,10 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
         if (m === 'Happy') target = Math.max(target, giftFace.happy)
         if (m === 'Blink') target = Math.max(target, giftFace.eyesClosed)
       }
+      if (careFace) {
+        if (m === 'Happy') target = Math.max(target, careFace.happy)
+        if (m === 'Blink') target = Math.max(target, careFace.eyesClosed)
+      }
       w[m] = damp(w[m], target, speed, dt)
     }
     if (kissFace) {
@@ -308,6 +315,10 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     if (giftFace) {
       w.Happy = Math.max(w.Happy, giftFace.happy)
       w.Blink = Math.max(w.Blink, giftFace.eyesClosed)
+    }
+    if (careFace) {
+      w.Happy = Math.max(w.Happy, careFace.happy)
+      w.Blink = Math.max(w.Blink, careFace.eyesClosed)
     }
 
     // --- idle blink (eyes only) ---------------------------------------------
@@ -350,7 +361,7 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
     let targetYaw = 0
     let targetPitch = 0
     let glance = 0
-    if (!inspect && group.current && !kissFace && !giftFace) {
+    if (!inspect && group.current && !kissFace && !giftFace && !careFace) {
       const canTrack = state === 'idle' || state === 'look_camera' || state === 'distracted' || state === 'excited'
       if (canTrack && !mochiLive.held) {
         camLocal.copy(camera.position)
@@ -408,6 +419,7 @@ export function HamsterModel({ inspect = true, worn, onPet, onPickupStart, onPic
       const blushTarget = Math.max(
         kissFace?.blush ?? 0,
         giftFace?.blush ?? 0,
+        careFace?.blush ?? 0,
         state === 'excited' ? 1 : Math.max(0, Math.min(1, mochiLive.blush)),
       )
       a.blush = damp(a.blush, blushTarget, 7, dt)

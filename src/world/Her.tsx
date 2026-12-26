@@ -1,13 +1,24 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
+import { Html } from "@react-three/drei";
 import { HamsterModel } from "../components/HamsterModel";
+import { CareIcon } from "../components/CareIcon";
+import {
+  CARE_BUBBLE_FIRST_MS,
+  CARE_BUBBLE_GAP_MS,
+  CARE_BUBBLE_RADIUS,
+  CARE_BUBBLE_SHOW_MS,
+  canShowCareCue,
+  type CareMomentId,
+} from "../game/care";
 import { faceToward } from "../game/kissMotion";
 import { useGameStore } from "../store";
-import { live } from "../world/useIslandStore";
+import { live, useIslandStore } from "../world/useIslandStore";
 import { footing } from "./layout";
 import { sampleKiss } from "./kissLive";
 import { sampleGift } from "./giftLive";
+import { sampleCare } from "./careLive";
 import { HER_REST, HER_REST_RADIUS } from "./herRest";
 
 /** Same model scale as Mochi (see Explorer MOCHI), so she reads as a peer. */
@@ -35,6 +46,49 @@ export function Her({
   const ring = useRef<THREE.Mesh>(null);
   const carry = useGameStore((s) => s.carry);
   const smooches = useGameStore((s) => s.smooches);
+  const [bubble, setBubble] = useState<CareMomentId | null>(null);
+  const bubbleTiming = useRef({
+    shownUntil: 0,
+    nextAt: performance.now() + CARE_BUBBLE_FIRST_MS,
+    index: 0,
+  });
+
+  useEffect(() => {
+    const timing = bubbleTiming.current;
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      if (now >= timing.shownUntil) setBubble(null);
+      if (now < timing.nextAt) return;
+      const store = useGameStore.getState();
+      const island = useIslandStore.getState();
+      const unfinished = store.careMoments.filter((id) => !store.careDone.includes(id));
+      const nearby = Math.hypot(live.x - live.hx, live.z - live.hz) < CARE_BUBBLE_RADIUS;
+      const paused = island.paused || island.mode !== "walk";
+      const kiss = sampleKiss(now);
+      const gift = sampleGift(now);
+      const care = sampleCare(now);
+      const busy =
+        Boolean(kiss && !kiss.frame.done) ||
+        Boolean(gift && !gift.frame.done) ||
+        Boolean(care && !care.frame.done);
+      if (
+        canShowCareCue({
+          unfinished: unfinished.length > 0,
+          nearby,
+          paused,
+          busy,
+        })
+      ) {
+        setBubble(unfinished[timing.index % unfinished.length]);
+        timing.index += 1;
+        timing.shownUntil = now + CARE_BUBBLE_SHOW_MS;
+        timing.nextAt = now + CARE_BUBBLE_GAP_MS;
+      } else {
+        timing.nextAt = now + 2000;
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useFrame(({ clock }, rawDelta) => {
     const g = group.current;
@@ -50,6 +104,8 @@ export function Her({
     const gift = sampleGift(nowMs);
     const giftFrame = gift && !gift.frame.done ? gift.frame : null;
     const gifting = Boolean(giftFrame);
+    const care = sampleCare(nowMs);
+    const careFrame = care && !care.frame.done ? care.frame : null;
     const nearKiss = cue?.mode === "near";
     const carryKiss = cue?.mode === "carry";
     const farKiss = cue?.mode === "far";
@@ -97,7 +153,7 @@ export function Her({
     } else if (riding) {
       tx = live.x - Math.sin(live.heading) * CARRY_OFFSET;
       tz = live.z - Math.cos(live.heading) * CARRY_OFFSET;
-      ty = live.y + CARRY_LIFT + bob + (carryKiss && frame ? frame.hop * 0.05 : 0) + (giftFrame ? giftFrame.hop * 0.08 : 0);
+      ty = live.y + CARRY_LIFT + bob + (carryKiss && frame ? frame.hop * 0.05 : 0) + (giftFrame ? giftFrame.hop * 0.08 : 0) + (careFrame ? careFrame.hop * 0.08 : 0);
       damping = 14;
       // Keep her facing forward on Mochi's shoulders; during a kiss or gift she turns toward him.
       face = carryKiss || gifting
@@ -107,13 +163,13 @@ export function Her({
       // Pause and turn to Mochi while she accepts the flower.
       tx = g.position.x;
       tz = g.position.z;
-      ty = footing(tx, tz).y + GROUND_OFFSET + bob + (giftFrame ? giftFrame.hop * 0.22 : 0);
+      ty = footing(tx, tz).y + GROUND_OFFSET + bob + (giftFrame ? giftFrame.hop * 0.22 : 0) + (careFrame ? careFrame.hop * 0.22 : 0);
       damping = 16;
       face = Math.atan2(live.x - tx, live.z - tz);
     } else if (resting) {
       tx = restX;
       tz = restZ;
-      ty = restPos[1] + bob;
+      ty = restPos[1] + bob + (careFrame ? careFrame.hop * 0.12 : 0);
       damping = 12;
       face = Math.atan2(live.x - tx, live.z - tz);
     } else {
@@ -133,7 +189,8 @@ export function Her({
     if (!riding && !resting) {
       const lift =
         (frame ? frame.tiptoe * 0.08 + frame.hop * 0.14 : 0) +
-        (giftFrame ? giftFrame.hop * 0.22 : 0);
+        (giftFrame ? giftFrame.hop * 0.22 : 0) +
+        (careFrame ? careFrame.hop * 0.22 : 0);
       ty = footing(g.position.x, g.position.z).y + GROUND_OFFSET + bob + lift;
     }
     g.position.y += (ty - g.position.y) * k;
@@ -186,6 +243,19 @@ export function Her({
           onPickupEnd={() => {}}
         />
       </group>
+      {/* Gentle need bubble above her head when a care moment is unfinished */}
+      {bubble !== null && (
+        <Html
+          center
+          position={[0, 1.6, 0]}
+          zIndexRange={[5, 0]}
+          style={{ pointerEvents: "none" }}
+        >
+          <div aria-hidden="true" className="flex items-center justify-center rounded-full border-[1.5px] border-line bg-card px-2 py-1.5 text-cocoa shadow-sm">
+            <CareIcon id={bubble} className="size-5" />
+          </div>
+        </Html>
+      )}
       {/* Revival glow driven by the kiss cue's revived flag */}
       <mesh ref={ring} position={[0, 0.85, 0]} rotation={[Math.PI / 2, 0, 0]} visible={false}>
         <ringGeometry args={[0.28, 0.4, 24]} />
